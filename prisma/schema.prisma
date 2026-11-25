@@ -1,0 +1,19 @@
+// Esquema de la base de datos. Rebanada 0a: solo Proyecto.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/bd/generado"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Proyecto {
+  id            String   @id @default(uuid()) @db.Uuid
+  nombre        String
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  @@map("proyectos")
+}
