@@ -85,7 +85,7 @@ Las carpetas `.claude/skills/` y `.claude/settings.json` se guardan en git. Así
 | # | Rebanada | Reglas que se cierran antes | Estado |
 | --- | --- | --- | --- |
 | 0a | Esqueleto, base de datos y verificación | Ninguna (es técnica) | Hecha |
-| 0b | Puerta única de IA y control de costo | RN-70 a RN-73 (supuestos técnicos) | Por hacer |
+| 0b | Puerta única de IA y control de costo | RN-70 a RN-73 (supuestos técnicos) | Hecha |
 | 0c | Tubería de streaming (laboratorio) | Ninguna | Por hacer |
 | 1 | Entrevista de Situación | RN-04, 05, 06, 12, 13, 15, 16, 22, más el guion y el catálogo de Situación | Por diseñar |
 | 2 | Cierre de fase y propósito refinado | RN-16 a RN-19 | Por diseñar |

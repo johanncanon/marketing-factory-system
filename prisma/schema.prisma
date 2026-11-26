@@ -1,4 +1,4 @@
-// Esquema de la base de datos. Rebanada 0a: solo Proyecto.
+// Esquema de la base de datos. Rebanada 0a: Proyecto. 0b: LlamadaIa. 0c: Mensaje.
 
 generator client {
   provider = "prisma-client"
@@ -10,10 +10,76 @@ datasource db {
 }
 
 model Proyecto {
-  id            String   @id @default(uuid()) @db.Uuid
+  id            String      @id @default(uuid()) @db.Uuid
   nombre        String
-  creadoEn      DateTime @default(now())
-  actualizadoEn DateTime @updatedAt
+  llamadasIa    LlamadaIa[]
+  mensajes      Mensaje[]
+  creadoEn      DateTime    @default(now())
+  actualizadoEn DateTime    @updatedAt
 
   @@map("proyectos")
+}
+
+// RT-11, RN-72: cada llamada a la IA deja una fila, también si falla.
+enum EstadoLlamadaIa {
+  OK
+  ERROR
+  RECHAZO
+  TRUNCADA
+  ABORTADA
+  BLOQUEADA_TOPE
+}
+
+model LlamadaIa {
+  id                   String          @id @default(uuid()) @db.Uuid
+  proyectoId           String?         @db.Uuid
+  proyecto             Proyecto?       @relation(fields: [proyectoId], references: [id])
+  tarea                String
+  modelo               String
+  esfuerzo             String
+  versionPrompt        String
+  tokensEntrada        Int             @default(0)
+  tokensSalida         Int             @default(0)
+  tokensEscrituraCache Int             @default(0)
+  tokensLecturaCache   Int             @default(0)
+  // Micro-dólares enteros (RN-81).
+  costoMicroUsd        Int             @default(0)
+  duracionMs           Int             @default(0)
+  estado               EstadoLlamadaIa
+  mensajeError         String?
+  mensaje              Mensaje?
+  creadoEn             DateTime        @default(now())
+  actualizadoEn        DateTime        @updatedAt
+
+  @@index([proyectoId])
+  @@map("llamadas_ia")
+}
+
+// RT-15: mensaje de la entrevista. Rebanada 0c: versión mínima, sin fase (la
+// fase llega en la rebanada 1 con su migración).
+enum RolMensaje {
+  USUARIO
+  ASISTENTE
+}
+
+enum EstadoMensaje {
+  GENERANDO
+  LISTO
+  ERROR
+}
+
+model Mensaje {
+  id            String        @id @default(uuid()) @db.Uuid
+  proyectoId    String        @db.Uuid
+  proyecto      Proyecto      @relation(fields: [proyectoId], references: [id])
+  rol           RolMensaje
+  contenido     Json?
+  estado        EstadoMensaje
+  llamadaIaId   String?       @unique @db.Uuid
+  llamadaIa     LlamadaIa?    @relation(fields: [llamadaIaId], references: [id])
+  creadoEn      DateTime      @default(now())
+  actualizadoEn DateTime      @updatedAt
+
+  @@index([proyectoId])
+  @@map("mensajes")
 }

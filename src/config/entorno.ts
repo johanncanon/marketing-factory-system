@@ -11,6 +11,14 @@ const esquemaEntorno = z.object({
         valor.startsWith("postgresql://") || valor.startsWith("postgres://"),
       "debe empezar por postgresql://",
     ),
+  ANTHROPIC_API_KEY: z
+    .string({ error: "falta la variable" })
+    .min(1, "falta la variable"),
+  // RN-71: tope de gasto por proyecto, en USD. 5 por defecto.
+  TOPE_USD_POR_PROYECTO: z.coerce
+    .number({ error: "debe ser un número" })
+    .positive("debe ser mayor que 0")
+    .default(5),
   NODE_ENV: z
     .enum(["development", "production", "test"])
     .default("development"),

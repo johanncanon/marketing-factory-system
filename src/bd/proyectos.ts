@@ -15,3 +15,12 @@ export async function listarProyectos(): Promise<Proyecto[]> {
 export async function crearProyecto(nombre: string): Promise<Proyecto> {
   return prisma.proyecto.create({ data: { nombre } });
 }
+
+// Devuelve el primer proyecto con ese nombre o lo crea si no existe.
+export async function buscarOCrearProyecto(nombre: string): Promise<Proyecto> {
+  const existente = await prisma.proyecto.findFirst({
+    where: { nombre },
+    orderBy: { creadoEn: "asc" },
+  });
+  return existente ?? prisma.proyecto.create({ data: { nombre } });
+}

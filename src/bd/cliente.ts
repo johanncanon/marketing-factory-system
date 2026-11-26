@@ -19,3 +19,8 @@ export const prisma = globalConPrisma.prisma ?? crearCliente();
 if (obtenerEntorno().NODE_ENV !== "production") {
   globalConPrisma.prisma = prisma;
 }
+
+// Cierra la conexión. Lo usan los scripts para que el proceso termine.
+export async function cerrarConexion(): Promise<void> {
+  await prisma.$disconnect();
+}
