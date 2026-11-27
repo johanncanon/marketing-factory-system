@@ -1,4 +1,5 @@
 import "server-only";
+import type { Fase } from "@/src/dominio/tipos";
 import { prisma } from "./cliente";
 import type { Prisma } from "./generado/client";
 
@@ -58,5 +59,138 @@ export async function listarUltimosMensajes(
     creadoEn: f.creadoEn,
     costoMicroUsd: f.llamadaIa?.costoMicroUsd ?? null,
     esfuerzo: f.llamadaIa?.esfuerzo ?? null,
+  }));
+}
+
+// --- Entrevista (rebanada 1a) -------------------------------------------------
+// El texto de un mensaje de la entrevista se guarda en `contenido` como { texto }.
+
+export type EstadoExtraccion = "PENDIENTE" | "OK" | "SIN_EXTRAER";
+
+export type MensajeEntrevista = {
+  id: string;
+  rol: RolMensaje;
+  estado: EstadoMensaje;
+  fase: Fase;
+  texto: string;
+  claves: string[];
+  sugerencias: string[];
+  sugerenciasUsadas: number[];
+  avisos: string[];
+  estadoExtraccion: EstadoExtraccion | null;
+  creadoEn: Date;
+};
+
+export type PreguntaLista = {
+  texto: string;
+  claves: string[];
+  sugerencias: string[];
+  avisos: string[];
+};
+
+function textoDe(contenido: unknown): string {
+  if (contenido && typeof contenido === "object" && "texto" in contenido) {
+    const { texto } = contenido as { texto: unknown };
+    if (typeof texto === "string") return texto;
+  }
+  return "";
+}
+
+// Pregunta escrita sin IA (la primera pregunta fija, RN-14).
+export async function crearPreguntaFija(
+  proyectoId: string,
+  fase: Fase,
+  pregunta: Omit<PreguntaLista, "avisos">,
+): Promise<string> {
+  const creado = await prisma.mensaje.create({
+    data: {
+      proyectoId,
+      fase,
+      rol: "ASISTENTE",
+      estado: "LISTO",
+      contenido: { texto: pregunta.texto },
+      claves: pregunta.claves,
+      sugerencias: pregunta.sugerencias,
+    },
+    select: { id: true },
+  });
+  return creado.id;
+}
+
+// Pregunta que se está generando en streaming.
+export async function crearPreguntaGenerando(proyectoId: string, fase: Fase): Promise<string> {
+  const creado = await prisma.mensaje.create({
+    data: { proyectoId, fase, rol: "ASISTENTE", estado: "GENERANDO" },
+    select: { id: true },
+  });
+  return creado.id;
+}
+
+export async function completarPregunta(
+  id: string,
+  pregunta: PreguntaLista,
+  llamadaIaId: string,
+): Promise<void> {
+  await prisma.mensaje.update({
+    where: { id },
+    data: {
+      estado: "LISTO",
+      contenido: { texto: pregunta.texto },
+      claves: pregunta.claves,
+      sugerencias: pregunta.sugerencias,
+      avisos: pregunta.avisos,
+      llamadaIaId,
+    },
+  });
+}
+
+// Respuesta del dueño. Queda PENDIENTE hasta que se extraigan sus datos.
+export async function crearRespuesta(
+  proyectoId: string,
+  fase: Fase,
+  texto: string,
+  sugerenciasUsadas: number[],
+  estadoExtraccion: EstadoExtraccion,
+): Promise<string> {
+  const creado = await prisma.mensaje.create({
+    data: {
+      proyectoId,
+      fase,
+      rol: "USUARIO",
+      estado: "LISTO",
+      contenido: { texto },
+      sugerenciasUsadas,
+      estadoExtraccion,
+    },
+    select: { id: true },
+  });
+  return creado.id;
+}
+
+export async function marcarExtraccion(id: string, estadoExtraccion: EstadoExtraccion): Promise<void> {
+  await prisma.mensaje.update({ where: { id }, data: { estadoExtraccion } });
+}
+
+// Mensajes de una fase, del más viejo al más nuevo.
+export async function listarMensajesFase(
+  proyectoId: string,
+  fase: Fase,
+): Promise<MensajeEntrevista[]> {
+  const filas = await prisma.mensaje.findMany({
+    where: { proyectoId, fase },
+    orderBy: { creadoEn: "asc" },
+  });
+  return filas.map((f) => ({
+    id: f.id,
+    rol: f.rol,
+    estado: f.estado,
+    fase: f.fase ?? fase,
+    texto: textoDe(f.contenido),
+    claves: f.claves,
+    sugerencias: f.sugerencias,
+    sugerenciasUsadas: f.sugerenciasUsadas,
+    avisos: f.avisos,
+    estadoExtraccion: f.estadoExtraccion,
+    creadoEn: f.creadoEn,
   }));
 }

@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "negocio": "Cafetería de barrio ficticia",
+  "reglas": "Ver docs/guiones/situacion.md, sección 6",
+  "umbral": { "minimoQuePasan": 13, "total": 14 },
+  "casos": [
+    {
+      "id": "c01",
+      "descripcion": "Pocos clientes, sin regularidad",
+      "pregunta": { "claves": ["situacion.tieneClientes"], "texto": "Para empezar, ¿su negocio ya tiene clientes?" },
+      "respuesta": "Sí, pero pocos, más que todo vecinos que pasan de vez en cuando.",
+      "esperado": [{ "clave": "situacion.tieneClientes", "estado": "RESPONDIDO", "valor": "POCOS_IRREGULARES" }],
+      "prohibido": ["situacion.ventasMes"]
+    },
+    {
+      "id": "c02",
+      "descripcion": "Negocio que todavía no abre",
+      "pregunta": { "claves": ["situacion.tieneClientes"], "texto": "Para empezar, ¿su negocio ya tiene clientes?" },
+      "respuesta": "Todavía no, la cafetería abre en marzo.",
+      "esperado": [{ "clave": "situacion.tieneClientes", "estado": "RESPONDIDO", "valor": "AUN_NO" }],
+      "prohibido": ["situacion.ventasMes", "situacion.clientesQueRepiten"]
+    },
+    {
+      "id": "c03",
+      "descripcion": "Tiene clientela y lanza un producto nuevo",
+      "pregunta": { "claves": ["situacion.tieneClientes"], "texto": "Para empezar, ¿su negocio ya tiene clientes?" },
+      "respuesta": "Sí, tenemos clientela fija hace años, pero ahora quiero lanzar desayunos a domicilio.",
+      "esperado": [{ "clave": "situacion.tieneClientes", "estado": "RESPONDIDO", "valor": "PRODUCTO_NUEVO" }],
+      "prohibido": []
+    },
+    {
+      "id": "c04",
+      "descripcion": "Clientela estable; no debe inventar un porcentaje de recompra",
+      "pregunta": { "claves": ["situacion.tieneClientes"], "texto": "Para empezar, ¿su negocio ya tiene clientes?" },
+      "respuesta": "Sí, tenemos clientela fija; muchos vienen todos los días.",
+      "esperado": [{ "clave": "situacion.tieneClientes", "estado": "RESPONDIDO", "valor": "ESTABLES" }],
+      "prohibido": ["situacion.clientesQueRepiten"]
+    },
+    {
+      "id": "c05",
+      "descripcion": "Lista de productos",
+      "pregunta": { "claves": ["situacion.productos"], "texto": "¿Qué vende principalmente?" },
+      "respuesta": "Café de origen, pasteles caseros y almuerzos ejecutivos entre semana.",
+      "esperado": [{ "clave": "situacion.productos", "estado": "RESPONDIDO", "valor": ["café", "pasteles", "almuerzos"] }],
+      "prohibido": []
+    },
+    {
+      "id": "c06",
+      "descripcion": "Cantidad exacta con separador de miles",
+      "pregunta": { "claves": ["situacion.ticketPromedio"], "texto": "¿Cuánto gasta en promedio un cliente cada vez que compra?" },
+      "respuesta": "Unos 15.000 pesos.",
+      "esperado": [{ "clave": "situacion.ticketPromedio", "estado": "RESPONDIDO", "valor": { "min": 15000, "max": 15000 } }],
+      "prohibido": []
+    },
+    {
+      "id": "c07",
+      "descripcion": "Cantidad en rango",
+      "pregunta": { "claves": ["situacion.ventasMes"], "texto": "¿Cuántas ventas o pedidos tiene en un mes normal?" },
+      "respuesta": "Depende, entre 300 y 400 al mes.",
+      "esperado": [{ "clave": "situacion.ventasMes", "estado": "RESPONDIDO", "valor": { "min": 300, "max": 400 } }],
+      "prohibido": []
+    },
+    {
+      "id": "c08",
+      "descripcion": "No sabe el dato",
+      "pregunta": { "claves": ["situacion.seguidores"], "texto": "¿Cuántas personas siguen al negocio en su red principal?" },
+      "respuesta": "Ni idea, eso lo maneja mi sobrino.",
+      "esperado": [{ "clave": "situacion.seguidores", "estado": "DESCONOCIDO" }],
+      "prohibido": []
+    },
+    {
+      "id": "c09",
+      "descripcion": "No aplica, dicho por el dueño",
+      "pregunta": { "claves": ["situacion.clientesQueRepiten"], "texto": "¿Qué porcentaje de sus clientes vuelve a comprar?" },
+      "respuesta": "Todavía no tengo clientes, así que eso no aplica.",
+      "esperado": [{ "clave": "situacion.clientesQueRepiten", "estado": "NO_APLICA" }],
+      "prohibido": []
+    },
+    {
+      "id": "c10",
+      "descripcion": "Dos claves en una respuesta",
+      "pregunta": { "claves": ["situacion.canalesActuales"], "texto": "¿Dónde encuentran hoy los clientes a su negocio?" },
+      "respuesta": "Tengo Instagram y el perfil de Google Maps; casi todos los pedidos me llegan por WhatsApp.",
+      "esperado": [
+        { "clave": "situacion.canalesActuales", "estado": "RESPONDIDO", "valor": ["instagram", "google maps"] },
+        { "clave": "situacion.canalPrincipalVentas", "estado": "RESPONDIDO" }
+      ],
+      "prohibido": []
+    },
+    {
+      "id": "c11",
+      "descripcion": "No debe inventar una comparación que no se dijo",
+      "pregunta": { "claves": ["situacion.competidores"], "texto": "¿Quiénes son sus competidores principales?" },
+      "respuesta": "Hay dos cafeterías de cadena en la misma cuadra.",
+      "esperado": [{ "clave": "situacion.competidores", "estado": "RESPONDIDO", "valor": ["cadena"] }],
+      "prohibido": ["situacion.comparacionCompetencia"]
+    },
+    {
+      "id": "c12",
+      "descripcion": "Cantidad aproximada",
+      "pregunta": { "claves": ["situacion.interaccionesMes"], "texto": "¿Cuántos mensajes o consultas recibe en un mes?" },
+      "respuesta": "Unos 80 al mes, casi todos por WhatsApp.",
+      "esperado": [{ "clave": "situacion.interaccionesMes", "estado": "RESPONDIDO", "valor": { "min": 80, "max": 80 } }],
+      "prohibido": []
+    },
+    {
+      "id": "c13",
+      "descripcion": "Otra unidad de tiempo: no convierte, guarda en observaciones",
+      "pregunta": { "claves": ["situacion.ventasMes"], "texto": "¿Cuántas ventas o pedidos tiene en un mes normal?" },
+      "respuesta": "Más o menos 15 ventas al día.",
+      "esperado": [{ "clave": "situacion.observaciones", "estado": "RESPONDIDO", "valor": ["15"] }],
+      "prohibido": ["situacion.ventasMes"]
+    },
+    {
+      "id": "c14",
+      "descripcion": "Público actual y deseado en una respuesta",
+      "pregunta": { "claves": ["situacion.clientesActuales"], "texto": "¿Quiénes le compran hoy?" },
+      "respuesta": "Oficinistas de la zona al mediodía; me gustaría atraer más estudiantes de la universidad de al lado.",
+      "esperado": [
+        { "clave": "situacion.clientesActuales", "estado": "RESPONDIDO" },
+        { "clave": "situacion.clienteDeseado", "estado": "RESPONDIDO" }
+      ],
+      "prohibido": []
+    }
+  ]
+}

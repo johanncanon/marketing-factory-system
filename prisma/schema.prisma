@@ -1,4 +1,5 @@
 // Esquema de la base de datos. Rebanada 0a: Proyecto. 0b: LlamadaIa. 0c: Mensaje.
+// 1a: trato, fase y datos de la entrevista, DatoEstructurado.
 
 generator client {
   provider = "prisma-client"
@@ -9,13 +10,31 @@ datasource db {
   provider = "postgresql"
 }
 
+// RN-05: trato con el dueño en la entrevista.
+enum TratoEntrevista {
+  USTED
+  TU
+}
+
+enum Fase {
+  SITUACION
+  OBJETIVOS
+  ESTRATEGIA
+  TACTICA
+  ACCION
+  CONTROL
+  REPASO
+}
+
 model Proyecto {
-  id            String      @id @default(uuid()) @db.Uuid
-  nombre        String
-  llamadasIa    LlamadaIa[]
-  mensajes      Mensaje[]
-  creadoEn      DateTime    @default(now())
-  actualizadoEn DateTime    @updatedAt
+  id              String             @id @default(uuid()) @db.Uuid
+  nombre          String
+  tratoEntrevista TratoEntrevista    @default(USTED)
+  llamadasIa      LlamadaIa[]
+  mensajes        Mensaje[]
+  datos           DatoEstructurado[]
+  creadoEn        DateTime           @default(now())
+  actualizadoEn   DateTime           @updatedAt
 
   @@map("proyectos")
 }
@@ -55,8 +74,7 @@ model LlamadaIa {
   @@map("llamadas_ia")
 }
 
-// RT-15: mensaje de la entrevista. Rebanada 0c: versión mínima, sin fase (la
-// fase llega en la rebanada 1 con su migración).
+// RT-15: mensaje de la entrevista. Los del laboratorio (0c) no tienen fase.
 enum RolMensaje {
   USUARIO
   ASISTENTE
@@ -68,18 +86,68 @@ enum EstadoMensaje {
   ERROR
 }
 
+// RN-23: estado de la extracción de una respuesta del dueño.
+enum EstadoExtraccion {
+  PENDIENTE
+  OK
+  SIN_EXTRAER
+}
+
 model Mensaje {
-  id            String        @id @default(uuid()) @db.Uuid
-  proyectoId    String        @db.Uuid
-  proyecto      Proyecto      @relation(fields: [proyectoId], references: [id])
-  rol           RolMensaje
-  contenido     Json?
-  estado        EstadoMensaje
-  llamadaIaId   String?       @unique @db.Uuid
-  llamadaIa     LlamadaIa?    @relation(fields: [llamadaIaId], references: [id])
-  creadoEn      DateTime      @default(now())
-  actualizadoEn DateTime      @updatedAt
+  id                String             @id @default(uuid()) @db.Uuid
+  proyectoId        String             @db.Uuid
+  proyecto          Proyecto           @relation(fields: [proyectoId], references: [id])
+  rol               RolMensaje
+  contenido         Json?
+  estado            EstadoMensaje
+  llamadaIaId       String?            @unique @db.Uuid
+  llamadaIa         LlamadaIa?         @relation(fields: [llamadaIaId], references: [id])
+  fase              Fase?
+  // Pregunta (asistente): claves que pide, sus 3 sugerencias y avisos (RN-04).
+  claves            String[]           @default([])
+  sugerencias       String[]           @default([])
+  avisos            String[]           @default([])
+  // Respuesta (usuario): sugerencias usadas (1 a 3) y estado de extracción.
+  sugerenciasUsadas Int[]              @default([])
+  estadoExtraccion  EstadoExtraccion?
+  datos             DatoEstructurado[]
+  creadoEn          DateTime           @default(now())
+  actualizadoEn     DateTime           @updatedAt
 
   @@index([proyectoId])
+  @@index([proyectoId, fase])
   @@map("mensajes")
+}
+
+// Estado de un dato (no confundir con el de una casilla de la matriz).
+enum EstadoDato {
+  RESPONDIDO
+  DESCONOCIDO
+  NO_APLICA
+  SUPUESTO
+}
+
+// RN-22: dato estructurado con su cita. Si la clave se repite, el anterior
+// apunta al nuevo con reemplazadoPorId y queda como historial.
+model DatoEstructurado {
+  id               String            @id @default(uuid()) @db.Uuid
+  proyectoId       String            @db.Uuid
+  proyecto         Proyecto          @relation(fields: [proyectoId], references: [id])
+  fase             Fase
+  clave            String
+  estado           EstadoDato
+  valor            Json?
+  cita             String
+  // RN-22: solo verdadero cuando la respuesta muestra duda.
+  tentativo        Boolean           @default(false)
+  mensajeOrigenId  String            @db.Uuid
+  mensajeOrigen    Mensaje           @relation(fields: [mensajeOrigenId], references: [id])
+  reemplazadoPorId String?           @unique @db.Uuid
+  reemplazadoPor   DatoEstructurado? @relation("Historial", fields: [reemplazadoPorId], references: [id])
+  reemplaza        DatoEstructurado? @relation("Historial")
+  creadoEn         DateTime          @default(now())
+  actualizadoEn    DateTime          @updatedAt
+
+  @@index([proyectoId, fase, clave])
+  @@map("datos_estructurados")
 }

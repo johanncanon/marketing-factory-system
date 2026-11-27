@@ -19,6 +19,8 @@
     "bd:migrar": "prisma migrate dev && prisma generate",
     "respaldo": "mkdir -p respaldos && docker compose exec -T postgres sh -c 'pg_dump -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\"' > respaldos/respaldo-$(date +%Y-%m-%d_%H%M%S).sql",
     "probar:ia": "tsx --conditions=react-server scripts/probar-ia.ts",
+    "evaluar:extraccion": "tsx --conditions=react-server scripts/evaluar-extraccion.ts",
+    "entrevista:consola": "tsx --conditions=react-server scripts/entrevista-consola.ts",
     "postinstall": "prisma generate"
   },
   "dependencies": {
@@ -31,8 +33,10 @@
     "@streamdown/mermaid": "1.0.4",
     "ai": "7.0.181",
     "class-variance-authority": "0.7.1",
+    "cmdk": "1.1.1",
     "cn": "0.5.2",
     "lucide-react": "1.80.0",
+    "nanoid": "6.0.2",
     "next": "16.4.6",
     "pg": "8.23.1",
     "radix-ui": "1.8.1",

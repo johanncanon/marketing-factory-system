@@ -12,6 +12,7 @@ Documentos de referencia. Léelos cuando la tarea lo pida; no copies su contenid
 - `docs/reglas-de-negocio.md`: reglas con id (RN-xx) y su estado (Decidida, Supuesto, Pendiente).
 - `docs/rebanadas.md`: requerimientos técnicos (RT-xx), plan de construcción y estado de cada rebanada.
 - `docs/arquitectura.md`: estructura de carpetas, contrato de cada capa, mapa del dominio y trampas conocidas. Léelo antes de crear archivos nuevos.
+- `docs/guiones/`: guion y catálogo de cada fase; son la fuente de los archivos de `src/config/`.
 
 **Si los documentos se contradicen:** manda `docs/reglas-de-negocio.md` en lo de negocio y este archivo en lo técnico. `docs/archivo/` es historial: no lo leas ni lo cites.
 
@@ -63,6 +64,8 @@ Se crean en las rebanadas 0a y 0b. Si alguno todavía no existe, no lo inventes.
 | `npm run bd:migrar` | Crea y aplica una migración (`prisma migrate dev`) |
 | `npm run respaldo` | `pg_dump` hacia `respaldos/`, con fecha en el nombre |
 | `npm run probar:ia` | Prueba real y mínima de cada modelo. Cuesta centavos; pide permiso antes de correrla |
+| `npm run evaluar:extraccion` | Evalúa el extractor con casos reales de ejemplo. Gasta; pide permiso |
+| `npm run entrevista:consola` | Entrevista real en la terminal, sin pantalla. Gasta; pide permiso |
 
 ## Arquitectura: dónde vive cada cosa
 
@@ -164,7 +167,10 @@ Glosario obligatorio. Usa siempre estos nombres:
 | Ronda de huecos | `Fase.REPASO` |
 | Etapa de RACE | `EtapaRace`: `ALCANCE`, `INTERACCION`, `CONVERSION`, `FIDELIZACION` |
 | Mensaje de la entrevista | `Mensaje` |
-| Dato estructurado (insight) | `DatoEstructurado` |
+| Dato estructurado (insight) | `DatoEstructurado`, con estado `EstadoDato`: `RESPONDIDO`, `DESCONOCIDO`, `NO_APLICA`, `SUPUESTO` |
+| Claves que pide una pregunta | `claves` (en `Mensaje`) |
+| Fragmento literal que respalda un dato | `cita` |
+| Trato con el dueño | `tratoEntrevista`: `USTED`, `TU` |
 | Contrato de datos (catálogo de claves) | `CatalogoDatos` |
 | Guion de una fase | `GuionFase` |
 | Propósito del guion (fijo, vive en el código) | `propositoGuion` |

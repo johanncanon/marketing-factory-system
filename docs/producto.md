@@ -69,7 +69,7 @@ Las dos formas usan la misma estructura de datos (RN-46).
 
 ## 4. Temas obligatorios por fase
 
-Esta lista es un **borrador**. El guion definitivo se escribe en el chat de diseño: el de Situación antes de la rebanada 1 y el resto antes de la rebanada 3. No se implementa desde aquí.
+Esta lista es un **borrador**. El de Situación ya es definitivo, con sus claves, y está en `docs/guiones/situacion.md`. El de las otras fases se escribe en el chat de diseño antes de la rebanada 3. No se implementa desde aquí.
 
 | Fase | Temas |
 | --- | --- |

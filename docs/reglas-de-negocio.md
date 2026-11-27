@@ -1,6 +1,6 @@
 # Reglas de negocio
 
-*Versión 1.1 · 23 de noviembre de 2026 · Nombres del código en español*
+*Versión 1.3 · 26 de noviembre de 2026 · Respuestas inciertas y negativas (RN-12, RN-16, RN-22)*
 
 ## Cómo se usa este archivo
 
@@ -10,6 +10,7 @@
   - **Supuesto:** es una propuesta que se usa mientras el usuario no la corrija.
   - **Pendiente:** se cierra antes de la rebanada indicada. Mientras siga pendiente, Claude Code no la implementa: pregunta.
 - **Cambios:** Claude Code puede proponer cambios a este archivo, pero no los aplica sin aprobación.
+- **Estados de un dato:** no confundir con los de una casilla de la matriz. Un dato estructurado vale `RESPONDIDO`, `DESCONOCIDO`, `NO_APLICA` o `SUPUESTO`.
 
 ## A. Producto y operación
 
@@ -18,9 +19,9 @@
 | RN-01 | El sistema genera planes de marketing para pymes y minipymes, tanto nuevas como con clientes | Decidida | — |
 | RN-02 | En el MVP corre solo en local, con un solo usuario (el consultor) y sin cuentas | Decidida | — |
 | RN-03 | La Fase 1 la llena el consultor junto con su cliente, el dueño del negocio | Decidida | — |
-| RN-04 | Las preguntas se dirigen al dueño, en lenguaje llano. Las sugerencias numéricas van en rangos ("menos de 10 ventas al mes"), no en cifras exactas | Supuesto (sale de RN-03) | 1 |
-| RN-05 | El trato (tú o usted) se configura por proyecto | Pendiente | 1 |
-| RN-06 | La pantalla de la entrevista muestra solo la conversación. La matriz y los costos van en un panel que abre el consultor | Pendiente | 1 |
+| RN-04 | Las preguntas se dirigen al dueño en lenguaje llano y piden una sola cosa, con un máximo de 25 palabras y sin la jerga listada en `docs/guiones/situacion.md`. Las sugerencias numéricas van en rangos, pero el dueño puede dar una cifra exacta. El código revisa la jerga y la longitud y guarda un aviso para el consultor | Decidida | 1a |
+| RN-05 | El trato (tú o usted) se elige al crear cada proyecto, con "usted" por defecto. Aplica solo a la entrevista: el tono de la marca con sus clientes se decide en Estrategia (RN-55) | Decidida | 1a y 1b |
+| RN-06 | Durante la entrevista siempre se ve el avance ("3 de 6 temas"). Hay un panel del consultor, cerrado por defecto, con los datos extraídos y sus citas, los avisos y los costos. La matriz se suma ahí en la rebanada 3 | Decidida | 1b |
 | RN-07 | Antes de usar el sistema con un cliente, se le avisa que su información la procesa un proveedor de IA (Anthropic) | Pendiente | Antes del primer cliente |
 
 ## B. Fase 1: entrevista
@@ -28,18 +29,20 @@
 | Id | Regla | Estado | Rebanada |
 | --- | --- | --- | --- |
 | RN-10 | SOSTAC es la ruta (6 fases, en orden) y RACE es la lente dentro de cada fase. No hay fase RACE aparte | Decidida | — |
-| RN-11 | Cada pregunta trae 3 sugerencias y una opción de respuesta libre | Decidida | 1 |
-| RN-12 | Hay un botón fijo "No sé". Si se usa, la IA propone un supuesto y lo marca como tal | Pendiente | 1 |
-| RN-13 | Al tocar una sugerencia, su texto pasa a la caja de respuesta para editarlo antes de enviar | Pendiente | 1 |
-| RN-14 | Las preguntas son dinámicas y siguen un guion por fase con: propósito, temas obligatorios, máximo de repreguntas y primera pregunta | Decidida | 1 |
-| RN-15 | Cada turno tiene dos llamadas en orden: (1) Haiku extrae insights y temas cubiertos; (2) Sonnet, con el estado ya actualizado, escribe la siguiente pregunta en streaming | Pendiente (propuesta) | 1 |
-| RN-16 | El cierre de fase lo decide el código, no la IA: se cierra cuando todos los temas están cubiertos o se llega al tope. Tope propuesto: 2 repreguntas por tema y 12 turnos por fase | Pendiente (propuesta) | 1 y 2 |
+| RN-11 | Cada pregunta trae 3 sugerencias y una opción de respuesta libre | Decidida | 1a |
+| RN-12 | Hay un botón fijo "No sé". Si la clave preguntada es un hecho, queda como `DESCONOCIDO`, sin llamar a la IA. Un `DESCONOCIDO` se repregunta una sola vez, de forma más fácil (opciones amplias o ejemplos), y el entrevistador elige el momento. Si sigue sin saberlo, la clave queda cerrada. Si es una decisión, la IA propone un supuesto y lo marca como tal (esto se implementa en la rebanada 3) | Decidida | 1a |
+| RN-13 | Tocar una sugerencia agrega su texto al final de la caja, sin borrar lo escrito. Enter envía y Shift+Enter hace salto de línea. Se guarda qué sugerencias se usaron | Decidida | 1b |
+| RN-14 | Las preguntas son dinámicas y siguen un guion por fase con: propósito, temas, máximo de repreguntas, tope de turnos y primera pregunta. La primera pregunta es fija y no usa IA | Decidida | 1a |
+| RN-15 | Cada turno sigue cinco pasos: (1) se guarda la respuesta; (2) Haiku extrae solo pares clave-valor con su cita; (3) el código calcula la cobertura y si la fase cierra; (4) si no cierra, Sonnet elige 1 o 2 claves de la lista de permitidas que arma el código y escribe la pregunta con 3 sugerencias, en streaming; (5) se guarda. Este cambio modifica la tabla de modelos original: Haiku ya no marca los temas cubiertos | Decidida | 1a |
+| RN-16 | La cobertura y el cierre los calcula el código. Una clave está resuelta si vale `RESPONDIDO` o `NO_APLICA`; desconocida si vale `DESCONOCIDO` y ya se repreguntó (RN-12), y agotada si se preguntó 3 veces (1 + 2 repreguntas) sin resolverse. Un tema está cubierto cuando todas sus claves obligatorias aplicables están respondidas o no aplican, y a medias si las que faltan son desconocidas o están agotadas. La fase cierra cuando todas las claves están resueltas o desconocidas, cuando no quedan claves permitidas o cuando se llega al tope de turnos del guion (15 en Situación). En la rebanada 1 solo se avisa "Situación completa"; el cierre formal llega en la rebanada 2 | Decidida | 1a |
 | RN-17 | Al cerrar una fase, la IA redacta el propósito refinado y el usuario lo edita o confirma antes de guardarlo | Decidida | 2 |
 | RN-18 | Las respuestas crudas son de solo lectura; el propósito refinado es editable | Decidida | 2 |
 | RN-19 | Editar un propósito marca el proyecto como "desactualizado". Regenerar es siempre manual | Decidida | 2 |
-| RN-20 | La primera pregunta es "¿ya tienes clientes?". Opciones propuestas: aún no, pocos o irregulares, estables, producto nuevo en un negocio existente | Pregunta: Decidida. Opciones: Pendiente | 3 |
+| RN-20 | La primera pregunta es "¿su/tu negocio ya tiene clientes?" y su respuesta se guarda en uno de cuatro valores: `AUN_NO`, `POCOS_IRREGULARES`, `ESTABLES` o `PRODUCTO_NUEVO`. Si vale `AUN_NO`, el código marca como `NO_APLICA` las claves que lo exigen en el catálogo | Decidida | 1a |
 | RN-21 | En Acción y Control solo se preguntan los límites reales (tiempo, equipo, herramientas) | Decidida | 3 |
-| RN-22 | Los insights usan solo las claves del catálogo (contrato de datos); la IA no inventa claves. Cada tema del catálogo declara sus claves, su tipo, las casillas que alimenta y la capa que lo usa | Pendiente (propuesta) | 1 |
+| RN-22 | Los datos estructurados usan solo las claves del catálogo y la IA no inventa claves. El extractor recibe el catálogo completo disponible, extrae solo lo dicho, guarda las palabras del dueño y adjunta una cita literal; el código descarta el dato si la cita no aparece en la respuesta. No convierte unidades: lo que no encaja va a `observaciones`. Si una clave se repite, manda el último valor y el anterior queda en el historial; la excepción es `observaciones`, que se acumulan. Un dato se marca `tentativo` solo si la respuesta muestra duda (una cifra aproximada no es duda). Si el dueño explica por qué no sabe algo, la explicación va a `observaciones` | Decidida | 1a |
+| RN-23 | Los fallos no bloquean la entrevista. Si la extracción falla, se reintenta una vez; si vuelve a fallar, la entrevista sigue y el mensaje queda `SIN_EXTRAER` para reprocesarlo. Si falla la pregunta, aparece "Reintentar" y la respuesta del dueño ya está guardada | Decidida | 1a y 1b |
+| RN-24 | La entrevista se retoma donde quedó: al reabrir el proyecto se ven la misma pregunta pendiente y sus mismas sugerencias | Decidida | 1b |
 
 ## C. Matriz de huecos
 
@@ -50,6 +53,7 @@
 | RN-32 | El código calcula el estado de cada casilla a partir del catálogo: está completa cuando existen sus claves mínimas | Pendiente (propuesta) | 3 |
 | RN-33 | Las casillas de Acción se llenan con los límites globales: una respuesta llena las cuatro. Las casillas que produce la Fase 2 se marcan así | Pendiente (propuesta) | 3 |
 | RN-34 | Antes de la Fase 2 hay una ronda de preguntas solo sobre casillas vacías o a medias, con tope de preguntas | Ronda: Decidida. Tope: Pendiente | 3 |
+| RN-35 | Los datos `DESCONOCIDO` no se vuelven a preguntar en la ronda de huecos. Cómo se reflejan en la matriz se define en la rebanada 3 | No preguntar: Decidida. Matriz: Pendiente | 3 |
 
 ## D. Fase 2: generación
 
@@ -87,7 +91,8 @@
 | RN-70 | Solo se usa Anthropic. Cada tarea define modelo, esfuerzo y máximo de tokens en un archivo de configuración | Modelos: Decidida. Esfuerzo y máximos: Supuesto | 0b |
 | RN-71 | El tope es por proyecto, 5 USD por defecto. Se revisa antes de cada llamada con el costo máximo estimado | Tope: Decidida. Revisión previa: Supuesto | 0b |
 | RN-72 | Todo consumo se registra en `LlamadaIa` con 4 tipos de tokens (entrada, salida, escritura y lectura de caché) | Supuesto | 0b |
-| RN-73 | Ninguna prueba automática llama a la API real. Solo `npm run probar:ia` gasta | Supuesto | 0a y 0b |
+| RN-73 | Ninguna prueba automática llama a la API real. Solo gastan, y siempre con permiso, `npm run probar:ia`, `npm run evaluar:extraccion` y `npm run entrevista:consola` | Supuesto | 0a, 0b y 1a |
+| RN-74 | Cuando el proyecto llega al 80 % del tope, el panel del consultor muestra un aviso, para que el freno nunca sorprenda en plena entrevista | Decidida | 1a y 1b |
 
 ## G. Datos
 

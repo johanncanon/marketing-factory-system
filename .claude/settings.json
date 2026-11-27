@@ -14,6 +14,8 @@
       "Bash(npm install:*)",
       "Bash(npm i:*)",
       "Bash(npm run probar:ia)",
+      "Bash(npm run entrevista:consola)",
+      "Bash(npm run evaluar:extraccion)",
       "Bash(npx prisma migrate reset:*)",
       "Bash(git commit:*)",
       "Bash(git push:*)",

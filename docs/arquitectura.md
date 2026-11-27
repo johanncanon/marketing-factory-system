@@ -1,6 +1,6 @@
 # Arquitectura
 
-*Versión 1 · 23 de noviembre de 2026*
+*Versión 1.1 · 23 de noviembre de 2026 · Rebanada 1 detallada*
 
 Este documento le dice a Claude Code dónde va cada archivo, qué puede hacer cada capa y cómo se llaman las cosas del negocio. Fija nombres, carpetas y relaciones. Los campos exactos de cada tabla se definen en la rebanada que la crea.
 
@@ -25,8 +25,8 @@ app/
   acciones/proyectos.ts                 0a  server actions: validan con Zod y llaman a servicios
   laboratorio/page.tsx                  0c  solo en desarrollo
   api/laboratorio/route.ts              0c  streaming del laboratorio
-  proyectos/[id]/entrevista/page.tsx    1   pantalla de la entrevista
-  api/entrevista/route.ts               1   streaming de cada turno
+  proyectos/[id]/entrevista/page.tsx    1b  pantalla de la entrevista
+  api/entrevista/route.ts               1b  streaming de cada turno
   proyectos/[id]/plan/page.tsx          4   capas de la Fase 2
   api/excel/[id]/route.ts               6   descarga del Excel
 components/
@@ -35,31 +35,34 @@ components/
   entrevista/, plan/                    1, 4  componentes propios
 src/
   config/entorno.ts                     0a  variables de entorno validadas
-  config/catalogo.ts                    1   CatalogoDatos: claves, tipos, casillas y capa
-  config/guiones/situacion.ts           1   GuionFase de Situación
+  config/catalogo.ts                    1a  CatalogoDatos: claves, tipos, condiciones, casillas y capas
+  config/guiones/situacion.ts           1a  GuionFase de Situación (fuente: docs/guiones/situacion.md)
   config/guiones/<fase>.ts              3   GuionFase de las otras 5 fases
   dominio/tope.ts                       0b  puedeGastar
-  dominio/tipos.ts                      1   Fase, EtapaRace, EstadoCasilla y sus esquemas Zod
-  dominio/entrevista.ts                 1   temas pendientes y cierre de fase
+  dominio/tipos.ts                      1a  Fase, EtapaRace, EstadoDato, tipos de valor y esquemas Zod
+  dominio/entrevista.ts                 1a  vigencia, condiciones, cobertura, cierre, citas y avisos
   dominio/matriz.ts                     3   estado de cada casilla
   dominio/embudo.ts                     4   fechas y pesos de las etapas
   dominio/calendario.ts                 4   reglas del esqueleto
   dominio/chequeo.ts                    5   chequeo estructural de piezas
   ia/puerta.ts, tareas.ts, precios.ts   0b  la puerta única
   ia/errores.ts                         0b  errores con tipo (tope, truncada, rechazo)
-  ia/esquemas/<tarea>.ts                1+  esquema Zod de cada salida
-  ia/prompts/<tarea>.ts                 1+  un prompt por tarea, con id y versión
+  ia/esquemas/<tarea>.ts                1a+ esquema Zod de cada salida
+  ia/prompts/<tarea>.ts                 1a+ un prompt por tarea, con id y versión
+  ia/evaluaciones/*.json                1a+ casos de evaluación de los prompts
   bd/cliente.ts                         0a  cliente único de Prisma
   bd/proyectos.ts                       0a
   bd/llamadas-ia.ts                     0b
   bd/mensajes.ts                        0c
   bd/<entidad>.ts                       1+  una consulta por archivo de entidad
   servicios/proyectos.ts                0a
-  servicios/entrevista.ts               1   procesar una respuesta
+  servicios/entrevista.ts               1a  iniciar, procesar respuesta, No sé, siguiente pregunta, reprocesar
   servicios/plan.ts                     4   generar, aprobar y corregir capas
   excel/                                6   convierte entregables aprobados en el archivo; no decide nada
 prisma/schema.prisma, prisma/migrations/   0a
 scripts/probar-ia.ts                    0b
+scripts/evaluar-extraccion.ts           1a
+scripts/entrevista-consola.ts           1a
 ```
 
 Las pruebas van junto al archivo que prueban: `src/dominio/tope.ts` tiene al lado `src/dominio/tope.test.ts`. Así Claude Code siempre las encuentra.
@@ -82,8 +85,8 @@ Este mapa fija las entidades y cómo se relacionan. Los campos se definen en cad
 
 ```
 Proyecto
- ├── Mensaje              (muchos; cada uno con su fase)                 0c / 1
- │     └── DatoEstructurado (muchos; cada dato guarda su mensaje origen) 1
+ ├── Mensaje              (muchos; con fase, claves preguntadas y sugerencias)   0c / 1a
+ │     └── DatoEstructurado (muchos; con estado, cita, mensaje origen e historial) 1a
  ├── PropositoRefinado    (uno por fase)                                 2
  ├── CasillaMatriz        (24: fase × etapa RACE)                        3
  ├── EtapaEmbudo          (4: una por etapa RACE)                        4
@@ -98,16 +101,17 @@ La configuración del negocio también vive en el código, como datos: `GuionFas
 
 ## 5. Recorrido de una petición
 
-Ejemplo: un turno de la entrevista, en la rebanada 1. Sigue la propuesta RN-15, que debe confirmarse antes de construirse.
+Ejemplo: un turno de la entrevista, en la rebanada 1a, según RN-15.
 
 1. **`app/`:** la pantalla envía la respuesta del dueño a `api/entrevista`.
 2. **`servicios/entrevista.ts` › `procesarRespuesta`:**
    1. `bd`: guarda el mensaje del usuario.
-   2. `ia` (tarea `entrevista.extraer`): obtiene los datos estructurados y los temas cubiertos.
-   3. `dominio`: calcula los temas pendientes y si la fase debe cerrarse.
+   2. `ia` (tarea `entrevista.extraer`): obtiene pares clave-valor, cada uno con su cita.
+   3. `dominio`: descarta las citas inválidas y calcula las claves permitidas y si la fase cierra.
    4. `bd`: guarda los datos estructurados.
-   5. `ia` (tarea `entrevista.siguientePregunta`): transmite la pregunta y sus sugerencias.
-   6. `bd`: al terminar, guarda el mensaje del asistente, aunque el navegador se haya cerrado.
+   5. Si la fase cierra, termina aquí, sin llamar a Sonnet.
+   6. `ia` (tarea `entrevista.siguientePregunta`): transmite la pregunta y sus sugerencias, eligiendo solo entre las claves permitidas.
+   7. `bd`: al terminar, guarda el mensaje del asistente con sus avisos, aunque el navegador se haya cerrado.
 3. **`app/`:** muestra la pregunta mientras llega y las sugerencias al completarse.
 
 ## 6. Trampas conocidas de Next.js con Prisma

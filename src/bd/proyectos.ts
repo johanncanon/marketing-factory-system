@@ -1,9 +1,11 @@
 import "server-only";
+import type { TratoEntrevista } from "@/src/dominio/tipos";
 import { prisma } from "./cliente";
 
 export type Proyecto = {
   id: string;
   nombre: string;
+  tratoEntrevista: TratoEntrevista;
   creadoEn: Date;
   actualizadoEn: Date;
 };
@@ -12,8 +14,16 @@ export async function listarProyectos(): Promise<Proyecto[]> {
   return prisma.proyecto.findMany({ orderBy: { creadoEn: "desc" } });
 }
 
-export async function crearProyecto(nombre: string): Promise<Proyecto> {
-  return prisma.proyecto.create({ data: { nombre } });
+// RN-05: el trato es "usted" si no se indica otro.
+export async function crearProyecto(
+  nombre: string,
+  tratoEntrevista: TratoEntrevista = "USTED",
+): Promise<Proyecto> {
+  return prisma.proyecto.create({ data: { nombre, tratoEntrevista } });
+}
+
+export async function obtenerProyecto(id: string): Promise<Proyecto | null> {
+  return prisma.proyecto.findUnique({ where: { id } });
 }
 
 // Devuelve el primer proyecto con ese nombre o lo crea si no existe.

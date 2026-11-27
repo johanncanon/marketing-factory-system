@@ -1,6 +1,6 @@
 # Plan de construcción por rebanadas
 
-*Versión 1.2 · 23 de noviembre de 2026 · Nombres en español, arquitectura y herramientas del agente*
+*Versión 1.3 · 23 de noviembre de 2026 · Rebanada 1 dividida en 1a y 1b, con sus reglas cerradas*
 
 **Principio:** primero los cimientos técnicos (rebanadas 0a, 0b y 0c), sin lógica de negocio. Después, una rebanada de negocio a la vez. Antes de cada rebanada de negocio se cierran sus reglas en `docs/reglas-de-negocio.md`.
 
@@ -86,10 +86,11 @@ Las carpetas `.claude/skills/` y `.claude/settings.json` se guardan en git. Así
 | --- | --- | --- | --- |
 | 0a | Esqueleto, base de datos y verificación | Ninguna (es técnica) | Hecha |
 | 0b | Puerta única de IA y control de costo | RN-70 a RN-73 (supuestos técnicos) | Hecha |
-| 0c | Tubería de streaming (laboratorio) | Ninguna | Por hacer |
-| 1 | Entrevista de Situación | RN-04, 05, 06, 12, 13, 15, 16, 22, más el guion y el catálogo de Situación | Por diseñar |
+| 0c | Tubería de streaming (laboratorio) | Ninguna | Hecha |
+| 1a | Motor de la entrevista de Situación. Prompt en `docs/prompts/rebanada-1a.md` | Cerradas: RN-04, 12, 14, 15, 16, 20, 22, 23, 74, más `docs/guiones/situacion.md` | Hecha |
+| 1b | Pantalla de la entrevista de Situación. Prompt en `docs/prompts/rebanada-1b.md` | Cerradas: RN-05, 06, 13, 24 | Hecha |
 | 2 | Cierre de fase y propósito refinado | RN-16 a RN-19 | Por diseñar |
-| 3 | SOSTAC completo, matriz, pregunta 0 y ronda de huecos | RN-20, RN-31 a RN-34, más el guion y el catálogo de las otras 5 fases | Por diseñar |
+| 3 | SOSTAC completo, matriz, supuestos para decisiones y ronda de huecos | RN-31 a RN-35, más el guion y el catálogo de las otras 5 fases | Por diseñar |
 | 4 | Fase 2, capas 1 a 4, e indicadores de Control | RN-42 a RN-48 | Por diseñar |
 | 5 | Muestras, lotes, chequeo y reescritura | RN-49 a RN-53 y RN-55 | Por diseñar |
 | 6 | Excel de 6 hojas | RN-60 y RN-61 | Por diseñar |
@@ -105,6 +106,8 @@ Las carpetas `.claude/skills/` y `.claude/settings.json` se guardan en git. Así
 - Un solo `docker compose` levanta la app y la base de datos.
 
 ## 6. Prompts de los cimientos
+
+Desde la rebanada 1, cada prompt vive en su propio archivo dentro de `docs/prompts/`.
 
 ### Rebanada 0a · Esqueleto, base de datos y verificación
 
