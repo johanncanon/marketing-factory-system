@@ -7,6 +7,7 @@ import { Avance } from "@/components/entrevista/avance";
 import { Chat } from "@/components/entrevista/chat";
 import { PanelConsultor } from "@/components/entrevista/panel-consultor";
 import { estadoEntrevista, iniciarEntrevista } from "@/src/servicios/entrevista";
+import { obtenerPropositoSituacion } from "@/src/servicios/proposito";
 import { obtenerProyecto } from "@/src/servicios/proyectos";
 
 // Pantalla de la entrevista de Situación (rebanada 1b).
@@ -33,7 +34,7 @@ async function Entrevista({ params }: { params: Promise<{ id: string }> }) {
   // RN-14: la primera pregunta es fija y no usa IA; solo se crea una vez.
   await iniciarEntrevista(id);
   // RN-24: todo sale de la base de datos, así se retoma donde quedó.
-  const estado = await estadoEntrevista(id);
+  const [estado, proposito] = await Promise.all([estadoEntrevista(id), obtenerPropositoSituacion(id)]);
   const ultimaPregunta = estado.mensajes.findLast((m) => m.rol === "ASISTENTE");
 
   return (
@@ -51,6 +52,8 @@ async function Entrevista({ params }: { params: Promise<{ id: string }> }) {
           sugerencias: m.sugerencias,
         }))}
         espera={estado.espera}
+        // RN-17: el propósito aparece en el estado en que quedó.
+        proposito={proposito ? { texto: proposito.texto, estado: proposito.estado } : null}
       />
       <PanelConsultor
         proyectoId={id}

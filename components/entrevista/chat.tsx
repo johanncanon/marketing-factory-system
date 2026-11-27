@@ -14,6 +14,7 @@ import {
 } from "@/components/ai-elements/prompt-input";
 import { Suggestion, Suggestions } from "@/components/ai-elements/suggestion";
 import { Button } from "@/components/ui/button";
+import { Proposito, type PropositoVista } from "./proposito";
 // Solo tipos: no se incluye código del servidor en el navegador.
 import type {
   AccionTurno,
@@ -43,7 +44,7 @@ type Turno = {
 const MS_REVISAR_GENERANDO = 3000;
 
 // Lee la respuesta NDJSON y entrega cada evento apenas llega su línea.
-async function leerEventos(respuesta: Response, alRecibir: (e: EventoTurno) => void) {
+export async function leerEventos<E>(respuesta: Response, alRecibir: (e: E) => void) {
   if (!respuesta.body) throw new Error("La respuesta llegó sin cuerpo.");
   const lector = respuesta.body.pipeThrough(new TextDecoderStream()).getReader();
   let pendiente = "";
@@ -54,12 +55,17 @@ async function leerEventos(respuesta: Response, alRecibir: (e: EventoTurno) => v
     const lineas = pendiente.split("\n");
     pendiente = lineas.pop() ?? "";
     for (const linea of lineas) {
-      if (linea.trim()) alRecibir(JSON.parse(linea) as EventoTurno);
+      if (linea.trim()) alRecibir(JSON.parse(linea) as E);
     }
   }
 }
 
-export function Chat(p: { proyectoId: string; mensajes: MensajeVista[]; espera: Espera }) {
+export function Chat(p: {
+  proyectoId: string;
+  mensajes: MensajeVista[];
+  espera: Espera;
+  proposito: PropositoVista | null;
+}) {
   const router = useRouter();
   const [refrescando, iniciarTransicion] = useTransition();
   const [texto, setTexto] = useState("");
@@ -105,7 +111,7 @@ export function Chat(p: { proyectoId: string; mensajes: MensajeVista[]; espera: 
         body: JSON.stringify({ proyectoId: p.proyectoId, accion }),
       });
       if (!respuesta.ok) throw new Error(`El servidor respondió ${respuesta.status}.`);
-      await leerEventos(respuesta, (evento) => {
+      await leerEventos<EventoTurno>(respuesta, (evento) => {
         switch (evento.tipo) {
           case "anotando":
             return actualizar({ anotando: true });
@@ -200,6 +206,14 @@ export function Chat(p: { proyectoId: string; mensajes: MensajeVista[]; espera: 
 
       {cerrada ? (
         <p className="rounded border bg-muted px-4 py-3 font-medium">Situación completa</p>
+      ) : null}
+      {/* RN-17: si la fase acaba de cerrar, el borrador se redacta en vivo. */}
+      {cerrada ? (
+        <Proposito
+          proyectoId={p.proyectoId}
+          inicial={p.proposito}
+          redactarAlMontar={cerradaAhora && !p.proposito}
+        />
       ) : null}
 
       {sugerencias.length > 0 && puedeResponder ? (

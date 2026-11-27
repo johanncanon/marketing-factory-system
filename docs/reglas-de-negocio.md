@@ -1,6 +1,6 @@
 # Reglas de negocio
 
-*Versión 1.3 · 26 de noviembre de 2026 · Respuestas inciertas y negativas (RN-12, RN-16, RN-22)*
+*Versión 1.4 · 27 de noviembre de 2026 · Propósito refinado (RN-17, RN-18, RN-19)*
 
 ## Cómo se usa este archivo
 
@@ -35,9 +35,9 @@
 | RN-14 | Las preguntas son dinámicas y siguen un guion por fase con: propósito, temas, máximo de repreguntas, tope de turnos y primera pregunta. La primera pregunta es fija y no usa IA | Decidida | 1a |
 | RN-15 | Cada turno sigue cinco pasos: (1) se guarda la respuesta; (2) Haiku extrae solo pares clave-valor con su cita; (3) el código calcula la cobertura y si la fase cierra; (4) si no cierra, Sonnet elige 1 o 2 claves de la lista de permitidas que arma el código y escribe la pregunta con 3 sugerencias, en streaming; (5) se guarda. Este cambio modifica la tabla de modelos original: Haiku ya no marca los temas cubiertos | Decidida | 1a |
 | RN-16 | La cobertura y el cierre los calcula el código. Una clave está resuelta si vale `RESPONDIDO` o `NO_APLICA`; desconocida si vale `DESCONOCIDO` y ya se repreguntó (RN-12), y agotada si se preguntó 3 veces (1 + 2 repreguntas) sin resolverse. Un tema está cubierto cuando todas sus claves obligatorias aplicables están respondidas o no aplican, y a medias si las que faltan son desconocidas o están agotadas. La fase cierra cuando todas las claves están resueltas o desconocidas, cuando no quedan claves permitidas o cuando se llega al tope de turnos del guion (15 en Situación). En la rebanada 1 solo se avisa "Situación completa"; el cierre formal llega en la rebanada 2 | Decidida | 1a |
-| RN-17 | Al cerrar una fase, la IA redacta el propósito refinado y el usuario lo edita o confirma antes de guardarlo | Decidida | 2 |
-| RN-18 | Las respuestas crudas son de solo lectura; el propósito refinado es editable | Decidida | 2 |
-| RN-19 | Editar un propósito marca el proyecto como "desactualizado". Regenerar es siempre manual | Decidida | 2 |
+| RN-17 | Cuando la fase cierra (RN-16), la IA redacta de inmediato un borrador del propósito refinado, en streaming, con la tarea `fase.propositoRefinado`. Usa solo los datos vigentes de la fase y sus mensajes. Máximo 150 palabras, en tercera persona y lenguaje llano, sin la jerga del guion. Lo desconocido se dice como desconocido y no se inventa nada. Si quedaron claves sin resolver, las nombra al final en una línea "Pendiente: …". El consultor puede editar el borrador, pedir "Redactar de nuevo" o confirmarlo. Solo al confirmar queda como definitivo | Decidida | 2 |
+| RN-18 | Las respuestas de la entrevista son de solo lectura. El propósito refinado se puede editar, también después de confirmado | Decidida | 2 |
+| RN-19 | Editar un propósito confirmado marca el proyecto como "desactualizado", y regenerar es siempre manual. Se implementa en la rebanada 4, cuando exista algo de la Fase 2 que pueda quedar desactualizado | Decidida | 4 |
 | RN-20 | La primera pregunta es "¿su/tu negocio ya tiene clientes?" y su respuesta se guarda en uno de cuatro valores: `AUN_NO`, `POCOS_IRREGULARES`, `ESTABLES` o `PRODUCTO_NUEVO`. Si vale `AUN_NO`, el código marca como `NO_APLICA` las claves que lo exigen en el catálogo | Decidida | 1a |
 | RN-21 | En Acción y Control solo se preguntan los límites reales (tiempo, equipo, herramientas) | Decidida | 3 |
 | RN-22 | Los datos estructurados usan solo las claves del catálogo y la IA no inventa claves. El extractor recibe el catálogo completo disponible, extrae solo lo dicho, guarda las palabras del dueño y adjunta una cita literal; el código descarta el dato si la cita no aparece en la respuesta. No convierte unidades: lo que no encaja va a `observaciones`. Si una clave se repite, manda el último valor y el anterior queda en el historial; la excepción es `observaciones`, que se acumulan. Un dato se marca `tentativo` solo si la respuesta muestra duda (una cifra aproximada no es duda). Si el dueño explica por qué no sabe algo, la explicación va a `observaciones` | Decidida | 1a |

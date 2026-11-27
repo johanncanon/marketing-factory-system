@@ -58,7 +58,7 @@ async function proyectoOFalla(proyectoId: string): Promise<Proyecto> {
 
 // Mensajes que cuentan en la conversación: las preguntas que se generaron
 // con error o siguen generándose no cuentan como turno.
-function mensajesValidos(mensajes: MensajeEntrevista[]): MensajeEntrevista[] {
+export function mensajesValidos(mensajes: MensajeEntrevista[]): MensajeEntrevista[] {
   return mensajes.filter((m) => m.estado === "LISTO");
 }
 
@@ -68,7 +68,7 @@ function preguntasHechas(mensajes: MensajeEntrevista[]): string[][] {
     .map((m) => m.claves);
 }
 
-async function cargarFase(proyectoId: string) {
+export async function cargarFase(proyectoId: string) {
   const [mensajes, datos] = await Promise.all([
     listarMensajesFase(proyectoId, FASE),
     listarDatosFase(proyectoId, FASE),

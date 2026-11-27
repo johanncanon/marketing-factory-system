@@ -1,5 +1,5 @@
 // Esquema de la base de datos. Rebanada 0a: Proyecto. 0b: LlamadaIa. 0c: Mensaje.
-// 1a: trato, fase y datos de la entrevista, DatoEstructurado.
+// 1a: trato, fase y datos de la entrevista, DatoEstructurado. 2: PropositoRefinado.
 
 generator client {
   provider = "prisma-client"
@@ -27,14 +27,15 @@ enum Fase {
 }
 
 model Proyecto {
-  id              String             @id @default(uuid()) @db.Uuid
+  id              String              @id @default(uuid()) @db.Uuid
   nombre          String
-  tratoEntrevista TratoEntrevista    @default(USTED)
+  tratoEntrevista TratoEntrevista     @default(USTED)
   llamadasIa      LlamadaIa[]
   mensajes        Mensaje[]
   datos           DatoEstructurado[]
-  creadoEn        DateTime           @default(now())
-  actualizadoEn   DateTime           @updatedAt
+  propositos      PropositoRefinado[]
+  creadoEn        DateTime            @default(now())
+  actualizadoEn   DateTime            @updatedAt
 
   @@map("proyectos")
 }
@@ -150,4 +151,25 @@ model DatoEstructurado {
 
   @@index([proyectoId, fase, clave])
   @@map("datos_estructurados")
+}
+
+// RN-17, RN-18: propósito refinado de una fase. Uno por proyecto y fase.
+enum EstadoProposito {
+  BORRADOR
+  CONFIRMADO
+}
+
+model PropositoRefinado {
+  id            String          @id @default(uuid()) @db.Uuid
+  proyectoId    String          @db.Uuid
+  proyecto      Proyecto        @relation(fields: [proyectoId], references: [id])
+  fase          Fase
+  texto         String
+  estado        EstadoProposito
+  confirmadoEn  DateTime?
+  creadoEn      DateTime        @default(now())
+  actualizadoEn DateTime        @updatedAt
+
+  @@unique([proyectoId, fase])
+  @@map("propositos_refinados")
 }

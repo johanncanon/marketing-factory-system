@@ -1,0 +1,170 @@
+"use client";
+
+import { useEffect, useRef, useState, useTransition } from "react";
+import { confirmarPropositoAccion, editarPropositoAccion } from "@/app/acciones/entrevista";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+// Solo tipos: no se incluye código del servidor en el navegador.
+import type { EstadoProposito, EventoProposito } from "@/src/servicios/proposito";
+import { leerEventos } from "./chat";
+
+export type PropositoVista = { texto: string; estado: EstadoProposito };
+
+type Modo = "VACIO" | "REDACTANDO" | "BORRADOR" | "CONFIRMADO" | "EDITANDO";
+
+function modoInicial(inicial: PropositoVista | null): Modo {
+  if (!inicial) return "VACIO";
+  return inicial.estado === "CONFIRMADO" ? "CONFIRMADO" : "BORRADOR";
+}
+
+// Propósito refinado de la fase (rebanada 2). RN-17: se redacta en vivo al
+// cerrar la fase; el borrador se edita, se redacta de nuevo o se confirma.
+// RN-18: ya confirmado, se puede editar.
+export function Proposito(p: {
+  proyectoId: string;
+  inicial: PropositoVista | null;
+  redactarAlMontar: boolean;
+}) {
+  const [modo, setModo] = useState<Modo>(() => modoInicial(p.inicial));
+  // Texto guardado en la base de datos (o el último borrador recibido).
+  const [guardado, setGuardado] = useState(p.inicial?.texto ?? "");
+  // Texto de la caja editable o del borrador que va llegando.
+  const [texto, setTexto] = useState(p.inicial?.texto ?? "");
+  const [error, setError] = useState<string | null>(null);
+  const [guardando, iniciarGuardado] = useTransition();
+  // En modo estricto los efectos corren dos veces: así se redacta una sola.
+  const yaRedacto = useRef(false);
+
+  async function redactar() {
+    const modoAnterior = modo;
+    setError(null);
+    setModo("REDACTANDO");
+    setTexto("");
+    // Objeto y no variable: TypeScript no ve asignaciones dentro del callback.
+    const recibido: { final: string | null } = { final: null };
+    try {
+      const respuesta = await fetch("/api/proposito", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ proyectoId: p.proyectoId }),
+      });
+      if (!respuesta.ok) throw new Error(`El servidor respondió ${respuesta.status}.`);
+      await leerEventos<EventoProposito>(respuesta, (evento) => {
+        switch (evento.tipo) {
+          case "texto":
+            return setTexto((actual) => actual + evento.delta);
+          case "fin":
+            recibido.final = evento.texto;
+            return;
+          case "error":
+            return setError(evento.mensaje);
+        }
+      });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+    if (recibido.final !== null) {
+      setGuardado(recibido.final);
+      setTexto(recibido.final);
+      setModo("BORRADOR");
+    } else {
+      // Sin borrador nuevo: vuelve a lo que había.
+      setTexto(guardado);
+      setModo(modoAnterior === "REDACTANDO" ? "VACIO" : modoAnterior);
+    }
+  }
+
+  useEffect(() => {
+    if (!p.redactarAlMontar || yaRedacto.current) return;
+    yaRedacto.current = true;
+    void redactar();
+    // Solo al montar: la redacción automática ocurre una vez.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function guardar(accion: typeof confirmarPropositoAccion) {
+    setError(null);
+    iniciarGuardado(async () => {
+      const r = await accion({ proyectoId: p.proyectoId, texto });
+      if (!r.ok) {
+        setError(r.error);
+        return;
+      }
+      setGuardado(texto.trim());
+      setTexto(texto.trim());
+      setModo("CONFIRMADO");
+    });
+  }
+
+  const vacio = !texto.trim();
+
+  return (
+    <section className="flex flex-col gap-3 rounded border p-4">
+      <h2 className="font-medium">Propósito refinado de Situación</h2>
+
+      {modo === "VACIO" ? (
+        <div>
+          <Button onClick={() => void redactar()}>Redactar propósito</Button>
+        </div>
+      ) : null}
+
+      {modo === "REDACTANDO" ? (
+        <p className="whitespace-pre-wrap text-muted-foreground">{texto || "Redactando el borrador…"}</p>
+      ) : null}
+
+      {modo === "BORRADOR" || modo === "EDITANDO" ? (
+        <>
+          <Textarea
+            value={texto}
+            onChange={(e) => setTexto(e.currentTarget.value)}
+            disabled={guardando}
+            className="min-h-40"
+          />
+          <div className="flex gap-2">
+            {modo === "BORRADOR" ? (
+              <>
+                <Button variant="outline" disabled={guardando} onClick={() => void redactar()}>
+                  Redactar de nuevo
+                </Button>
+                <Button disabled={guardando || vacio} onClick={() => guardar(confirmarPropositoAccion)}>
+                  Confirmar
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button
+                  variant="outline"
+                  disabled={guardando}
+                  onClick={() => {
+                    setError(null);
+                    setTexto(guardado);
+                    setModo("CONFIRMADO");
+                  }}
+                >
+                  Cancelar
+                </Button>
+                <Button disabled={guardando || vacio} onClick={() => guardar(editarPropositoAccion)}>
+                  Guardar
+                </Button>
+              </>
+            )}
+          </div>
+        </>
+      ) : null}
+
+      {modo === "CONFIRMADO" ? (
+        <>
+          <p className="whitespace-pre-wrap">{guardado}</p>
+          <div className="flex items-center gap-3">
+            <Button variant="outline" onClick={() => setModo("EDITANDO")}>
+              Editar
+            </Button>
+            <span className="text-sm text-muted-foreground">Confirmado</span>
+          </div>
+        </>
+      ) : null}
+
+      {error ? <p className="text-sm text-red-600">Error: {error}</p> : null}
+    </section>
+  );
+}
