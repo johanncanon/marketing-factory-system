@@ -71,3 +71,16 @@ El redactor de piezas (`plan.piezas`, Haiku) escribe fluido solo si recibe una o
 *Anotada el 30 de noviembre de 2026, rebanada 4.*
 
 Buscar skills para refinar los entregables de marketing (ficha, buyer personas, embudo, calendario y piezas), sin tener que poner a pensar todo a la IA, sino con skills que ya los sepan generar. Así no gastamos tanto en razonamiento en cada desarrollo, y la podemos usar en cada consulta.
+
+## 10. Excel por módulos (rebanada 6)
+*Anotada el 30 de noviembre de 2026, rebanada 5.*
+
+Algunos clientes quieren solo lo esencial del estudio (ficha, buyer personas y embudo) y redactar ellos mismos sus publicaciones. Otros quieren además el esqueleto del calendario, las piezas por mes o todo redactado y verificado. Por eso el Excel se arma por módulos (RN-62): Esencial siempre, y Calendario y Piezas como agregados opcionales. Así se puede ofrecer lo esencial y cobrar los agregados aparte.
+
+- Se descarga desde la página del plan, junto al esqueleto, con casillas para Calendario y Piezas. Cada casilla está activa solo si su módulo está disponible.
+- No cambia nada de las rebanadas 4 y 5. Sin IA: ningún módulo gasta tokens.
+- Decisiones abiertas (en RN-62):
+  1. ¿Las piezas salen con su estado, aunque no estén todas revisadas, o hay un modo "solo verificadas"?
+  2. ¿El calendario lleva la fecha de inicio de cada semana?
+  3. ¿La muestra va como guía de tono cuando no se incluyen las piezas?
+  4. ¿El nombre del archivo dice qué módulos incluye?

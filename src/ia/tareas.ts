@@ -25,10 +25,17 @@ export const tareas = {
   // que es planeación (esfuerzo alto). Su JSON es largo (105 filas con temas
   // ricos ≈ 15.000 tokens) más el razonamiento; Sonnet 5.5 admite 128.000.
   "plan.esqueleto": { modelo: "claude-sonnet-5-5", esfuerzo: "high", maxTokens: 48000 },
-  "plan.muestras": { modelo: "claude-sonnet-5-5", esfuerzo: "high", maxTokens: 8000 },
-  "plan.piezas": { modelo: "claude-haiku-5-5", esfuerzo: "medium", maxTokens: 8000 },
-  "plan.chequeo": { modelo: "claude-haiku-5-5", esfuerzo: "low", maxTokens: 2000 },
-  "plan.reescritura": { modelo: "claude-sonnet-5-5", esfuerzo: "medium", maxTokens: 4000 },
+  // Rebanada 5: la muestra trae una pieza completa por canal y formato.
+  "plan.muestras": { modelo: "claude-sonnet-5-5", esfuerzo: "high", maxTokens: 16000 },
+  // RN-50: una llamada por mes, con unas 12 a 16 piezas completas. Haiku 5.5
+  // admite 128.000 de salida.
+  "plan.piezas": { modelo: "claude-haiku-5-5", esfuerzo: "medium", maxTokens: 32000 },
+  // RN-52: el chequeo semántico pide criterio (persona, etapa, respaldo), así
+  // que lo hace un modelo más capaz que el que redacta. El esfuerzo medio
+  // razona más: se deja margen para que el JSON no llegue cortado.
+  "plan.chequeo": { modelo: "claude-sonnet-5-5", esfuerzo: "medium", maxTokens: 4000 },
+  // RN-53: reescribe una pieza completa y razona a esfuerzo medio.
+  "plan.reescritura": { modelo: "claude-sonnet-5-5", esfuerzo: "medium", maxTokens: 8000 },
 
   // Solo para el laboratorio (rebanada 0c). El esfuerzo se elige en pantalla;
   // este es el valor por defecto.

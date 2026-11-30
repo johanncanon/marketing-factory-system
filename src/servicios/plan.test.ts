@@ -2,6 +2,7 @@
 // están simuladas con una memoria local.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { EntregableGuardado } from "@/src/bd/entregables";
+import type { PiezaGuardada } from "@/src/bd/piezas";
 import type { DatoGuardado } from "@/src/dominio/tipos";
 
 type Respuesta = { valor: object } | { error: Error };
@@ -10,6 +11,7 @@ const simulado = vi.hoisted(() => ({
   completa: true,
   entregables: [] as EntregableGuardado[],
   datos: [] as DatoGuardado[],
+  piezas: [] as PiezaGuardada[],
   respuesta: null as Respuesta | null,
   llamadas: [] as Record<string, unknown>[],
   guardados: [] as Record<string, unknown>[],
@@ -33,6 +35,10 @@ vi.mock("@/src/bd/proyectos", () => ({
 
 vi.mock("@/src/bd/datos-estructurados", () => ({
   listarDatosProyecto: async () => simulado.datos,
+}));
+
+vi.mock("@/src/bd/piezas", () => ({
+  listarPiezas: async () => simulado.piezas,
 }));
 
 vi.mock("@/src/bd/entregables", () => ({
@@ -135,6 +141,7 @@ beforeEach(() => {
   simulado.completa = true;
   simulado.entregables = [];
   simulado.datos = [];
+  simulado.piezas = [];
   simulado.respuesta = null;
   simulado.llamadas = [];
   simulado.guardados = [];
@@ -353,11 +360,11 @@ describe("aprobarCapa", () => {
 });
 
 describe("estadoPlan", () => {
-  it("RN-41: muestra las 4 capas en orden y solo deja generar la siguiente a una aprobada", async () => {
+  it("RN-41 y RN-49: muestra las 5 capas en orden y solo deja generar la siguiente a una aprobada", async () => {
     simulado.entregables = [entregable("FICHA", "APROBADA", FICHA)];
     const e = await estadoPlan(P);
-    expect(e.capas.map((c) => c.capa)).toEqual(["FICHA", "PERSONAS", "EMBUDO", "ESQUELETO"]);
-    expect(e.capas.map((c) => c.puedeGenerar)).toEqual([true, true, false, false]);
+    expect(e.capas.map((c) => c.capa)).toEqual(["FICHA", "PERSONAS", "EMBUDO", "ESQUELETO", "MUESTRA"]);
+    expect(e.capas.map((c) => c.puedeGenerar)).toEqual([true, true, false, false, false]);
     expect(e.capas[0].contenido).toEqual(FICHA);
   });
 
@@ -365,5 +372,100 @@ describe("estadoPlan", () => {
     const e = await estadoPlan(P);
     expect(e.capas[2].faltan.length).toBe(2);
     expect(e.capas[0].faltan).toEqual([]);
+  });
+});
+
+// --- Rebanada 5: muestra y piezas por mes ---------------------------------------
+
+const filaCanal = (semana: number, canal: string, formato: string) => ({
+  ...fila(semana, "ALCANCE"),
+  canal,
+  formato,
+});
+const ESQUELETO_MIXTO = {
+  filas: [
+    filaCanal(1, "Instagram", "Reel"),
+    filaCanal(2, "Instagram", "Carrusel"),
+    filaCanal(3, "Instagram", "Reel"),
+    filaCanal(5, "Instagram", "Carrusel"),
+  ],
+};
+const piezaMuestra = (filaNumero: number, gancho: string) => ({
+  fila: filaNumero,
+  ideaCentral: "El café se tuesta cada martes",
+  gancho,
+  cuerpo: "Cuerpo",
+  cta: "Síguenos",
+  hashtags: ["#cafe"],
+  formato: { tipo: "TEXTO" as const },
+});
+
+describe("muestra (capa 5)", () => {
+  beforeEach(() => {
+    simulado.datos = [dato("estrategia.tonoMarca", "Cercano y alegre", "hablamos como amigos")];
+    simulado.entregables = [
+      entregable("FICHA", "APROBADA", FICHA),
+      entregable("PERSONAS", "APROBADA", PERSONAS),
+      entregable("EMBUDO", "APROBADA", EMBUDO),
+      entregable("ESQUELETO", "APROBADA", ESQUELETO_MIXTO),
+    ];
+  });
+
+  it("RN-49: pide una pieza por canal y formato, con los datos de la marca, y la guarda", async () => {
+    simulado.respuesta = { valor: { piezas: [piezaMuestra(1, "A"), piezaMuestra(2, "B")] } };
+    await (await generarCapa(P, "MUESTRA", null)).resultado;
+    const llamada = simulado.llamadas[0] as { tarea: string; sistema: { variable: string }; mensajes: { texto: string }[] };
+    expect(llamada.tarea).toBe("plan.muestras");
+    expect(llamada.sistema.variable).toContain('Cita del dueño: "hablamos como amigos"');
+    expect(llamada.mensajes[0].texto).toContain("Fila 1 ");
+    expect(llamada.mensajes[0].texto).toContain("Fila 2 ");
+    expect(llamada.mensajes[0].texto).not.toContain("Fila 3 ");
+    expect(simulado.entregables.find((e) => e.capa === "MUESTRA")?.estado).toBe("BORRADOR");
+  });
+
+  it("RN-49: una muestra a la que le falta una combinación no se guarda", async () => {
+    simulado.respuesta = { valor: { piezas: [piezaMuestra(1, "A")] } };
+    const eventos = await leerEventos(transmitirCapa(P, "MUESTRA", null));
+    expect((eventos.at(-1) as { mensaje: string }).mensaje).toContain("Falta la pieza de la fila 2.");
+    expect(simulado.guardados).toHaveLength(0);
+  });
+
+  it("RN-43: regenerar el esqueleto deja desactualizada la muestra", async () => {
+    simulado.datos.push(
+      dato("situacion.tieneClientes", "AUN_NO"),
+      dato("objetivos.plazoPlan", { min: 1, max: 1 }),
+      dato("accion.frecuencia", { min: 1, max: 2 }),
+    );
+    simulado.entregables.push(entregable("MUESTRA", "APROBADA", { piezas: [piezaMuestra(1, "A")] }));
+    simulado.respuesta = { valor: ESQUELETO };
+    await (await generarCapa(P, "ESQUELETO", null)).resultado;
+    expect(simulado.entregables.find((e) => e.capa === "MUESTRA")?.estado).toBe("DESACTUALIZADA");
+  });
+
+  it("RN-50: el estado agrupa las filas por mes y cuenta las que faltan por redactar", async () => {
+    simulado.entregables.push(entregable("MUESTRA", "APROBADA", { piezas: [] }));
+    simulado.piezas = [
+      { id: `p0`, indiceFila: 0, mes: 1, contenido: piezaMuestra(1, "A"), origen: ["estrategia.tonoMarca"], estado: "REDACTADA", intentosReescritura: 0, ultimoChequeo: null },
+      { id: `p1`, indiceFila: 1, mes: 1, contenido: piezaMuestra(2, "B"), origen: [], estado: "DESACTUALIZADA", intentosReescritura: 0, ultimoChequeo: null },
+    ];
+    const e = await estadoPlan(P);
+    expect(e.puedeRedactar).toBe(true);
+    expect(e.meses.map((m) => [m.mes, m.filas.length, m.porRedactar])).toEqual([
+      [1, 3, 2],
+      [2, 1, 1],
+    ]);
+    expect(e.meses[0].filas[0].pieza?.origen).toEqual(["estrategia.tonoMarca"]);
+  });
+
+  it("RN-52: el estado cuenta las piezas por revisar y muestra el último chequeo", async () => {
+    simulado.entregables.push(entregable("MUESTRA", "APROBADA", { piezas: [] }));
+    const chequeo = { intento: 1, aprobado: false, problemas: ["No corresponde a su etapa."] };
+    simulado.piezas = [
+      { id: "p0", indiceFila: 0, mes: 1, contenido: piezaMuestra(1, "A"), origen: [], estado: "REDACTADA", intentosReescritura: 0, ultimoChequeo: null },
+      { id: "p1", indiceFila: 1, mes: 1, contenido: piezaMuestra(2, "B"), origen: [], estado: "REVISION_HUMANA", intentosReescritura: 1, ultimoChequeo: chequeo },
+    ];
+    const e = await estadoPlan(P);
+    expect(e.meses[0].porRevisar).toBe(1);
+    expect(e.meses[0].filas[1].pieza).toMatchObject({ estado: "REVISION_HUMANA", intentosReescritura: 1, chequeo });
   });
 });

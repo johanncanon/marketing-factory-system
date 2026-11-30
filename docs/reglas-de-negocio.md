@@ -1,6 +1,6 @@
 # Reglas de negocio
 
-*Versión 1.6 · 30 de noviembre de 2026 · Fase 2, capas 1 a 4 (RN-42 a RN-48 y RN-57)*
+*Versión 1.7 · 30 de noviembre de 2026 · Fase 2, capa 5 y piezas (RN-49 a RN-53 y RN-55)*
 
 ## Cómo se usa este archivo
 
@@ -69,13 +69,13 @@
 | RN-46 | Cada etapa tiene semana de inicio, semana de fin y peso. Secuencial y paralelo son solo valores distintos | Decidida | 4 |
 | RN-47 | Una fila del calendario es una pieza: semana, etapa, pilar, persona, canal, formato, tema, objetivo y llamado a la acción. Cada semana tiene tantas filas como la frecuencia definida en Acción: el `min` de `accion.frecuencia`, que debe ser un entero mayor o igual a 1; si no lo es o no tiene valor, el esqueleto no se genera y la pantalla dice qué dato falta. Pilares, canales y formatos salen de las listas de la ficha, y la persona, de las personas aprobadas. La etapa de cada fila debe estar activa esa semana según el embudo aprobado. No hay fechas exactas: la semana 1 empieza en la fecha de inicio de Acción | Decidida | 4 |
 | RN-48 | Los indicadores los propone la IA dentro de la capa del embudo, uno por etapa, con su meta (de Objetivos), herramienta y frecuencia de revisión (de Control). Se aprueban junto con el embudo, y la hoja 6 del Excel los toma de ahí | Decidida | 4 |
-| RN-49 | La muestra tiene una pieza por cada canal o formato usado, y la escribe Sonnet | Pendiente (propuesta) | 5 |
-| RN-50 | Las piezas se redactan en lotes por etapa o por mes, nunca todas de golpe. Se generan solo las filas sin pieza y se pasan los ganchos ya usados | Lotes: Decidida. El resto: Pendiente | 5 |
-| RN-51 | Las piezas tienen una estructura común más campos propios de cada formato. En el MVP, el blog se entrega como brief | Pendiente (propuesta) | 5 |
-| RN-52 | El chequeo estructural lo hace el código. El semántico lo hace la IA: si le habla a la persona, si corresponde a la etapa y si hace afirmaciones que la ficha no respalda | Pendiente (propuesta) | 5 |
-| RN-53 | Solo se reescriben con Sonnet las piezas que fallan el chequeo, con un intento como máximo. Si vuelven a fallar, quedan para revisión humana | Escalada: Decidida. Máximo: Pendiente | 5 |
+| RN-49 | La muestra tiene una pieza por cada combinación de canal y formato usada en el esqueleto. La escribe Sonnet (`plan.muestras`) y se aprueba como capa 5 antes de redactar el resto | Decidida | 5 |
+| RN-50 | Las piezas se redactan con Haiku (`plan.piezas`) en lotes por mes (4 semanas del plan), nunca todas de golpe. Se generan solo las filas sin pieza y se pasan los ganchos ya usados | Decidida | 5 |
+| RN-51 | Estructura común: idea central, gancho, cuerpo, CTA y hashtags, más los campos propios de cada formato. La IA ubica cada formato de la ficha en uno de 6 tipos fijos: CARRUSEL (diapositivas), VIDEO (escenas y duración en segundos), IMAGEN (texto sobre la imagen), TEXTO (solo lo común), CORREO (asunto y preencabezado) y BLOG. En el MVP, el blog se entrega como brief: título, palabras clave y subtítulos | Decidida | 5 |
+| RN-52 | El código revisa la estructura. Sonnet (`plan.chequeo`), más capaz que el modelo que redacta, revisa si la pieza le habla a su persona, si corresponde a su etapa y si afirma algo que la ficha no respalda. Como respaldo, el revisor recibe la ficha y los datos de la marca con sus citas, lo mismo que recibió el redactor | Decidida | 5 |
+| RN-53 | Solo se reescriben con Sonnet (`plan.reescritura`) las piezas que fallan el chequeo, con un intento como máximo. Si vuelven a fallar, quedan para revisión humana. Si la reescritura falla por algo técnico (respuesta cortada o rechazo), el intento cuenta y la pieza también queda para revisión humana | Decidida | 5 |
 | RN-54 | Cada pieza indica de qué dato guardado viene (trazabilidad) | Decidida | 5 |
-| RN-55 | Los copys siguen el tono de marca y de la persona. El "español neutro tipo manual" aplica a la interfaz y a los documentos | Pendiente | 5 |
+| RN-55 | El tono de cada pieza parte del tono y el trato (tú o usted) de la marca, tomados de la entrevista, y se ajusta al tono de su buyer persona | Decidida | 5 |
 | RN-56 | El modo corto genera una sola etapa y unas 8 piezas | Decidida | 5 |
 | RN-57 | Entre 1 y 3 buyer personas, cada una con nombre (del arquetipo, no de una persona real: representa a un grupo con sus distintos dolores), descripción, necesidades, dolores, objeciones, canales y tono | Decidida | 4 |
 
@@ -85,6 +85,7 @@
 | --- | --- | --- | --- |
 | RN-60 | El Excel de 6 hojas lo genera el código con ExcelJS, sin IA | Decidida | 6 |
 | RN-61 | La hoja 5 incluye las columnas "origen" y "resultado del chequeo" | Pendiente (propuesta: sí) | 6 |
+| RN-62 | El Excel se arma por módulos. Esencial (ficha, buyer personas, embudo y control) va siempre y se ofrece con el embudo aprobado. Calendario (esqueleto) y Piezas son opcionales y solo se ofrecen cuando están disponibles: el calendario con el esqueleto aprobado y las piezas cuando hay al menos una vigente. Propuestas por cerrar: (1) las piezas se exportan con su estado aunque no estén todas revisadas; (2) el calendario lleva la fecha de inicio de cada semana; (3) sin la hoja de piezas, la muestra aprobada se agrega como guía de tono; (4) el nombre del archivo dice qué módulos incluye | Pendiente | 6 |
 
 ## F. IA y costos
 

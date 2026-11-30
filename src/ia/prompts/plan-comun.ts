@@ -60,3 +60,75 @@ export function personasComoTexto(p: Personas): string {
     .join("\n");
 }
 
+
+// --- Redacción de piezas (rebanada 5) ------------------------------------------
+
+// RN-54 y RN-55 (nota 8): dato original de la entrevista que recibe el
+// redactor, con su cita.
+export type DatoMarca = {
+  clave: string;
+  descripcion: string;
+  estado: string;
+  valor: unknown;
+  cita: string;
+};
+
+export function datosMarcaComoTexto(datos: DatoMarca[]): string {
+  if (datos.length === 0) return "- (no hay datos)";
+  return datos
+    .map((d) => {
+      const valor =
+        d.estado === "RESPONDIDO"
+          ? typeof d.valor === "string"
+            ? d.valor
+            : JSON.stringify(d.valor)
+          : `(${d.estado.toLowerCase()})`;
+      return `- [${d.clave}] ${d.descripcion}: ${valor}\n  Cita del dueño: "${d.cita}"`;
+    })
+    .join("\n");
+}
+
+// Una fila del esqueleto como orden de trabajo, con su número visible.
+export type FilaPedido = {
+  numero: number;
+  semana: number;
+  etapa: string;
+  pilar: string;
+  persona: string;
+  canal: string;
+  formato: string;
+  tema: string;
+  objetivo: string;
+  llamadoAccion: string;
+};
+
+export function filaComoTexto(f: FilaPedido): string {
+  return (
+    `Fila ${f.numero} · semana ${f.semana} · ${f.etapa} · pilar: ${f.pilar} · persona: ${f.persona} · ` +
+    `${f.canal} / ${f.formato}\n  Tema: ${f.tema}\n  Objetivo: ${f.objetivo}\n  Llamado a la acción: ${f.llamadoAccion}`
+  );
+}
+
+// RN-51 y RN-55: reglas de redacción comunes a la muestra y a los lotes.
+export const reglasRedaccion = `## Partes de cada pieza
+- ideaCentral: lo que la pieza afirma o enseña, en una frase. Sale del tema de la fila.
+- gancho: la primera línea. Nombra una situación, un dolor o una pregunta concreta de la persona. Nada de "¿Sabías que…?" ni frases que sirvan para cualquier negocio.
+- cuerpo: desarrolla la idea central con detalles propios del negocio (productos, procesos, situaciones reales de sus clientes) y lleva al llamado a la acción.
+- cta: el llamado a la acción de la fila, escrito tal como se publica.
+- hashtags: pocos y relevantes, solo si el canal los usa.
+
+## Tipo de formato
+Ubica el formato de la fila en uno de estos tipos y llena sus campos:
+- CARRUSEL (carrusel, slides): diapositivas en orden; la primera repite el gancho.
+- VIDEO (reel, video, historia en video, TikTok): escenas en orden, con lo que se ve y lo que se dice, y la duración.
+- IMAGEN (post con imagen, infografía, historia fija): el texto corto que va sobre la imagen.
+- TEXTO (publicación solo de texto, mensaje): solo las partes comunes.
+- CORREO (correo, newsletter): asunto y preencabezado.
+- BLOG (artículo, blog): se entrega como brief. Título, palabras clave y subtítulos; el cuerpo dice qué debe contar cada parte del artículo.
+
+## Tono (RN-55)
+Parte del tono y del trato (tú o usted) de la marca, tal como los dio el dueño en la entrevista. Ajústalo al tono de la buyer persona de la fila, sin perder la voz de la marca. Respeta lo que el dueño dijo que hay que evitar.
+
+## Lo que no puedes hacer
+- Inventar cifras, precios, promociones, testimonios, clientes, premios ni resultados que no estén en la información del sistema.
+- Prometer algo que el negocio no ofrece.`;

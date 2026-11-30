@@ -79,13 +79,26 @@ describe("capasADesactualizarAlRegenerar", () => {
     ).toEqual(["EMBUDO"]);
   });
 
-  it("RN-43: la última capa no desactualiza nada", () => {
+  it("RN-43 y RN-49: regenerar el esqueleto desactualiza la muestra", () => {
     expect(
       capasADesactualizarAlRegenerar("ESQUELETO", {
         FICHA: "APROBADA",
         PERSONAS: "APROBADA",
         EMBUDO: "APROBADA",
         ESQUELETO: "APROBADA",
+        MUESTRA: "APROBADA",
+      }),
+    ).toEqual(["MUESTRA"]);
+  });
+
+  it("RN-43: la última capa no desactualiza nada", () => {
+    expect(
+      capasADesactualizarAlRegenerar("MUESTRA", {
+        FICHA: "APROBADA",
+        PERSONAS: "APROBADA",
+        EMBUDO: "APROBADA",
+        ESQUELETO: "APROBADA",
+        MUESTRA: "APROBADA",
       }),
     ).toEqual([]);
   });

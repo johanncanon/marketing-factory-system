@@ -2,8 +2,9 @@ import { esquemaValorCantidad, type EstadoDato, type ValorDato } from "./tipos";
 
 // Reglas de las capas de la Fase 2 (rebanada 4) como funciones puras.
 
-// RN-41: las capas avanzan en este orden, cada una con aprobación.
-export const capasPlan = ["FICHA", "PERSONAS", "EMBUDO", "ESQUELETO"] as const;
+// RN-41: las capas avanzan en este orden, cada una con aprobación. RN-49: la
+// muestra es la capa 5.
+export const capasPlan = ["FICHA", "PERSONAS", "EMBUDO", "ESQUELETO", "MUESTRA"] as const;
 export type CapaEntregable = (typeof capasPlan)[number];
 
 // RN-43: estados de una capa.

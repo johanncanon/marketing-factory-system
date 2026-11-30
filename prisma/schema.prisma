@@ -1,6 +1,6 @@
 // Esquema de la base de datos. Rebanada 0a: Proyecto. 0b: LlamadaIa. 0c: Mensaje.
 // 1a: trato, fase y datos de la entrevista, DatoEstructurado. 2: PropositoRefinado.
-// 4: Entregable.
+// 4: Entregable. 5: Pieza y ChequeoPieza.
 
 generator client {
   provider = "prisma-client"
@@ -36,6 +36,7 @@ model Proyecto {
   datos           DatoEstructurado[]
   propositos      PropositoRefinado[]
   entregables     Entregable[]
+  piezas          Pieza[]
   creadoEn        DateTime            @default(now())
   actualizadoEn   DateTime            @updatedAt
 
@@ -183,6 +184,7 @@ enum CapaEntregable {
   PERSONAS
   EMBUDO
   ESQUELETO
+  MUESTRA
 }
 
 enum EstadoEntregable {
@@ -206,4 +208,51 @@ model Entregable {
 
   @@unique([proyectoId, capa])
   @@map("entregables")
+}
+
+// RN-50 a RN-54: pieza redactada de una fila del esqueleto aprobado. Una por
+// proyecto y fila. El contenido es el JSON validado con el esquema de la
+// pieza (RN-51) y el origen, las claves de los datos de donde sale (RN-54).
+enum EstadoPieza {
+  REDACTADA
+  APROBADA
+  REVISION_HUMANA
+  DESACTUALIZADA
+}
+
+model Pieza {
+  id                  String         @id @default(uuid()) @db.Uuid
+  proyectoId          String         @db.Uuid
+  proyecto            Proyecto       @relation(fields: [proyectoId], references: [id])
+  // Posición de la fila en el esqueleto (empieza en 0).
+  indiceFila          Int
+  mes                 Int
+  contenido           Json
+  origen              Json
+  estado              EstadoPieza
+  // RN-53: como máximo 1.
+  intentosReescritura Int            @default(0)
+  chequeos            ChequeoPieza[]
+  creadoEn            DateTime       @default(now())
+  actualizadoEn       DateTime       @updatedAt
+
+  @@unique([proyectoId, indiceFila])
+  @@map("piezas")
+}
+
+// RN-52 y RN-53: resultado de cada chequeo de una pieza. Intento 0: la pieza
+// redactada; intento 1: la pieza reescrita.
+model ChequeoPieza {
+  id            String   @id @default(uuid()) @db.Uuid
+  piezaId       String   @db.Uuid
+  pieza         Pieza    @relation(fields: [piezaId], references: [id], onDelete: Cascade)
+  intento       Int
+  // Lista de textos legibles; vacía si pasó.
+  problemas     Json
+  aprobado      Boolean
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  @@index([piezaId])
+  @@map("chequeos_piezas")
 }

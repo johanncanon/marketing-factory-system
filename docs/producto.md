@@ -98,18 +98,18 @@ Cada capa se aprueba antes de pasar a la siguiente (RN-41).
 
 **Canales posibles:** Instagram, LinkedIn, TikTok, blog, correo y otros. La IA los elige según la metodología y lo que quiere el usuario, y la lista se cierra en la fase Táctica.
 
-## 6. Entregable: Excel de 6 hojas
+## 6. Entregable: Excel por módulos
 
-Lo genera el código, sin IA (RN-60).
+Lo genera el código, sin IA (RN-60). Se arma por módulos (RN-62): lo esencial del estudio va siempre, y el cliente elige si agrega el calendario, las piezas o ambos.
 
-| # | Hoja | Contenido |
-| --- | --- | --- |
-| 1 | Ficha del proyecto | Negocio, situación, objetivos, estrategia, límites reales y propósitos refinados |
-| 2 | Buyer personas | Un bloque por persona |
-| 3 | Embudo (RACE) | Etapas, pilares, semanas, peso, objetivo y qué se busca |
-| 4 | Calendario | Esqueleto del calendario (RN-47) |
-| 5 | Piezas redactadas | Una fila por pieza, con origen y resultado del chequeo (RN-61) |
-| 6 | Control | Indicador, meta, herramienta y frecuencia por etapa (RN-48) |
+| # | Hoja | Contenido | Módulo |
+| --- | --- | --- | --- |
+| 1 | Ficha del proyecto | Negocio, situación, objetivos, estrategia, límites reales y propósitos refinados | Esencial |
+| 2 | Buyer personas | Un bloque por persona | Esencial |
+| 3 | Embudo (RACE) | Etapas, pilares, semanas, peso, objetivo y qué se busca | Esencial |
+| 4 | Calendario | Esqueleto del calendario (RN-47) | Calendario (opcional) |
+| 5 | Piezas redactadas | Una fila por pieza, con origen y resultado del chequeo (RN-61) | Piezas (opcional) |
+| 6 | Control | Indicador, meta, herramienta y frecuencia por etapa (RN-48) | Esencial |
 
 ## 7. Alcance del MVP
 

@@ -93,8 +93,8 @@ Las carpetas `.claude/skills/` y `.claude/settings.json` se guardan en git. Así
 | 3 | Las otras 5 fases | RN-12, RN-21, RN-22 y RN-25, más el guion y el catálogo de las otras 5 fases | Hecha |
 | — | Matriz y ronda de huecos | RN-30 a RN-35 | Aplazada |
 | 4 | Fase 2, capas 1 a 4, e indicadores de Control | Cerradas: RN-42 a RN-48 y RN-57 | Hecha |
-| 5 | Muestras, lotes, chequeo y reescritura | RN-49 a RN-53 y RN-55 | Por diseñar |
-| 6 | Excel de 6 hojas | RN-60 y RN-61 | Por diseñar |
+| 5 | Muestras, lotes, chequeo y reescritura. Prompt en `docs/prompts/rebanada-5.md` | Cerradas: RN-49 a RN-53 y RN-55 | Por construir |
+| 6 | Excel por módulos | RN-60 a RN-62 | Por diseñar |
 | 7 | Pulido visual con `frontend-design`: sobrio, profesional y legible para el cliente | RN-06 | Por diseñar |
 | 8 | App en Docker, restauración de copias y prueba completa | Ninguna nueva | Por diseñar |
 

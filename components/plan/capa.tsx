@@ -14,12 +14,15 @@ import type {
   EstadoEntregable,
   EventoPlan,
   Ficha,
+  FilaCalendario,
+  Muestra,
   Parcial,
   Personas,
 } from "@/src/servicios/plan";
 import { VistaEmbudo } from "./vista-embudo";
 import { VistaEsqueleto } from "./vista-esqueleto";
 import { VistaFicha } from "./vista-ficha";
+import { VistaMuestra } from "./vista-muestra";
 import { VistaPersonas } from "./vista-personas";
 
 const etiquetasEstado: Record<EstadoEntregable, string> = {
@@ -34,7 +37,12 @@ const coloresEstado: Record<EstadoEntregable, string> = {
   DESACTUALIZADA: "bg-red-100 text-red-900",
 };
 
-function Vista(p: { capa: CapaVista["capa"]; contenido: unknown; fechaInicio: string | null }) {
+function Vista(p: {
+  capa: CapaVista["capa"];
+  contenido: unknown;
+  fechaInicio: string | null;
+  filas: FilaCalendario[];
+}) {
   if (!p.contenido) return null;
   switch (p.capa) {
     case "FICHA":
@@ -45,6 +53,8 @@ function Vista(p: { capa: CapaVista["capa"]; contenido: unknown; fechaInicio: st
       return <VistaEmbudo embudo={p.contenido as Parcial<Embudo>} />;
     case "ESQUELETO":
       return <VistaEsqueleto esqueleto={p.contenido as Parcial<Esqueleto>} fechaInicio={p.fechaInicio} />;
+    case "MUESTRA":
+      return <VistaMuestra muestra={p.contenido as Parcial<Muestra>} filas={p.filas} />;
   }
 }
 
@@ -57,6 +67,8 @@ export function Capa(p: {
   capa: CapaVista;
   // RN-47: la semana 1 empieza en la fecha de inicio de Acción.
   fechaInicio: string | null;
+  // Filas del esqueleto: la muestra dice a qué canal y formato corresponde.
+  filas: FilaCalendario[];
 }) {
   const router = useRouter();
   const [generando, setGenerando] = useState(false);
@@ -130,7 +142,7 @@ export function Capa(p: {
       ) : null}
 
       {generando && !parcial ? <p className="text-muted-foreground">Generando…</p> : null}
-      <Vista capa={capa.capa} contenido={contenido} fechaInicio={p.fechaInicio} />
+      <Vista capa={capa.capa} contenido={contenido} fechaInicio={p.fechaInicio} filas={p.filas} />
 
       {capa.faltan.length > 0 ? (
         <p className="text-sm text-red-700">

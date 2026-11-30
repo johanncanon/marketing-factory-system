@@ -1,5 +1,5 @@
 import "server-only";
-import type { z } from "zod";
+import { z } from "zod";
 import { listarDatosProyecto } from "@/src/bd/datos-estructurados";
 import {
   aprobarEntregable,
@@ -7,6 +7,7 @@ import {
   listarEntregables,
   type EntregableGuardado,
 } from "@/src/bd/entregables";
+import { listarPiezas } from "@/src/bd/piezas";
 import { listarPropositos, obtenerProposito } from "@/src/bd/propositos";
 import { obtenerProyecto } from "@/src/bd/proyectos";
 import { catalogo } from "@/src/config/catalogo";
@@ -14,7 +15,17 @@ import { nombresFase } from "@/src/config/guiones";
 import { validarEsqueleto } from "@/src/dominio/calendario";
 import { esSecuencial, etapasActivas, validarEmbudo } from "@/src/dominio/embudo";
 import { datosVigentes } from "@/src/dominio/entrevista";
+import { piezasPorRevisar } from "@/src/dominio/chequeo";
 import { entrevistaCompleta, fasesSostac } from "@/src/dominio/fases";
+import {
+  clavesPaqueteRedactor,
+  combinacionesMuestra,
+  filasPorRedactar,
+  mesDeSemana,
+  puedeRedactar,
+  validarMuestra,
+  type EstadoPieza,
+} from "@/src/dominio/piezas";
 import {
   capasADesactualizarAlRegenerar,
   capasPlan,
@@ -32,29 +43,43 @@ import { esquemaEmbudo, type Embudo, type EtapaEmbudo } from "@/src/ia/esquemas/
 import { esquemaEsqueleto, type Esqueleto, type FilaCalendario } from "@/src/ia/esquemas/plan-esqueleto";
 import { esquemaFicha, type Ficha } from "@/src/ia/esquemas/plan-ficha";
 import { esquemaPersonas, type Persona, type Personas } from "@/src/ia/esquemas/plan-personas";
+import {
+  esquemaMuestra,
+  esquemaPieza,
+  type FormatoPieza,
+  type Lote,
+  type Muestra,
+  type Pieza,
+} from "@/src/ia/esquemas/plan-pieza";
 import { transmitirEstructurado, type MensajeIa, type SistemaIa } from "@/src/ia/puerta";
-import type { Regeneracion } from "@/src/ia/prompts/plan-comun";
+import type { DatoMarca, FilaPedido, Regeneracion } from "@/src/ia/prompts/plan-comun";
 import * as promptEmbudo from "@/src/ia/prompts/plan-embudo";
 import * as promptEsqueleto from "@/src/ia/prompts/plan-esqueleto";
 import * as promptFicha from "@/src/ia/prompts/plan-ficha";
+import * as promptMuestras from "@/src/ia/prompts/plan-muestras";
 import * as promptPersonas from "@/src/ia/prompts/plan-personas";
 import type { IdTarea } from "@/src/ia/tareas";
 import { faseEnCurso } from "./entrevista";
 
-// Capas de la Fase 2 (rebanada 4, RN-41 a RN-48 y RN-57). Un mismo mecanismo
-// para las 4: generar en streaming, aprobar, regenerar con instrucción
-// opcional y desactualizar en cascada.
+// Capas de la Fase 2 (rebanada 4, RN-41 a RN-48 y RN-57; rebanada 5, RN-49).
+// Un mismo mecanismo para las 5: generar en streaming, aprobar, regenerar con
+// instrucción opcional y desactualizar en cascada.
 
 export type {
   CapaEntregable,
   Embudo,
-  Esqueleto,
   EstadoEntregable,
+  EstadoPieza,
+  Esqueleto,
   EtapaEmbudo,
   Ficha,
   FilaCalendario,
+  FormatoPieza,
+  Lote,
+  Muestra,
   Persona,
   Personas,
+  Pieza,
 };
 
 // Contenido a medio llegar, mientras se genera.
@@ -69,6 +94,7 @@ export const nombresCapa: Record<CapaEntregable, string> = {
   PERSONAS: "Buyer personas",
   EMBUDO: "Embudo (RACE) e indicadores",
   ESQUELETO: "Esqueleto del calendario",
+  MUESTRA: "Muestra de piezas",
 };
 
 const esquemas: Record<CapaEntregable, z.ZodType> = {
@@ -76,6 +102,7 @@ const esquemas: Record<CapaEntregable, z.ZodType> = {
   PERSONAS: esquemaPersonas,
   EMBUDO: esquemaEmbudo,
   ESQUELETO: esquemaEsqueleto,
+  MUESTRA: esquemaMuestra,
 };
 
 const CLAVE_FECHA_INICIO = "accion.fechaInicio";
@@ -84,7 +111,7 @@ const MAX_PROBLEMAS = 5;
 
 // --- Ayudas -----------------------------------------------------------------
 
-function registrarError(contexto: string, error: unknown): void {
+export function registrarError(contexto: string, error: unknown): void {
   console.error(`Plan: ${contexto}.`, error instanceof Error ? error.message : error);
 }
 
@@ -92,7 +119,7 @@ function mensajeDe(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function estadosDe(guardados: EntregableGuardado[]): EstadosCapas {
+export function estadosDe(guardados: EntregableGuardado[]): EstadosCapas {
   return Object.fromEntries(guardados.map((g) => [g.capa, g.estado]));
 }
 
@@ -104,8 +131,9 @@ function leerContenido(capa: CapaEntregable, guardados: EntregableGuardado[]): u
   return r.success ? r.data : null;
 }
 
-// RN-42: las capas 2 a 4 leen solo capas aprobadas.
-function aprobada<T>(capa: CapaEntregable, guardados: EntregableGuardado[], esquema: z.ZodType<T>): T {
+// RN-42: las capas 2 a 4 leen solo capas aprobadas. Lo mismo vale para la
+// muestra y las piezas.
+export function aprobada<T>(capa: CapaEntregable, guardados: EntregableGuardado[], esquema: z.ZodType<T>): T {
   const guardado = guardados.find((g) => g.capa === capa);
   if (guardado?.estado !== "APROBADA") throw new Error(`Falta aprobar: ${nombresCapa[capa]}.`);
   return esquema.parse(guardado.contenido);
@@ -118,7 +146,7 @@ async function entrevistaEstaCompleta(proyectoId: string): Promise<boolean> {
   return entrevistaCompleta({ fase, estadoProposito: proposito?.estado ?? null });
 }
 
-function vigentesDe(datos: DatoGuardado[]): Record<string, DatoGuardado> {
+export function vigentesDe(datos: DatoGuardado[]): Record<string, DatoGuardado> {
   return datosVigentes(datos);
 }
 
@@ -143,12 +171,41 @@ export type CapaVista = {
   faltan: string[];
 };
 
+// Una fila del esqueleto con su pieza, si ya se redactó (RN-50 y RN-54).
+export type PiezaVista = {
+  indiceFila: number;
+  fila: FilaCalendario;
+  pieza: {
+    contenido: Pieza | null;
+    origen: string[];
+    estado: EstadoPieza;
+    intentosReescritura: number;
+    // RN-52: el chequeo más reciente, si lo hay.
+    chequeo: { intento: number; aprobado: boolean; problemas: string[] } | null;
+  } | null;
+};
+
+export type MesVista = {
+  mes: number;
+  filas: PiezaVista[];
+  // RN-50 y RN-43: filas sin pieza o con la pieza desactualizada.
+  porRedactar: number;
+  // RN-52: piezas redactadas que aún no se revisaron.
+  porRevisar: number;
+};
+
 export type EstadoPlan = {
   nombreProyecto: string;
   entrevistaCompleta: boolean;
   // RN-47: la semana 1 empieza en la fecha de inicio de Acción.
   fechaInicio: string | null;
   capas: CapaVista[];
+  // Filas del esqueleto guardado (vacío si no hay): la muestra las nombra.
+  filas: FilaCalendario[];
+  // RN-49: se redacta con el esqueleto y la muestra aprobados.
+  puedeRedactar: boolean;
+  // RN-50: las piezas, por mes.
+  meses: MesVista[];
 };
 
 function fechaInicioDe(vigentes: Record<string, DatoGuardado>): string | null {
@@ -156,20 +213,73 @@ function fechaInicioDe(vigentes: Record<string, DatoGuardado>): string | null {
   return dato?.estado === "RESPONDIDO" && typeof dato.valor === "string" ? dato.valor : null;
 }
 
+// RN-54: el origen guardado es una lista de claves. RN-52: los problemas de
+// un chequeo, una lista de textos.
+export const esquemaOrigen = z.array(z.string());
+
+// RN-50: agrupa por mes las filas del esqueleto con su pieza.
+function mesesDe(filas: FilaCalendario[], piezas: Awaited<ReturnType<typeof listarPiezas>>): MesVista[] {
+  const meses: MesVista[] = [];
+  filas.forEach((fila, indiceFila) => {
+    const mes = mesDeSemana(fila.semana);
+    let grupo = meses.find((m) => m.mes === mes);
+    if (!grupo) {
+      grupo = {
+        mes,
+        filas: [],
+        porRedactar: filasPorRedactar(filas, mes, piezas).length,
+        porRevisar: piezasPorRevisar(piezas, mes).length,
+      };
+      meses.push(grupo);
+    }
+    const guardada = piezas.find((p) => p.indiceFila === indiceFila);
+    const contenido = guardada ? esquemaPieza.safeParse(guardada.contenido) : null;
+    const origen = guardada ? esquemaOrigen.safeParse(guardada.origen) : null;
+    const chequeo = guardada?.ultimoChequeo;
+    const problemas = chequeo ? esquemaOrigen.safeParse(chequeo.problemas) : null;
+    grupo.filas.push({
+      indiceFila,
+      fila,
+      pieza: guardada
+        ? {
+            contenido: contenido?.success ? contenido.data : null,
+            origen: origen?.success ? origen.data : [],
+            estado: guardada.estado,
+            intentosReescritura: guardada.intentosReescritura,
+            chequeo: chequeo
+              ? {
+                  intento: chequeo.intento,
+                  aprobado: chequeo.aprobado,
+                  problemas: problemas?.success ? problemas.data : [],
+                }
+              : null,
+          }
+        : null,
+    });
+  });
+  return meses.sort((a, b) => a.mes - b.mes);
+}
+
 export async function estadoPlan(proyectoId: string): Promise<EstadoPlan> {
   const proyecto = await obtenerProyecto(proyectoId);
   if (!proyecto) throw new Error(`No existe el proyecto ${proyectoId}.`);
-  const [completa, guardados, datos] = await Promise.all([
+  const [completa, guardados, datos, piezas] = await Promise.all([
     entrevistaEstaCompleta(proyectoId),
     listarEntregables(proyectoId),
     listarDatosProyecto(proyectoId),
+    listarPiezas(proyectoId),
   ]);
   const estados = estadosDe(guardados);
   const vigentes = vigentesDe(datos);
+  const esqueleto = leerContenido("ESQUELETO", guardados) as Esqueleto | null;
+  const filas = esqueleto?.filas ?? [];
   return {
     nombreProyecto: proyecto.nombre,
     entrevistaCompleta: completa,
     fechaInicio: fechaInicioDe(vigentes),
+    filas,
+    puedeRedactar: puedeRedactar(estados),
+    meses: mesesDe(filas, piezas),
     capas: capasPlan.map((capa) => {
       const guardado = guardados.find((g) => g.capa === capa);
       const faltan = faltantes(capa, vigentes);
@@ -303,6 +413,52 @@ function llamadaEsqueleto(
   };
 }
 
+// RN-54 y RN-55 (nota 8): los datos originales de la marca que recibe el
+// redactor, con su cita. Solo los que existen.
+export function datosMarcaDe(vigentes: Record<string, DatoGuardado>): DatoMarca[] {
+  return clavesPaqueteRedactor.flatMap((clave) => {
+    const dato = vigentes[clave];
+    if (!dato) return [];
+    const descripcion = catalogo.find((c) => c.clave === clave)?.descripcion ?? clave;
+    return [{ clave, descripcion, estado: dato.estado, valor: dato.valor, cita: dato.cita }];
+  });
+}
+
+// Una fila del esqueleto como orden de trabajo. Al modelo se le muestra la
+// posición desde 1.
+export function filaPedidoDe(fila: FilaCalendario, indiceFila: number): FilaPedido {
+  return { numero: indiceFila + 1, ...fila };
+}
+
+// RN-49: la muestra sale de la ficha, las personas y el esqueleto aprobados,
+// más los datos de la marca. Una pieza por combinación de canal y formato,
+// escrita sobre la primera fila de esa combinación.
+function llamadaMuestra(
+  guardados: EntregableGuardado[],
+  vigentes: Record<string, DatoGuardado>,
+  regeneracion: Regeneracion,
+): Llamada {
+  const esqueleto = aprobada("ESQUELETO", guardados, esquemaEsqueleto);
+  const combinaciones = combinacionesMuestra(esqueleto.filas);
+  return {
+    tarea: "plan.muestras",
+    versionPrompt: `${promptMuestras.id}@${promptMuestras.version}`,
+    esquema: esquemaMuestra,
+    prompt: promptMuestras.armarPrompt({
+      ficha: aprobada("FICHA", guardados, esquemaFicha),
+      personas: aprobada("PERSONAS", guardados, esquemaPersonas),
+      datosMarca: datosMarcaDe(vigentes),
+      filas: combinaciones.map((i) => filaPedidoDe(esqueleto.filas[i], i)),
+      regeneracion,
+    }),
+    validar: (valor) =>
+      validarMuestra(
+        (valor as Muestra).piezas.map((p) => p.fila - 1),
+        combinaciones,
+      ),
+  };
+}
+
 async function prepararLlamada(
   proyectoId: string,
   capa: CapaEntregable,
@@ -329,13 +485,15 @@ async function prepararLlamada(
       return llamadaEmbudo(guardados, parametros, regeneracion);
     case "ESQUELETO":
       return llamadaEsqueleto(guardados, parametros, fechaInicioDe(vigentes), regeneracion);
+    case "MUESTRA":
+      return llamadaMuestra(guardados, vigentes, regeneracion);
   }
 }
 
-function errorDeValidacion(capa: CapaEntregable, problemas: string[]): Error {
+export function errorDeValidacion(nombre: string, problemas: string[]): Error {
   const visibles = problemas.slice(0, MAX_PROBLEMAS).join(" ");
   const resto = problemas.length > MAX_PROBLEMAS ? ` (y ${problemas.length - MAX_PROBLEMAS} más)` : "";
-  return new Error(`${nombresCapa[capa]} no cumple las reglas y no se guardó: ${visibles}${resto}`);
+  return new Error(`${nombre} no cumple las reglas y no se guardó: ${visibles}${resto}`);
 }
 
 export type Generacion = {
@@ -387,7 +545,7 @@ export async function generarCapa(
   const resultado = r.resultado.then(async ({ valor }) => {
     // RN-45 y RN-47: si no cumple las reglas del dominio, no se guarda.
     const problemas = llamada.validar(valor);
-    if (problemas.length > 0) throw errorDeValidacion(capa, problemas);
+    if (problemas.length > 0) throw errorDeValidacion(nombresCapa[capa], problemas);
     // Las capas pudieron cambiar mientras se generaba: se leen de nuevo.
     const actuales = estadosDe(await listarEntregables(proyectoId));
     await guardarBorrador({
@@ -421,6 +579,12 @@ export function transmitirCapa(
   capa: CapaEntregable,
   instruccion: string | null,
 ): ReadableStream<Uint8Array> {
+  return transmitirGeneracion(() => generarCapa(proyectoId, capa, instruccion));
+}
+
+// Convierte una generación en NDJSON para el navegador. Lo usan las capas y
+// los lotes de piezas (src/servicios/piezas.ts).
+export function transmitirGeneracion(generar: () => Promise<Generacion>): ReadableStream<Uint8Array> {
   let cancelado = false;
 
   return new ReadableStream<Uint8Array>({
@@ -429,7 +593,7 @@ export function transmitirCapa(
         if (!cancelado) controlador.enqueue(codificador.encode(`${JSON.stringify(evento)}\n`));
       };
       try {
-        const g = await generarCapa(proyectoId, capa, instruccion);
+        const g = await generar();
         let ultimo = 0;
         for await (const parcial of g.flujo) {
           // La puerta sigue consumiendo el stream y la capa se guarda igual.
