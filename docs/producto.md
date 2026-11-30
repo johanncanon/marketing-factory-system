@@ -108,8 +108,11 @@ Lo genera el código, sin IA (RN-60). Se arma por módulos (RN-62): lo esencial 
 | 2 | Buyer personas | Un bloque por persona | Esencial |
 | 3 | Embudo (RACE) | Etapas, pilares, semanas, peso, objetivo y qué se busca | Esencial |
 | 4 | Calendario | Esqueleto del calendario (RN-47) | Calendario (opcional) |
-| 5 | Piezas redactadas | Una fila por pieza, con origen y resultado del chequeo (RN-61) | Piezas (opcional) |
+| 5 | Piezas redactadas | Una fila por pieza, con origen, estado y resultado del chequeo (RN-61) | Piezas (opcional) |
 | 6 | Control | Indicador, meta, herramienta y frecuencia por etapa (RN-48) | Esencial |
+| 7 | Muestra | Muestra aprobada como guía de tono; solo si va el calendario sin las piezas (RN-62) | Calendario (opcional) |
+
+El calendario muestra la fecha de inicio de cada semana si el consultor da una fecha al descargar; si no, solo el número de semana (RN-62).
 
 ## 7. Alcance del MVP
 

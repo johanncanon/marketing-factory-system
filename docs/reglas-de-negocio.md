@@ -1,6 +1,6 @@
 # Reglas de negocio
 
-*Versión 1.7 · 30 de noviembre de 2026 · Fase 2, capa 5 y piezas (RN-49 a RN-53 y RN-55)*
+*Versión 1.8 · 30 de noviembre de 2026 · Excel por módulos (RN-60 a RN-62)*
 
 ## Cómo se usa este archivo
 
@@ -83,9 +83,9 @@
 
 | Id | Regla | Estado | Rebanada |
 | --- | --- | --- | --- |
-| RN-60 | El Excel de 6 hojas lo genera el código con ExcelJS, sin IA | Decidida | 6 |
-| RN-61 | La hoja 5 incluye las columnas "origen" y "resultado del chequeo" | Pendiente (propuesta: sí) | 6 |
-| RN-62 | El Excel se arma por módulos. Esencial (ficha, buyer personas, embudo y control) va siempre y se ofrece con el embudo aprobado. Calendario (esqueleto) y Piezas son opcionales y solo se ofrecen cuando están disponibles: el calendario con el esqueleto aprobado y las piezas cuando hay al menos una vigente. Propuestas por cerrar: (1) las piezas se exportan con su estado aunque no estén todas revisadas; (2) el calendario lleva la fecha de inicio de cada semana; (3) sin la hoja de piezas, la muestra aprobada se agrega como guía de tono; (4) el nombre del archivo dice qué módulos incluye | Pendiente | 6 |
+| RN-60 | El Excel lo genera el código con ExcelJS, sin IA | Decidida | 6 |
+| RN-61 | La hoja de piezas trae todas las piezas vigentes, aunque no estén todas revisadas, con sus columnas de origen, estado y resultado del chequeo | Decidida | 6 |
+| RN-62 | El Excel se arma por módulos. Esencial (ficha, buyer personas, embudo y control) va siempre y se ofrece con el embudo aprobado. Calendario y Piezas son opcionales y se ofrecen cuando están disponibles: el calendario con el esqueleto aprobado y las piezas con al menos una pieza vigente. Si va el calendario sin las piezas y la muestra está aprobada, se agrega la hoja "Muestra". El calendario muestra la fecha de inicio de cada semana cuando el consultor da una fecha exacta al descargar; el campo viene prellenado si `accion.fechaInicio` se puede leer como fecha completa (día, mes y año), y sin fecha solo va el número de semana. El archivo se llama `Plan-<proyecto>-<módulos>-<AAAA-MM-DD>.xlsx` | Decidida | 6 |
 
 ## F. IA y costos
 
