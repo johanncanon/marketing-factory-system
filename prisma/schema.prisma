@@ -1,5 +1,6 @@
 // Esquema de la base de datos. Rebanada 0a: Proyecto. 0b: LlamadaIa. 0c: Mensaje.
 // 1a: trato, fase y datos de la entrevista, DatoEstructurado. 2: PropositoRefinado.
+// 4: Entregable.
 
 generator client {
   provider = "prisma-client"
@@ -34,6 +35,7 @@ model Proyecto {
   mensajes        Mensaje[]
   datos           DatoEstructurado[]
   propositos      PropositoRefinado[]
+  entregables     Entregable[]
   creadoEn        DateTime            @default(now())
   actualizadoEn   DateTime            @updatedAt
 
@@ -172,4 +174,36 @@ model PropositoRefinado {
 
   @@unique([proyectoId, fase])
   @@map("propositos_refinados")
+}
+
+// RN-41 a RN-44: una capa de la Fase 2. Uno por proyecto y capa. El
+// contenido es el JSON validado con el esquema de su capa.
+enum CapaEntregable {
+  FICHA
+  PERSONAS
+  EMBUDO
+  ESQUELETO
+}
+
+enum EstadoEntregable {
+  BORRADOR
+  APROBADA
+  DESACTUALIZADA
+}
+
+model Entregable {
+  id            String           @id @default(uuid()) @db.Uuid
+  proyectoId    String           @db.Uuid
+  proyecto      Proyecto         @relation(fields: [proyectoId], references: [id])
+  capa          CapaEntregable
+  contenido     Json
+  estado        EstadoEntregable
+  // RN-44: instrucción del consultor usada en la última generación.
+  instruccion   String?
+  aprobadoEn    DateTime?
+  creadoEn      DateTime         @default(now())
+  actualizadoEn DateTime         @updatedAt
+
+  @@unique([proyectoId, capa])
+  @@map("entregables")
 }

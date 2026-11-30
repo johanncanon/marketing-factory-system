@@ -21,7 +21,10 @@ export const tareas = {
   "plan.ficha": { modelo: "claude-sonnet-5-5", esfuerzo: "high", maxTokens: 8000 },
   "plan.personas": { modelo: "claude-sonnet-5-5", esfuerzo: "high", maxTokens: 8000 },
   "plan.embudo": { modelo: "claude-sonnet-5-5", esfuerzo: "high", maxTokens: 8000 },
-  "plan.esqueleto": { modelo: "claude-sonnet-5-5", esfuerzo: "high", maxTokens: 16000 },
+  // Rebanada 4: el tema de cada fila es la orden de trabajo del redactor, así
+  // que es planeación (esfuerzo alto). Su JSON es largo (105 filas con temas
+  // ricos ≈ 15.000 tokens) más el razonamiento; Sonnet 5.5 admite 128.000.
+  "plan.esqueleto": { modelo: "claude-sonnet-5-5", esfuerzo: "high", maxTokens: 48000 },
   "plan.muestras": { modelo: "claude-sonnet-5-5", esfuerzo: "high", maxTokens: 8000 },
   "plan.piezas": { modelo: "claude-haiku-5-5", esfuerzo: "medium", maxTokens: 8000 },
   "plan.chequeo": { modelo: "claude-haiku-5-5", esfuerzo: "low", maxTokens: 2000 },

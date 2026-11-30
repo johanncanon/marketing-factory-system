@@ -48,6 +48,15 @@ async function Entrevista({ params }: { params: Promise<{ id: string }> }) {
           Fase {estado.numeroFase} de {estado.totalFases}
         </p>
         <Avance temas={estado.temas} />
+        {/* RN-42: con la entrevista completa, arranca la Fase 2. */}
+        {estado.completa ? (
+          <Link
+            href={`/proyectos/${id}/plan`}
+            className="self-start rounded bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90"
+          >
+            Ir al plan →
+          </Link>
+        ) : null}
       </header>
       <Chat
         // Al cambiar de fase, el chat empieza limpio.

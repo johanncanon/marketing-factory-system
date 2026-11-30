@@ -1,0 +1,163 @@
+import { describe, expect, it } from "vitest";
+import {
+  capasADesactualizarAlEditarProposito,
+  capasADesactualizarAlRegenerar,
+  datosFaltantes,
+  parametrosPlan,
+  puedeAprobarCapa,
+  puedeGenerarCapa,
+  semanasDeMeses,
+} from "./plan";
+
+describe("puedeGenerarCapa", () => {
+  it("RN-42: la ficha se genera solo con la entrevista completa", () => {
+    expect(puedeGenerarCapa({ capa: "FICHA", entrevistaCompleta: true, estados: {} })).toBe(true);
+    expect(puedeGenerarCapa({ capa: "FICHA", entrevistaCompleta: false, estados: {} })).toBe(false);
+  });
+
+  it("RN-41: la capa siguiente se genera con la anterior aprobada", () => {
+    expect(
+      puedeGenerarCapa({ capa: "PERSONAS", entrevistaCompleta: true, estados: { FICHA: "APROBADA" } }),
+    ).toBe(true);
+  });
+
+  it("RN-43: no se genera si la anterior está en borrador, desactualizada o no existe", () => {
+    for (const estados of [{ FICHA: "BORRADOR" }, { FICHA: "DESACTUALIZADA" }, {}] as const) {
+      expect(puedeGenerarCapa({ capa: "PERSONAS", entrevistaCompleta: true, estados })).toBe(false);
+    }
+  });
+
+  it("RN-43: una capa desactualizada se regenera si la anterior está aprobada", () => {
+    expect(
+      puedeGenerarCapa({
+        capa: "EMBUDO",
+        entrevistaCompleta: true,
+        estados: { FICHA: "APROBADA", PERSONAS: "APROBADA", EMBUDO: "DESACTUALIZADA" },
+      }),
+    ).toBe(true);
+  });
+});
+
+describe("puedeAprobarCapa", () => {
+  it("RN-44: se aprueba un borrador con la capa anterior aprobada", () => {
+    expect(puedeAprobarCapa({ capa: "FICHA", estados: { FICHA: "BORRADOR" } })).toBe(true);
+    expect(
+      puedeAprobarCapa({ capa: "PERSONAS", estados: { FICHA: "APROBADA", PERSONAS: "BORRADOR" } }),
+    ).toBe(true);
+  });
+
+  it("RN-43: una capa desactualizada no se aprueba: se regenera", () => {
+    expect(
+      puedeAprobarCapa({ capa: "PERSONAS", estados: { FICHA: "APROBADA", PERSONAS: "DESACTUALIZADA" } }),
+    ).toBe(false);
+  });
+
+  it("RN-43: no se aprueba si la anterior no está aprobada, ni si ya está aprobada o no existe", () => {
+    expect(
+      puedeAprobarCapa({ capa: "PERSONAS", estados: { FICHA: "BORRADOR", PERSONAS: "BORRADOR" } }),
+    ).toBe(false);
+    expect(puedeAprobarCapa({ capa: "FICHA", estados: { FICHA: "APROBADA" } })).toBe(false);
+    expect(puedeAprobarCapa({ capa: "FICHA", estados: {} })).toBe(false);
+  });
+});
+
+describe("capasADesactualizarAlRegenerar", () => {
+  it("RN-43: regenerar la ficha desactualiza las siguientes que existen", () => {
+    expect(
+      capasADesactualizarAlRegenerar("FICHA", {
+        FICHA: "APROBADA",
+        PERSONAS: "APROBADA",
+        EMBUDO: "BORRADOR",
+        ESQUELETO: "DESACTUALIZADA",
+      }),
+    ).toEqual(["PERSONAS", "EMBUDO", "ESQUELETO"]);
+  });
+
+  it("RN-43: no toca las anteriores ni las que no existen", () => {
+    expect(
+      capasADesactualizarAlRegenerar("PERSONAS", { FICHA: "APROBADA", PERSONAS: "APROBADA", EMBUDO: "BORRADOR" }),
+    ).toEqual(["EMBUDO"]);
+  });
+
+  it("RN-43: la última capa no desactualiza nada", () => {
+    expect(
+      capasADesactualizarAlRegenerar("ESQUELETO", {
+        FICHA: "APROBADA",
+        PERSONAS: "APROBADA",
+        EMBUDO: "APROBADA",
+        ESQUELETO: "APROBADA",
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe("capasADesactualizarAlEditarProposito", () => {
+  it("RN-19: editar un propósito confirmado desactualiza todas las capas que existen", () => {
+    expect(capasADesactualizarAlEditarProposito({ FICHA: "APROBADA", PERSONAS: "BORRADOR" })).toEqual([
+      "FICHA",
+      "PERSONAS",
+    ]);
+  });
+
+  it("RN-19: sin capas no hay nada que desactualizar", () => {
+    expect(capasADesactualizarAlEditarProposito({})).toEqual([]);
+  });
+});
+
+describe("parametrosPlan", () => {
+  const respondido = (valor: unknown) => ({ estado: "RESPONDIDO" as const, valor: valor as never });
+
+  it("RN-45 y RN-47: usa el máximo del plazo y el mínimo de la frecuencia", () => {
+    const p = parametrosPlan({
+      "situacion.tieneClientes": respondido("AUN_NO"),
+      "objetivos.plazoPlan": respondido({ min: 6, max: 8 }),
+      "accion.frecuencia": respondido({ min: 3, max: 5 }),
+    });
+    expect(p).toEqual({ tieneClientes: "AUN_NO", semanasPlan: 35, publicacionesPorSemana: 3 });
+  });
+
+  it("RN-45: si el plazo no tiene máximo, usa el mínimo", () => {
+    const p = parametrosPlan({ "objetivos.plazoPlan": respondido({ min: 3, max: null }) });
+    expect(p.semanasPlan).toBe(13);
+  });
+
+  it("RN-45: convierte meses a semanas con 52/12, redondeado", () => {
+    expect([1, 3, 6, 12].map(semanasDeMeses)).toEqual([4, 13, 26, 52]);
+  });
+
+  it("RN-45 y RN-47: un dato supuesto, desconocido o sin valor queda en null", () => {
+    const p = parametrosPlan({
+      "situacion.tieneClientes": { estado: "DESCONOCIDO", valor: null },
+      "objetivos.plazoPlan": { estado: "SUPUESTO", valor: null },
+    });
+    expect(p).toEqual({ tieneClientes: null, semanasPlan: null, publicacionesPorSemana: null });
+  });
+
+  it("RN-47: una frecuencia que no es un entero mayor o igual a 1 queda en null", () => {
+    expect(parametrosPlan({ "accion.frecuencia": respondido({ min: 0.5, max: 1 }) }).publicacionesPorSemana).toBeNull();
+    expect(parametrosPlan({ "accion.frecuencia": respondido({ min: 0, max: 2 }) }).publicacionesPorSemana).toBeNull();
+  });
+});
+
+describe("datosFaltantes", () => {
+  const vacios = { tieneClientes: null, semanasPlan: null, publicacionesPorSemana: null };
+
+  it("RN-45: el embudo necesita tieneClientes y el plazo", () => {
+    expect(datosFaltantes("EMBUDO", vacios)).toEqual(["situacion.tieneClientes", "objetivos.plazoPlan"]);
+  });
+
+  it("RN-47: el esqueleto necesita el plazo y la frecuencia", () => {
+    expect(datosFaltantes("ESQUELETO", vacios)).toEqual(["objetivos.plazoPlan", "accion.frecuencia"]);
+  });
+
+  it("RN-42: la ficha y las personas no dependen de estos datos", () => {
+    expect(datosFaltantes("FICHA", vacios)).toEqual([]);
+    expect(datosFaltantes("PERSONAS", vacios)).toEqual([]);
+  });
+
+  it("RN-45: con todo el dato presente no falta nada", () => {
+    expect(
+      datosFaltantes("ESQUELETO", { tieneClientes: "ESTABLES", semanasPlan: 13, publicacionesPorSemana: 3 }),
+    ).toEqual([]);
+  });
+});

@@ -1,4 +1,5 @@
 import "server-only";
+import { desactualizarEntregables, listarEntregables } from "@/src/bd/entregables";
 import {
   actualizarTexto,
   confirmarProposito as confirmarEnBd,
@@ -14,6 +15,7 @@ import {
   puedeRedactarProposito,
   type EstadoProposito,
 } from "@/src/dominio/proposito";
+import { capasADesactualizarAlEditarProposito } from "@/src/dominio/plan";
 import { transmitirTexto } from "@/src/ia/puerta";
 import * as promptProposito from "@/src/ia/prompts/fase-proposito-refinado";
 import type { Fase } from "@/src/dominio/tipos";
@@ -130,11 +132,12 @@ export function transmitirProposito(proyectoId: string): ReadableStream<Uint8Arr
   });
 }
 
-async function revisarQueExiste(proyectoId: string, fase: Fase): Promise<void> {
+async function revisarQueExiste(proyectoId: string, fase: Fase): Promise<EstadoProposito> {
   const actual = await obtenerProposito(proyectoId, fase);
-  if (!puedeEditarProposito(actual?.estado ?? null)) {
+  if (!actual || !puedeEditarProposito(actual.estado)) {
     throw new Error("Todavía no hay un propósito para esta fase.");
   }
+  return actual.estado;
 }
 
 // RN-17: al confirmar, el texto (con las ediciones del consultor) queda como
@@ -153,9 +156,14 @@ export async function confirmarProposito(
 
 // RN-18: el propósito se edita también después de confirmado; conserva su
 // estado. RN-25: una fase confirmada se corrige así, también si ya es
-// anterior. La marca "desactualizado" (RN-19) llega en la rebanada 4.
+// anterior. RN-19 y RN-43: editar un propósito confirmado deja
+// desactualizadas todas las capas de la Fase 2.
 export async function editarProposito(proyectoId: string, fase: Fase, texto: string): Promise<void> {
   const limpio = textoValido(texto);
-  await revisarQueExiste(proyectoId, fase);
+  const estado = await revisarQueExiste(proyectoId, fase);
   await actualizarTexto(proyectoId, fase, limpio);
+  if (estado === "CONFIRMADO") {
+    const estados = Object.fromEntries((await listarEntregables(proyectoId)).map((e) => [e.capa, e.estado]));
+    await desactualizarEntregables(proyectoId, capasADesactualizarAlEditarProposito(estados));
+  }
 }

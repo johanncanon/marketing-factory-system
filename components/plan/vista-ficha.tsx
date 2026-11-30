@@ -1,0 +1,46 @@
+import type { Ficha, Parcial } from "@/src/servicios/plan";
+
+// Vista legible de la ficha (RN-42). Acepta contenido parcial mientras llega.
+
+function Lista({ titulo, elementos }: { titulo: string; elementos?: (string | undefined)[] }) {
+  const visibles = (elementos ?? []).filter((e): e is string => Boolean(e));
+  return (
+    <div className="flex flex-col gap-1">
+      <h3 className="text-sm font-semibold">{titulo}</h3>
+      {visibles.length ? (
+        <ul className="list-disc pl-5 text-sm">
+          {visibles.map((e, i) => (
+            <li key={i}>{e}</li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-muted-foreground">Nada.</p>
+      )}
+    </div>
+  );
+}
+
+export function VistaFicha({ ficha }: { ficha: Parcial<Ficha> }) {
+  const s = ficha.secciones ?? {};
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="grid gap-4 md:grid-cols-2">
+        <Lista titulo="Situación" elementos={s.situacion} />
+        <Lista titulo="Objetivos" elementos={s.objetivos} />
+        <Lista titulo="Estrategia" elementos={s.estrategia} />
+        <Lista titulo="Táctica" elementos={s.tactica} />
+        <Lista titulo="Acción" elementos={s.accion} />
+        <Lista titulo="Control" elementos={s.control} />
+      </div>
+      <div className="grid gap-4 md:grid-cols-2">
+        <Lista titulo="Supuestos" elementos={ficha.supuestos} />
+        <Lista titulo="Pendientes" elementos={ficha.pendientes} />
+      </div>
+      <div className="grid gap-4 md:grid-cols-3">
+        <Lista titulo="Pilares" elementos={ficha.pilares} />
+        <Lista titulo="Canales" elementos={ficha.canales} />
+        <Lista titulo="Formatos" elementos={ficha.formatos} />
+      </div>
+    </div>
+  );
+}

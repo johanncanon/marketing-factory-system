@@ -51,3 +51,23 @@ Situación tiene tope de 15 preguntas y suele cerrar con 8 a 12. Con las 6 fases
 *Anotada el 27 de noviembre de 2026, rebanada 1b.*
 
 RN-42 propone que la ficha aprobada sea la única entrada de las capas 2 a 7. Sigue Pendiente y define cómo se arman todos los prompts de la Fase 2: decidirla antes de la rebanada 4. El catálogo ya declara qué capas usa cada clave, así que lo que no se pregunta en la entrevista no llega a la Fase 2.
+
+## 7. Botón "Continuar con la fase" poco visible
+*Anotada el 30 de noviembre de 2026, rebanada 4.*
+
+Al terminar Situación y Objetivos en Software Factory, el usuario no notó el botón "Continuar con <fase>" y creyó que la entrevista solo tenía esas fases. Revisar en la rebanada 7 (pulido visual) que el paso a la fase siguiente y el aviso "Entrevista completa" (con su enlace al plan) sean evidentes.
+
+## 8. Paquete del redactor (rebanada 5)
+*Anotada el 30 de noviembre de 2026, rebanada 4.*
+
+El redactor de piezas (`plan.piezas`, Haiku) escribe fluido solo si recibe una orden concreta. Al diseñar la rebanada 5, que reciba:
+- la fila del esqueleto (su tema ya es la orden de trabajo);
+- la buyer persona completa;
+- la muestra del mismo canal y formato (Sonnet);
+- los ganchos ya usados (RN-50);
+- además de la ficha, los datos originales de tono y trato de marca, qué evitar, propuesta de valor y productos, con sus citas. Lo piden RN-54 (trazabilidad) y RN-55 (tono). RN-42 solo limita las capas 2 a 4, así que se permite.
+
+## 9. Skills para los entregables de marketing
+*Anotada el 30 de noviembre de 2026, rebanada 4.*
+
+Buscar skills para refinar los entregables de marketing (ficha, buyer personas, embudo, calendario y piezas), sin tener que poner a pensar todo a la IA, sino con skills que ya los sepan generar. Así no gastamos tanto en razonamiento en cada desarrollo, y la podemos usar en cada consulta.

@@ -19,6 +19,8 @@ const simulado = vi.hoisted(() => ({
   mensajes: [] as MensajeEntrevista[],
   respuesta: null as Respuesta | null,
   llamadas: [] as Record<string, unknown>[],
+  // Capas de la Fase 2 (rebanada 4): estado por capa.
+  entregables: {} as Record<string, string>,
 }));
 
 vi.mock("@/src/servicios/entrevista", async () => {
@@ -52,6 +54,14 @@ vi.mock("@/src/bd/propositos", () => ({
   actualizarTexto: async (_p: string, fase: string, texto: string) => {
     simulado.faseGuardada = fase;
     if (simulado.proposito) simulado.proposito = { ...simulado.proposito, texto };
+  },
+}));
+
+vi.mock("@/src/bd/entregables", () => ({
+  listarEntregables: async () =>
+    Object.entries(simulado.entregables).map(([capa, estado]) => ({ capa, estado })),
+  desactualizarEntregables: async (_p: string, capas: string[]) => {
+    for (const capa of capas) simulado.entregables[capa] = "DESACTUALIZADA";
   },
 }));
 
@@ -99,6 +109,7 @@ beforeEach(() => {
   simulado.mensajes = [];
   simulado.respuesta = null;
   simulado.llamadas = [];
+  simulado.entregables = {};
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -238,5 +249,19 @@ describe("confirmarProposito y editarProposito", () => {
     await editarProposito(P, "SITUACION", "Situación corregida.");
     expect(simulado.faseGuardada).toBe("SITUACION");
     expect(simulado.proposito.texto).toBe("Situación corregida.");
+  });
+
+  it("RN-19: editar un propósito confirmado deja desactualizadas todas las capas", async () => {
+    simulado.proposito = { texto: "Definitivo", estado: "CONFIRMADO", confirmadoEn: new Date() };
+    simulado.entregables = { FICHA: "APROBADA", PERSONAS: "BORRADOR" };
+    await editarProposito(P, "SITUACION", "Definitivo, corregido.");
+    expect(simulado.entregables).toEqual({ FICHA: "DESACTUALIZADA", PERSONAS: "DESACTUALIZADA" });
+  });
+
+  it("RN-19: editar un borrador no toca las capas", async () => {
+    simulado.proposito = { texto: BORRADOR, estado: "BORRADOR", confirmadoEn: null };
+    simulado.entregables = { FICHA: "APROBADA" };
+    await editarProposito(P, "SITUACION", "Borrador editado.");
+    expect(simulado.entregables).toEqual({ FICHA: "APROBADA" });
   });
 });

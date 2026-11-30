@@ -1,6 +1,6 @@
 # Reglas de negocio
 
-*Versión 1.5 · 27 de noviembre de 2026 · Las otras 5 fases (RN-12, RN-22, RN-25) y matriz aplazada (RN-30 a RN-34)*
+*Versión 1.6 · 30 de noviembre de 2026 · Fase 2, capas 1 a 4 (RN-42 a RN-48 y RN-57)*
 
 ## Cómo se usa este archivo
 
@@ -62,13 +62,13 @@
 | --- | --- | --- | --- |
 | RN-40 | La Fase 2 nunca lee la conversación completa | Decidida | 4 |
 | RN-41 | La Fase 2 avanza por capas en orden, cada una con aprobación: ficha, personas, embudo, esqueleto, muestra, lotes y chequeo | Decidida | 4 y 5 |
-| RN-42 | La ficha aprobada es la única entrada de las capas 2 a 7 | Pendiente (propuesta) | 4 |
-| RN-43 | Corregir una capa marca como desactualizadas las capas siguientes. Amplía RN-19 | Pendiente (propuesta) | 4 |
-| RN-44 | Cada capa se aprueba o se corrige con una instrucción que la regenera | Pendiente (propuesta) | 4 |
-| RN-45 | Las etapas del embudo son siempre las 4 de RACE. Hay 3 a 5 pilares que atraviesan las etapas. La capa 3 es una tabla pilar × etapa, con fechas y pesos | Pendiente (propuesta) | 4 |
+| RN-42 | La Fase 2 arranca cuando la entrevista está completa. La capa 1 (ficha) la genera la IA con los datos vigentes y los propósitos confirmados de las 6 fases. Tiene una sección por fase, más "Supuestos" y "Pendientes", y tres listas: pilares, canales y formatos, que la IA propone y se aprueban con la ficha. Una vez aprobada, la ficha es la única entrada de las capas 2 a 4, junto con las capas aprobadas anteriores. Para validar, el código lee además tres datos de la entrevista (RN-45 y RN-47) | Decidida | 4 |
+| RN-43 | Cada capa tiene estado `BORRADOR`, `APROBADA` o `DESACTUALIZADA`. Regenerar una capa deja desactualizadas las siguientes. Editar un propósito confirmado deja desactualizadas todas las capas (RN-19). Una capa desactualizada se regenera a mano, y la siguiente no se puede generar hasta aprobarla | Decidida | 4 |
+| RN-44 | Cada capa se aprueba o se regenera, con una instrucción opcional. En el MVP no hay edición directa del contenido | Decidida | 4 |
+| RN-45 | El embudo tiene siempre las 4 etapas de RACE. Cada etapa tiene semana de inicio y de fin, peso, qué se busca, los pilares que usa (tomados de la lista de la ficha) y su indicador (RN-48). Las semanas del plan son `round(meses × 52 / 12)`, con meses = `max` de `objetivos.plazoPlan` (o `min` si `max` es nulo). Si `situacion.tieneClientes` es `AUN_NO`, las etapas van una tras otra, en el orden de RACE y contiguas: Alcance empieza en la semana 1, cada etapa empieza la semana siguiente al fin de la anterior y Fidelización termina en la última semana. En cualquier otro caso, corren a la vez, de la semana 1 a la última, con distinto peso. El código valida que las semanas quepan en el plazo del plan y que los pesos sumen 100. Si `situacion.tieneClientes` u `objetivos.plazoPlan` no tienen valor (`SUPUESTO`, `DESCONOCIDO` o `NO_APLICA`), el embudo no se genera y la pantalla dice qué dato falta | Decidida | 4 |
 | RN-46 | Cada etapa tiene semana de inicio, semana de fin y peso. Secuencial y paralelo son solo valores distintos | Decidida | 4 |
-| RN-47 | Una fila del esqueleto equivale a una pieza: semana, fecha, etapa, pilar, persona, canal, formato, tema, objetivo y CTA | Pendiente (propuesta) | 4 |
-| RN-48 | Los indicadores de Control se proponen y confirman en la fase Control y alimentan la hoja 6 | Pendiente (propuesta) | 4 |
+| RN-47 | Una fila del calendario es una pieza: semana, etapa, pilar, persona, canal, formato, tema, objetivo y llamado a la acción. Cada semana tiene tantas filas como la frecuencia definida en Acción: el `min` de `accion.frecuencia`, que debe ser un entero mayor o igual a 1; si no lo es o no tiene valor, el esqueleto no se genera y la pantalla dice qué dato falta. Pilares, canales y formatos salen de las listas de la ficha, y la persona, de las personas aprobadas. La etapa de cada fila debe estar activa esa semana según el embudo aprobado. No hay fechas exactas: la semana 1 empieza en la fecha de inicio de Acción | Decidida | 4 |
+| RN-48 | Los indicadores los propone la IA dentro de la capa del embudo, uno por etapa, con su meta (de Objetivos), herramienta y frecuencia de revisión (de Control). Se aprueban junto con el embudo, y la hoja 6 del Excel los toma de ahí | Decidida | 4 |
 | RN-49 | La muestra tiene una pieza por cada canal o formato usado, y la escribe Sonnet | Pendiente (propuesta) | 5 |
 | RN-50 | Las piezas se redactan en lotes por etapa o por mes, nunca todas de golpe. Se generan solo las filas sin pieza y se pasan los ganchos ya usados | Lotes: Decidida. El resto: Pendiente | 5 |
 | RN-51 | Las piezas tienen una estructura común más campos propios de cada formato. En el MVP, el blog se entrega como brief | Pendiente (propuesta) | 5 |
@@ -77,6 +77,7 @@
 | RN-54 | Cada pieza indica de qué dato guardado viene (trazabilidad) | Decidida | 5 |
 | RN-55 | Los copys siguen el tono de marca y de la persona. El "español neutro tipo manual" aplica a la interfaz y a los documentos | Pendiente | 5 |
 | RN-56 | El modo corto genera una sola etapa y unas 8 piezas | Decidida | 5 |
+| RN-57 | Entre 1 y 3 buyer personas, cada una con nombre (del arquetipo, no de una persona real: representa a un grupo con sus distintos dolores), descripción, necesidades, dolores, objeciones, canales y tono | Decidida | 4 |
 
 ## E. Entregable
 
