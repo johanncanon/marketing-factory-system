@@ -44,10 +44,17 @@ export async function guardarDatos(
 
 // Todos los datos de una fase (vigentes e historial), del más viejo al más nuevo.
 export async function listarDatosFase(proyectoId: string, fase: Fase): Promise<DatoGuardado[]> {
-  const filas = await prisma.datoEstructurado.findMany({
-    where: { proyectoId, fase },
-    orderBy: { creadoEn: "asc" },
-  });
+  return listar({ proyectoId, fase });
+}
+
+// Todos los datos del proyecto, de todas las fases (rebanada 3), del más
+// viejo al más nuevo.
+export async function listarDatosProyecto(proyectoId: string): Promise<DatoGuardado[]> {
+  return listar({ proyectoId });
+}
+
+async function listar(where: { proyectoId: string; fase?: Fase }): Promise<DatoGuardado[]> {
+  const filas = await prisma.datoEstructurado.findMany({ where, orderBy: { creadoEn: "asc" } });
   return filas.map((f) => ({
     id: f.id,
     clave: f.clave,

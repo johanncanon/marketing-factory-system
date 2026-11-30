@@ -1,7 +1,8 @@
 import type { CatalogoDatos, ClaveCatalogo } from "@/src/dominio/tipos";
 
-// CatalogoDatos (RN-22). Fuente: docs/guiones/situacion.md, sección 4
-// (versión 1). Si el guion cambia, se transcribe de nuevo aquí.
+// CatalogoDatos (RN-22). Fuente: la sección 4 de cada guion en
+// docs/guiones/ (situacion.md, objetivos.md, estrategia.md, tactica.md,
+// accion.md y control.md). Si un guion cambia, se transcribe de nuevo aquí.
 
 const situacion = (
   c: Omit<ClaveCatalogo, "fase" | "naturaleza" | "opciones" | "condicion" | "unidad"> &
@@ -15,6 +16,20 @@ const situacion = (
   unidad: null,
   ...c,
 });
+
+// Claves de las otras 5 fases: cada una declara su naturaleza (RN-12).
+const deFase =
+  (fase: ClaveCatalogo["fase"]) =>
+  (
+    c: Omit<ClaveCatalogo, "fase" | "opciones" | "condicion" | "unidad"> &
+      Partial<Pick<ClaveCatalogo, "opciones" | "unidad">>,
+  ): ClaveCatalogo => ({ fase, opciones: null, condicion: null, unidad: null, ...c });
+
+const objetivos = deFase("OBJETIVOS");
+const estrategia = deFase("ESTRATEGIA");
+const tactica = deFase("TACTICA");
+const accion = deFase("ACCION");
+const control = deFase("CONTROL");
 
 // RN-20: estas claves no aplican cuando el negocio todavía no tiene clientes.
 const conClientes = { clave: "situacion.tieneClientes", distintoDe: "AUN_NO" };
@@ -169,6 +184,276 @@ export const catalogo: CatalogoDatos = [
     descripcion:
       "Datos útiles que no encajan en otra clave, con las palabras del dueño " +
       '(ej.: "las redes las maneja mi sobrino")',
+  }),
+  objetivos({
+    clave: "objetivos.metaPrincipal",
+    tema: "meta",
+    tipo: "texto",
+    obligatoria: true,
+    naturaleza: "DECISION",
+    casillas: ["GENERAL"],
+    capas: ["ficha", "embudo"],
+    descripcion: "Lo más importante que quiere lograr con el plan",
+  }),
+  objetivos({
+    clave: "objetivos.plazoPlan",
+    tema: "meta",
+    tipo: "cantidad",
+    unidad: "meses",
+    obligatoria: true,
+    naturaleza: "DECISION",
+    casillas: ["GENERAL"],
+    capas: ["ficha", "embudo", "calendario"],
+    descripcion: "En cuántos meses quiere ver resultados",
+  }),
+  objetivos({
+    clave: "objetivos.etapaPrioritaria",
+    tema: "prioridad",
+    tipo: "opcion",
+    opciones: ["ALCANCE", "INTERACCION", "CONVERSION", "FIDELIZACION"],
+    obligatoria: true,
+    naturaleza: "DECISION",
+    casillas: ["GENERAL"],
+    capas: ["embudo"],
+    descripcion:
+      "ALCANCE: que más gente lo conozca. INTERACCION: que más gente le escriba o pregunte. " +
+      "CONVERSION: vender más. FIDELIZACION: que los clientes vuelvan",
+  }),
+  objetivos({
+    clave: "objetivos.metaAlcance",
+    tema: "metas",
+    tipo: "texto",
+    obligatoria: true,
+    naturaleza: "DECISION",
+    casillas: ["ALCANCE"],
+    capas: ["ficha", "embudo", "control"],
+    descripcion:
+      "Meta para que más gente lo conozca (ej.: seguidores), con número y fecha si los dice",
+  }),
+  objetivos({
+    clave: "objetivos.metaInteraccion",
+    tema: "metas",
+    tipo: "texto",
+    obligatoria: true,
+    naturaleza: "DECISION",
+    casillas: ["INTERACCION"],
+    capas: ["ficha", "embudo", "control"],
+    descripcion: "Meta de mensajes, consultas o comentarios",
+  }),
+  objetivos({
+    clave: "objetivos.metaConversion",
+    tema: "metas",
+    tipo: "texto",
+    obligatoria: true,
+    naturaleza: "DECISION",
+    casillas: ["CONVERSION"],
+    capas: ["ficha", "embudo", "control"],
+    descripcion: "Meta de ventas o pedidos",
+  }),
+  objetivos({
+    clave: "objetivos.metaFidelizacion",
+    tema: "metas",
+    tipo: "texto",
+    obligatoria: true,
+    naturaleza: "DECISION",
+    casillas: ["FIDELIZACION"],
+    capas: ["ficha", "embudo", "control"],
+    descripcion: "Meta de clientes que vuelven o recomiendan",
+  }),
+  estrategia({
+    clave: "estrategia.publicoObjetivo",
+    tema: "publico",
+    tipo: "texto",
+    obligatoria: true,
+    naturaleza: "DECISION",
+    casillas: ["ALCANCE"],
+    capas: ["ficha", "personas"],
+    descripcion: "A qué personas quiere llegar con el plan; puede ser más de un grupo",
+  }),
+  estrategia({
+    clave: "estrategia.propuestaValor",
+    tema: "valor",
+    tipo: "texto",
+    obligatoria: true,
+    naturaleza: "DECISION",
+    casillas: ["CONVERSION"],
+    capas: ["ficha", "personas", "piezas"],
+    descripcion: "Por qué elegirlo a él y no a otro",
+  }),
+  estrategia({
+    clave: "estrategia.pilares",
+    tema: "contenido",
+    tipo: "lista",
+    obligatoria: true,
+    naturaleza: "DECISION",
+    casillas: ["GENERAL"],
+    capas: ["embudo", "calendario", "piezas"],
+    descripcion: "Temas de los que el negocio puede hablar siempre",
+  }),
+  estrategia({
+    clave: "estrategia.tonoMarca",
+    tema: "estilo",
+    tipo: "texto",
+    obligatoria: true,
+    naturaleza: "DECISION",
+    casillas: ["GENERAL"],
+    capas: ["piezas"],
+    descripcion: "Cómo quiere que suene la marca",
+  }),
+  estrategia({
+    clave: "estrategia.tratoMarca",
+    tema: "estilo",
+    tipo: "opcion",
+    opciones: ["TU", "USTED"],
+    obligatoria: true,
+    naturaleza: "DECISION",
+    casillas: ["GENERAL"],
+    capas: ["piezas"],
+    descripcion: "Cómo les habla la marca a sus clientes",
+  }),
+  estrategia({
+    clave: "estrategia.queEvitar",
+    tema: "estilo",
+    tipo: "texto",
+    obligatoria: false,
+    naturaleza: "DECISION",
+    casillas: ["GENERAL"],
+    capas: ["piezas"],
+    descripcion: "Temas o estilos que no quiere usar, solo si lo dice",
+  }),
+  tactica({
+    clave: "tactica.canalesQuiere",
+    tema: "canales",
+    tipo: "lista",
+    obligatoria: true,
+    naturaleza: "DECISION",
+    casillas: ["ALCANCE", "INTERACCION"],
+    capas: ["embudo", "calendario", "piezas"],
+    descripcion: "Redes o medios donde quiere estar",
+  }),
+  tactica({
+    clave: "tactica.canalesDescarta",
+    tema: "canales",
+    tipo: "lista",
+    obligatoria: false,
+    naturaleza: "DECISION",
+    casillas: ["GENERAL"],
+    capas: ["calendario"],
+    descripcion: "Redes o medios que no quiere usar, solo si lo dice",
+  }),
+  tactica({
+    clave: "tactica.presupuestoMes",
+    tema: "recursos",
+    tipo: "cantidad",
+    unidad: "moneda local al mes",
+    obligatoria: true,
+    naturaleza: "DECISION",
+    casillas: ["GENERAL"],
+    capas: ["ficha", "calendario"],
+    descripcion: "Dinero que puede invertir al mes en promoción; 0 si dice \"nada\"",
+  }),
+  tactica({
+    clave: "tactica.quienProduce",
+    tema: "recursos",
+    tipo: "texto",
+    obligatoria: true,
+    naturaleza: "HECHO",
+    casillas: ["GENERAL"],
+    capas: ["ficha", "calendario"],
+    descripcion: "Quién hará el contenido",
+  }),
+  tactica({
+    clave: "tactica.horasSemana",
+    tema: "recursos",
+    tipo: "cantidad",
+    unidad: "horas por semana",
+    obligatoria: true,
+    naturaleza: "HECHO",
+    casillas: ["GENERAL"],
+    capas: ["calendario"],
+    descripcion: "Horas a la semana que puede dedicarle al contenido",
+  }),
+  tactica({
+    clave: "tactica.formatosPuede",
+    tema: "formatos",
+    tipo: "lista",
+    obligatoria: true,
+    naturaleza: "HECHO",
+    casillas: ["GENERAL"],
+    capas: ["calendario", "piezas"],
+    descripcion: "Formatos que puede producir de verdad",
+  }),
+  accion({
+    clave: "accion.fechaInicio",
+    tema: "inicio",
+    tipo: "texto",
+    obligatoria: true,
+    naturaleza: "DECISION",
+    casillas: ["GENERAL"],
+    capas: ["calendario"],
+    descripcion: "Cuándo quiere empezar",
+  }),
+  accion({
+    clave: "accion.frecuencia",
+    tema: "ritmo",
+    tipo: "cantidad",
+    unidad: "publicaciones por semana",
+    obligatoria: true,
+    naturaleza: "DECISION",
+    casillas: ["GENERAL"],
+    capas: ["calendario"],
+    descripcion: "Cuántas publicaciones por semana puede sostener",
+  }),
+  accion({
+    clave: "accion.quienAprueba",
+    tema: "aprobacion",
+    tipo: "texto",
+    obligatoria: true,
+    naturaleza: "HECHO",
+    casillas: ["GENERAL"],
+    capas: ["calendario"],
+    descripcion: "Quién aprueba antes de publicar",
+  }),
+  accion({
+    clave: "accion.fechasEspeciales",
+    tema: "fechas",
+    tipo: "lista",
+    obligatoria: true,
+    naturaleza: "HECHO",
+    casillas: ["GENERAL"],
+    capas: ["calendario"],
+    descripcion: "Fechas o temporadas importantes para el negocio; puede ser \"ninguna\"",
+  }),
+  control({
+    clave: "control.queMideHoy",
+    tema: "medicion",
+    tipo: "texto",
+    obligatoria: true,
+    naturaleza: "HECHO",
+    casillas: ["GENERAL"],
+    capas: ["control"],
+    descripcion: "Qué revisa hoy del negocio; puede ser \"nada\"",
+  }),
+  control({
+    clave: "control.herramientas",
+    tema: "medicion",
+    tipo: "lista",
+    obligatoria: false,
+    naturaleza: "HECHO",
+    casillas: ["GENERAL"],
+    capas: ["control"],
+    descripcion: "Dónde lo mira: caja, cuaderno, estadísticas de Instagram, Excel…",
+  }),
+  control({
+    clave: "control.frecuenciaRevision",
+    tema: "revision",
+    tipo: "opcion",
+    opciones: ["SEMANAL", "QUINCENAL", "MENSUAL"],
+    obligatoria: true,
+    naturaleza: "DECISION",
+    casillas: ["GENERAL"],
+    capas: ["control"],
+    descripcion: "Cada cuánto revisará resultados",
   }),
 ];
 

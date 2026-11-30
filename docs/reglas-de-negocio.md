@@ -1,6 +1,6 @@
 # Reglas de negocio
 
-*Versión 1.4 · 27 de noviembre de 2026 · Propósito refinado (RN-17, RN-18, RN-19)*
+*Versión 1.5 · 27 de noviembre de 2026 · Las otras 5 fases (RN-12, RN-22, RN-25) y matriz aplazada (RN-30 a RN-34)*
 
 ## Cómo se usa este archivo
 
@@ -30,7 +30,7 @@
 | --- | --- | --- | --- |
 | RN-10 | SOSTAC es la ruta (6 fases, en orden) y RACE es la lente dentro de cada fase. No hay fase RACE aparte | Decidida | — |
 | RN-11 | Cada pregunta trae 3 sugerencias y una opción de respuesta libre | Decidida | 1a |
-| RN-12 | Hay un botón fijo "No sé". Si la clave preguntada es un hecho, queda como `DESCONOCIDO`, sin llamar a la IA. Un `DESCONOCIDO` se repregunta una sola vez, de forma más fácil (opciones amplias o ejemplos), y el entrevistador elige el momento. Si sigue sin saberlo, la clave queda cerrada. Si es una decisión, la IA propone un supuesto y lo marca como tal (esto se implementa en la rebanada 3) | Decidida | 1a |
+| RN-12 | Hay un botón fijo "No sé". Si la clave preguntada es un hecho, queda como `DESCONOCIDO`, sin llamar a la IA. Un `DESCONOCIDO` se repregunta una sola vez, de forma más fácil (opciones amplias o ejemplos), y el entrevistador elige el momento. Si sigue sin saberlo, la clave queda cerrada. Si una clave con naturaleza `DECISION` queda como "No sé" (botón o extracción), se guarda como `SUPUESTO` sin valor. Un `SUPUESTO` no se repregunta: cuenta para cerrar la fase igual que una clave desconocida y deja su tema a medias. Al cerrar la fase, el borrador del propósito propone un valor para cada supuesto en una línea "Supuesto: …" (y no lo nombra en "Pendiente: …"). Confirmar el propósito acepta los supuestos tal como queden escritos | Decidida | 1a y 3 |
 | RN-13 | Tocar una sugerencia agrega su texto al final de la caja, sin borrar lo escrito. Enter envía y Shift+Enter hace salto de línea. Se guarda qué sugerencias se usaron | Decidida | 1b |
 | RN-14 | Las preguntas son dinámicas y siguen un guion por fase con: propósito, temas, máximo de repreguntas, tope de turnos y primera pregunta. La primera pregunta es fija y no usa IA | Decidida | 1a |
 | RN-15 | Cada turno sigue cinco pasos: (1) se guarda la respuesta; (2) Haiku extrae solo pares clave-valor con su cita; (3) el código calcula la cobertura y si la fase cierra; (4) si no cierra, Sonnet elige 1 o 2 claves de la lista de permitidas que arma el código y escribe la pregunta con 3 sugerencias, en streaming; (5) se guarda. Este cambio modifica la tabla de modelos original: Haiku ya no marca los temas cubiertos | Decidida | 1a |
@@ -40,19 +40,20 @@
 | RN-19 | Editar un propósito confirmado marca el proyecto como "desactualizado", y regenerar es siempre manual. Se implementa en la rebanada 4, cuando exista algo de la Fase 2 que pueda quedar desactualizado | Decidida | 4 |
 | RN-20 | La primera pregunta es "¿su/tu negocio ya tiene clientes?" y su respuesta se guarda en uno de cuatro valores: `AUN_NO`, `POCOS_IRREGULARES`, `ESTABLES` o `PRODUCTO_NUEVO`. Si vale `AUN_NO`, el código marca como `NO_APLICA` las claves que lo exigen en el catálogo | Decidida | 1a |
 | RN-21 | En Acción y Control solo se preguntan los límites reales (tiempo, equipo, herramientas) | Decidida | 3 |
-| RN-22 | Los datos estructurados usan solo las claves del catálogo y la IA no inventa claves. El extractor recibe el catálogo completo disponible, extrae solo lo dicho, guarda las palabras del dueño y adjunta una cita literal; el código descarta el dato si la cita no aparece en la respuesta. No convierte unidades: lo que no encaja va a `observaciones`. Si una clave se repite, manda el último valor y el anterior queda en el historial; la excepción es `observaciones`, que se acumulan. Un dato se marca `tentativo` solo si la respuesta muestra duda (una cifra aproximada no es duda). Si el dueño explica por qué no sabe algo, la explicación va a `observaciones` | Decidida | 1a |
+| RN-22 | Los datos estructurados usan solo las claves del catálogo y la IA no inventa claves. El extractor recibe el catálogo completo disponible, extrae solo lo dicho, guarda las palabras del dueño y adjunta una cita literal; el código descarta el dato si la cita no aparece en la respuesta. No convierte unidades: lo que no encaja va a `observaciones`. Si una clave se repite, manda el último valor y el anterior queda en el historial; la excepción es `observaciones`, que se acumulan. Un dato se marca `tentativo` solo si la respuesta muestra duda (una cifra aproximada no es duda). Si el dueño explica por qué no sabe algo, la explicación va a `observaciones`. Cada dato se guarda en la fase de su clave, aunque el dueño lo diga en otra fase | Decidida | 1a y 3 |
 | RN-23 | Los fallos no bloquean la entrevista. Si la extracción falla, se reintenta una vez; si vuelve a fallar, la entrevista sigue y el mensaje queda `SIN_EXTRAER` para reprocesarlo. Si falla la pregunta, aparece "Reintentar" y la respuesta del dueño ya está guardada | Decidida | 1a y 1b |
 | RN-24 | La entrevista se retoma donde quedó: al reabrir el proyecto se ven la misma pregunta pendiente y sus mismas sugerencias | Decidida | 1b |
+| RN-25 | Al confirmar el propósito de una fase aparece el botón "Continuar con <siguiente fase>". El avance muestra "Fase N de 6". Al confirmar Control se muestra "Entrevista completa". No se pueden saltar fases. Una fase confirmada no se reabre: se corrige editando su propósito | Decidida | 3 |
 
 ## C. Matriz de huecos
 
 | Id | Regla | Estado | Rebanada |
 | --- | --- | --- | --- |
-| RN-30 | Hay una matriz de 6 fases × 4 etapas (24 casillas) por proyecto | Decidida | 3 |
-| RN-31 | Estados de una casilla: vacía, a medias y completa, más "no aplica" y "supuesto" | Los 3 primeros: Decidida. Los 2 nuevos: Pendiente | 3 |
-| RN-32 | El código calcula el estado de cada casilla a partir del catálogo: está completa cuando existen sus claves mínimas | Pendiente (propuesta) | 3 |
-| RN-33 | Las casillas de Acción se llenan con los límites globales: una respuesta llena las cuatro. Las casillas que produce la Fase 2 se marcan así | Pendiente (propuesta) | 3 |
-| RN-34 | Antes de la Fase 2 hay una ronda de preguntas solo sobre casillas vacías o a medias, con tope de preguntas | Ronda: Decidida. Tope: Pendiente | 3 |
+| RN-30 | Hay una matriz de 6 fases × 4 etapas (24 casillas) por proyecto | Aplazada: después del primer plan completo, solo si el uso lo pide. Mientras tanto, la línea 'Pendiente:' de cada propósito cumple la función de la ronda de huecos | — |
+| RN-31 | Estados de una casilla: vacía, a medias y completa, más "no aplica" y "supuesto" | Aplazada: después del primer plan completo, solo si el uso lo pide. Mientras tanto, la línea 'Pendiente:' de cada propósito cumple la función de la ronda de huecos | — |
+| RN-32 | El código calcula el estado de cada casilla a partir del catálogo: está completa cuando existen sus claves mínimas | Aplazada: después del primer plan completo, solo si el uso lo pide. Mientras tanto, la línea 'Pendiente:' de cada propósito cumple la función de la ronda de huecos | — |
+| RN-33 | Las casillas de Acción se llenan con los límites globales: una respuesta llena las cuatro. Las casillas que produce la Fase 2 se marcan así | Aplazada: después del primer plan completo, solo si el uso lo pide. Mientras tanto, la línea 'Pendiente:' de cada propósito cumple la función de la ronda de huecos | — |
+| RN-34 | Antes de la Fase 2 hay una ronda de preguntas solo sobre casillas vacías o a medias, con tope de preguntas | Aplazada: después del primer plan completo, solo si el uso lo pide. Mientras tanto, la línea 'Pendiente:' de cada propósito cumple la función de la ronda de huecos | — |
 | RN-35 | Los datos `DESCONOCIDO` no se vuelven a preguntar en la ronda de huecos. Cómo se reflejan en la matriz se define en la rebanada 3 | No preguntar: Decidida. Matriz: Pendiente | 3 |
 
 ## D. Fase 2: generación

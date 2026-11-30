@@ -24,6 +24,16 @@ export async function obtenerProposito(
   });
 }
 
+// Los propósitos de todas las fases del proyecto (rebanada 3, RN-25).
+export async function listarPropositos(
+  proyectoId: string,
+): Promise<(PropositoGuardado & { fase: Fase })[]> {
+  return prisma.propositoRefinado.findMany({
+    where: { proyectoId },
+    select: { ...campos, fase: true },
+  });
+}
+
 // RN-17: el borrador de la IA reemplaza al borrador anterior.
 export async function guardarBorrador(proyectoId: string, fase: Fase, texto: string): Promise<void> {
   await prisma.propositoRefinado.upsert({

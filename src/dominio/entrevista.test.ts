@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { catalogo } from "@/src/config/catalogo";
+import { guiones } from "@/src/config/guiones";
 import { guionSituacion } from "@/src/config/guiones/situacion";
 import {
+  agruparPorFase,
+  aplicarSupuestos,
   avisoDeGasto,
   citaValida,
   clavesNoAplican,
@@ -362,5 +365,83 @@ describe("coberturaFase", () => {
     expect(c.permitidas).not.toContain("situacion.clientesQueRepiten");
     expect(c.temas.clientes).toBe("CUBIERTO");
     expect(c.cierre.cierra).toBe(false);
+  });
+});
+
+describe("supuestos para decisiones", () => {
+  const noSe = (clave: string, estado: DatoNuevo["estado"] = "DESCONOCIDO"): DatoNuevo => ({
+    clave,
+    estado,
+    valor: null,
+    cita: "No sé",
+    tentativo: false,
+  });
+
+  it("RN-12: «No sé» sobre una decisión la guarda como SUPUESTO sin valor", () => {
+    expect(datosPorNoSe(["estrategia.tonoMarca"], catalogo)).toEqual([noSe("estrategia.tonoMarca", "SUPUESTO")]);
+  });
+
+  it("RN-12: en una pregunta mixta, el hecho queda DESCONOCIDO y la decisión SUPUESTO", () => {
+    expect(datosPorNoSe(["tactica.horasSemana", "tactica.presupuestoMes"], catalogo)).toEqual([
+      noSe("tactica.horasSemana"),
+      noSe("tactica.presupuestoMes", "SUPUESTO"),
+    ]);
+  });
+
+  it("RN-12: un DESCONOCIDO extraído sobre una decisión pasa a SUPUESTO sin valor", () => {
+    expect(aplicarSupuestos([noSe("estrategia.tonoMarca")], catalogo)).toEqual([
+      noSe("estrategia.tonoMarca", "SUPUESTO"),
+    ]);
+  });
+
+  it("RN-12: los hechos desconocidos y los datos respondidos no cambian", () => {
+    const respondido: DatoNuevo = { ...noSe("estrategia.tonoMarca"), estado: "RESPONDIDO", valor: "cercano" };
+    const hecho = noSe("tactica.horasSemana");
+    expect(aplicarSupuestos([respondido, hecho], catalogo)).toEqual([respondido, hecho]);
+  });
+
+  it("RN-12: un SUPUESTO no se repregunta: queda cerrado desde el primer «No sé»", () => {
+    const estados = estadoClaves({
+      catalogo,
+      fase: "ESTRATEGIA",
+      vigentes: { "estrategia.tonoMarca": { estado: "SUPUESTO", valor: null } },
+      preguntas: [["estrategia.tonoMarca"]],
+      maxRepreguntas: 2,
+    });
+    expect(estados["estrategia.tonoMarca"]).toBe("SUPUESTA");
+    expect(clavesPermitidas(catalogo, "ESTRATEGIA", estados)).not.toContain("estrategia.tonoMarca");
+  });
+
+  it("RN-12 y RN-16: un SUPUESTO deja su tema a medias y cuenta para cerrar la fase", () => {
+    const guion = guiones.ESTRATEGIA;
+    const estados: Record<string, EstadoClave> = Object.fromEntries(
+      catalogo.filter((c) => c.fase === "ESTRATEGIA").map((c) => [c.clave, "RESUELTA" as const]),
+    );
+    estados["estrategia.tonoMarca"] = "SUPUESTA";
+    expect(estadoTemas(guion, catalogo, estados).estilo).toBe("A_MEDIAS");
+    expect(debeCerrarFase({ guion, catalogo, estados, turnos: 3 })).toEqual({
+      cierra: true,
+      motivo: "TODO_RESUELTO",
+    });
+  });
+});
+
+describe("agruparPorFase", () => {
+  const d = (clave: string): DatoNuevo => ({ clave, estado: "RESPONDIDO", valor: "x", cita: "x", tentativo: false });
+
+  it("RN-22: cada dato va a la fase de su clave, aunque se diga en otra fase", () => {
+    const grupos = agruparPorFase([d("situacion.productos"), d("tactica.presupuestoMes"), d("situacion.seguidores")], catalogo);
+    expect(grupos).toEqual([
+      { fase: "SITUACION", datos: [d("situacion.productos"), d("situacion.seguidores")] },
+      { fase: "TACTICA", datos: [d("tactica.presupuestoMes")] },
+    ]);
+  });
+
+  it("RN-22: sin datos no hay grupos", () => {
+    expect(agruparPorFase([], catalogo)).toEqual([]);
+  });
+
+  it("RN-22: descarta las claves que no están en el catálogo", () => {
+    expect(agruparPorFase([d("situacion.inventada")], catalogo)).toEqual([]);
   });
 });

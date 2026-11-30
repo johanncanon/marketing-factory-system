@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { catalogo } from "@/src/config/catalogo";
 import type { EstadoClave } from "./entrevista";
-import { clavesSinResolver, puedeEditarProposito, puedeRedactarProposito } from "./proposito";
+import {
+  clavesSinResolver,
+  clavesSupuestas,
+  puedeEditarProposito,
+  puedeRedactarProposito,
+} from "./proposito";
 
 const obligatorias = catalogo.filter((c) => c.fase === "SITUACION" && c.obligatoria).map((c) => c.clave);
 const opcional = catalogo.find((c) => c.fase === "SITUACION" && !c.obligatoria)?.clave;
@@ -29,6 +34,25 @@ describe("clavesSinResolver", () => {
     if (opcional) cambios[opcional] = "PENDIENTE";
     cambios["otra.clave"] = "PENDIENTE";
     expect(clavesSinResolver(catalogo, "SITUACION", estados(cambios))).toEqual([]);
+  });
+});
+
+describe("clavesSupuestas", () => {
+  it("RN-12: nombra las obligatorias que quedaron como supuesto, y no van en Pendiente", () => {
+    const [a, b] = obligatorias;
+    const e = estados({ [a]: "SUPUESTA", [b]: "DESCONOCIDA" });
+    expect(clavesSupuestas(catalogo, "SITUACION", e)).toEqual([a]);
+    expect(clavesSinResolver(catalogo, "SITUACION", e)).toEqual([b]);
+  });
+
+  it("RN-12: sin supuestos, la lista está vacía", () => {
+    expect(clavesSupuestas(catalogo, "SITUACION", estados())).toEqual([]);
+  });
+
+  it("RN-12: ignora las claves no obligatorias y las de otras fases", () => {
+    const cambios: Record<string, EstadoClave> = { "estrategia.tonoMarca": "SUPUESTA" };
+    if (opcional) cambios[opcional] = "SUPUESTA";
+    expect(clavesSupuestas(catalogo, "SITUACION", estados(cambios))).toEqual([]);
   });
 });
 

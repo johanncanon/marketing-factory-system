@@ -2,13 +2,17 @@
 // con una memoria local.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MensajeEntrevista, PreguntaLista } from "@/src/bd/mensajes";
-import type { DatoGuardado, DatoNuevo } from "@/src/dominio/tipos";
+import type { PropositoGuardado } from "@/src/bd/propositos";
+import type { DatoGuardado, DatoNuevo, Fase } from "@/src/dominio/tipos";
 
 type Respuesta = { valor: unknown } | { error: Error };
 
 const simulado = vi.hoisted(() => ({
   mensajes: [] as MensajeEntrevista[],
   datos: [] as DatoGuardado[],
+  // Fase con la que se guardó cada dato, por id (RN-22).
+  faseDato: {} as Record<string, Fase>,
+  propositos: {} as Partial<Record<Fase, PropositoGuardado>>,
   extracciones: [] as Respuesta[],
   preguntas: [] as Respuesta[],
   llamadasExtraer: [] as Record<string, unknown>[],
@@ -50,10 +54,12 @@ vi.mock("@/src/bd/mensajes", () => {
   };
   const buscar = (id: string) => simulado.mensajes.find((m) => m.id === id)!;
   return {
-    listarMensajesFase: async () => simulado.mensajes.map((m) => ({ ...m })),
-    crearPreguntaFija: async (_p: string, _f: string, q: Omit<PreguntaLista, "avisos">) =>
-      nuevo({ texto: q.texto, claves: q.claves, sugerencias: q.sugerencias }),
-    crearPreguntaGenerando: async () => nuevo({ estado: "GENERANDO" }),
+    listarMensajesFase: async (_p: string, fase: Fase) =>
+      simulado.mensajes.filter((m) => m.fase === fase).map((m) => ({ ...m })),
+    fasesConMensajes: async () => [...new Set(simulado.mensajes.map((m) => m.fase))],
+    crearPreguntaFija: async (_p: string, fase: Fase, q: Omit<PreguntaLista, "avisos">) =>
+      nuevo({ fase, texto: q.texto, claves: q.claves, sugerencias: q.sugerencias }),
+    crearPreguntaGenerando: async (_p: string, fase: Fase) => nuevo({ fase, estado: "GENERANDO" }),
     completarPregunta: async (id: string, q: PreguntaLista) => {
       Object.assign(buscar(id), { ...q, estado: "LISTO" });
     },
@@ -62,23 +68,30 @@ vi.mock("@/src/bd/mensajes", () => {
     },
     crearRespuesta: async (
       _p: string,
-      _f: string,
+      fase: Fase,
       texto: string,
       sugerenciasUsadas: number[],
       estadoExtraccion: MensajeEntrevista["estadoExtraccion"],
-    ) => nuevo({ rol: "USUARIO", texto, sugerenciasUsadas, estadoExtraccion }),
+    ) => nuevo({ fase, rol: "USUARIO", texto, sugerenciasUsadas, estadoExtraccion }),
     marcarExtraccion: async (id: string, estado: MensajeEntrevista["estadoExtraccion"]) => {
       buscar(id).estadoExtraccion = estado;
     },
   };
 });
 vi.mock("@/src/bd/datos-estructurados", () => ({
-  listarDatosFase: async () => [...simulado.datos],
-  guardarDatos: async (_p: string, _f: string, mensajeOrigenId: string, datos: DatoNuevo[]) => {
+  listarDatosProyecto: async () => [...simulado.datos],
+  guardarDatos: async (_p: string, fase: Fase, mensajeOrigenId: string, datos: DatoNuevo[]) => {
     for (const d of datos) {
-      simulado.datos.push({ ...d, id: `d${simulado.datos.length + 1}`, mensajeOrigenId, creadoEn: ahora() });
+      const id = `d${simulado.datos.length + 1}`;
+      simulado.datos.push({ ...d, id, mensajeOrigenId, creadoEn: ahora() });
+      simulado.faseDato[id] = fase;
     }
   },
+}));
+vi.mock("@/src/bd/propositos", () => ({
+  obtenerProposito: async (_p: string, fase: Fase) => simulado.propositos[fase] ?? null,
+  listarPropositos: async () =>
+    Object.entries(simulado.propositos).map(([fase, p]) => ({ ...p, fase: fase as Fase })),
 }));
 
 const consumo = { entrada: 1, salida: 1, escrituraCache: 0, lecturaCache: 0, costoMicroUsd: 100, llamadaIaId: "l1" };
@@ -106,6 +119,7 @@ vi.mock("@/src/ia/puerta", () => ({
 }));
 
 const {
+  continuarEntrevista,
   estadoEntrevista,
   extraerDatos,
   iniciarEntrevista,
@@ -136,6 +150,8 @@ const preguntaProductos = {
 beforeEach(() => {
   simulado.mensajes = [];
   simulado.datos = [];
+  simulado.faseDato = {};
+  simulado.propositos = {};
   simulado.extracciones = [];
   simulado.preguntas = [];
   simulado.llamadasExtraer = [];
@@ -505,5 +521,141 @@ describe("transmitirTurno", () => {
     );
     expect(eventos.at(-1)).toMatchObject({ tipo: "cerrada", motivo: "TODO_RESUELTO" });
     expect(simulado.llamadasPregunta).toHaveLength(0);
+  });
+});
+
+const confirmado = (texto: string): PropositoGuardado => ({ texto, estado: "CONFIRMADO", confirmadoEn: new Date() });
+
+// Empieza una fase como si la anterior ya estuviera confirmada (RN-25).
+function empezarFase(fase: Fase, clave: string) {
+  simulado.mensajes.push({
+    id: `m${simulado.mensajes.length + 1}`,
+    rol: "ASISTENTE",
+    estado: "LISTO",
+    fase,
+    texto: "Primera pregunta",
+    claves: [clave],
+    sugerencias: ["a", "b", "c"],
+    sugerenciasUsadas: [],
+    avisos: [],
+    estadoExtraccion: null,
+    creadoEn: ahora(),
+  });
+}
+
+function permitidasEn(llamada: Record<string, unknown>): string {
+  const sistema = llamada.sistema as { variable: string };
+  return sistema.variable.split("Claves permitidas en este turno:")[1];
+}
+
+describe("datos dichos en otra fase", () => {
+  it("RN-22: el presupuesto dicho en Situación se guarda en Táctica y allá no se vuelve a preguntar", async () => {
+    await iniciarEntrevista(P);
+    simulado.extracciones.push({
+      valor: {
+        datos: [
+          { clave: "situacion.tieneClientes", estado: "RESPONDIDO", valor: "ESTABLES", cita: "Sí", tentativo: false },
+          {
+            clave: "tactica.presupuestoMes",
+            estado: "RESPONDIDO",
+            valor: { min: 200000, max: 200000 },
+            cita: "200.000 al mes",
+            tentativo: false,
+          },
+        ],
+      },
+    });
+    await procesarRespuesta(P, "Sí, y puedo invertir 200.000 al mes en publicidad.");
+    const presupuesto = simulado.datos.find((d) => d.clave === "tactica.presupuestoMes")!;
+    expect(simulado.faseDato[presupuesto.id]).toBe("TACTICA");
+    const tieneClientes = simulado.datos.find((d) => d.clave === "situacion.tieneClientes")!;
+    expect(simulado.faseDato[tieneClientes.id]).toBe("SITUACION");
+
+    empezarFase("TACTICA", "tactica.canalesQuiere");
+    simulado.extracciones.push({
+      valor: {
+        datos: [{ clave: "tactica.canalesQuiere", estado: "RESPONDIDO", valor: ["Instagram"], cita: "Instagram", tentativo: false }],
+      },
+    });
+    await procesarRespuesta(P, "Instagram");
+    simulado.preguntas.push({
+      valor: { claves: ["tactica.quienProduce"], pregunta: "¿Quién hará el contenido?", sugerencias: ["Yo", "Mi hija", "Una agencia"] },
+    });
+    const s = await siguientePregunta(P);
+    if (s.tipo !== "pregunta") throw new Error("se esperaba una pregunta");
+    await s.resultado;
+    const permitidas = permitidasEn(simulado.llamadasPregunta[0]);
+    expect(permitidas).toContain("tactica.quienProduce");
+    expect(permitidas).not.toContain("tactica.presupuestoMes");
+    expect(simulado.mensajes.at(-1)).toMatchObject({ fase: "TACTICA" });
+  });
+});
+
+describe("supuestos", () => {
+  it("RN-12: «No sé» sobre cómo quiere sonar guarda SUPUESTO y no se vuelve a preguntar", async () => {
+    empezarFase("ESTRATEGIA", "estrategia.tonoMarca");
+    await procesarNoSe(P);
+    expect(simulado.datos).toMatchObject([{ clave: "estrategia.tonoMarca", estado: "SUPUESTO", valor: null }]);
+    expect(simulado.faseDato[simulado.datos[0].id]).toBe("ESTRATEGIA");
+    simulado.preguntas.push({
+      valor: { claves: ["estrategia.pilares"], pregunta: "¿De qué temas puede hablar?", sugerencias: ["a", "b", "c"] },
+    });
+    const s = await siguientePregunta(P);
+    if (s.tipo !== "pregunta") throw new Error("se esperaba una pregunta");
+    await s.resultado;
+    expect(permitidasEn(simulado.llamadasPregunta[0])).not.toContain("estrategia.tonoMarca");
+    const e = await estadoEntrevista(P);
+    expect(e.temas.find((t) => t.id === "estilo")?.estado).toBe("PENDIENTE");
+  });
+
+  it("RN-12: un «no sé» extraído sobre una decisión también queda como SUPUESTO", async () => {
+    empezarFase("ESTRATEGIA", "estrategia.tonoMarca");
+    simulado.extracciones.push({
+      valor: {
+        datos: [{ clave: "estrategia.tonoMarca", estado: "DESCONOCIDO", valor: null, cita: "ni idea", tentativo: false }],
+      },
+    });
+    await procesarRespuesta(P, "La verdad, ni idea.");
+    expect(simulado.datos).toMatchObject([{ clave: "estrategia.tonoMarca", estado: "SUPUESTO" }]);
+  });
+});
+
+describe("continuarEntrevista", () => {
+  it("RN-25: no se continúa sin confirmar el propósito de la fase", async () => {
+    await iniciarEntrevista(P);
+    await expect(continuarEntrevista(P)).rejects.toThrow("confirmar");
+    simulado.propositos.SITUACION = { texto: "Borrador", estado: "BORRADOR", confirmadoEn: null };
+    await expect(continuarEntrevista(P)).rejects.toThrow("confirmar");
+    expect(simulado.mensajes).toHaveLength(1);
+  });
+
+  it("RN-25: con Situación confirmada, empieza Objetivos con su primera pregunta fija", async () => {
+    simulado.trato = "TU";
+    await iniciarEntrevista(P);
+    simulado.propositos.SITUACION = confirmado("Cafetería de barrio.");
+    expect((await estadoEntrevista(P)).continuarCon).toBe("Objetivos");
+
+    await continuarEntrevista(P);
+    expect(simulado.mensajes.at(-1)).toMatchObject({
+      fase: "OBJETIVOS",
+      texto: "¿Qué es lo más importante que quieres lograr con este plan?",
+      claves: ["objetivos.metaPrincipal"],
+    });
+    const e = await estadoEntrevista(P);
+    expect(e).toMatchObject({ fase: "OBJETIVOS", nombreFase: "Objetivos", numeroFase: 2, totalFases: 6 });
+    expect(e.proposito).toBeNull();
+    expect(e.continuarCon).toBeNull();
+    expect(e.anteriores).toEqual([
+      { fase: "SITUACION", nombreFase: "Situación", texto: "Cafetería de barrio.", estado: "CONFIRMADO" },
+    ]);
+    expect(e.mensajes).toHaveLength(1);
+  });
+
+  it("RN-25: al confirmar Control la entrevista está completa y no hay a dónde continuar", async () => {
+    empezarFase("CONTROL", "control.queMideHoy");
+    simulado.propositos.CONTROL = confirmado("Revisa las ventas en la caja.");
+    const e = await estadoEntrevista(P);
+    expect(e).toMatchObject({ fase: "CONTROL", numeroFase: 6, completa: true, continuarCon: null });
+    await expect(continuarEntrevista(P)).rejects.toThrow();
   });
 });

@@ -7,22 +7,21 @@ import {
   type PropositoGuardado,
 } from "@/src/bd/propositos";
 import { catalogo } from "@/src/config/catalogo";
-import { guionSituacion } from "@/src/config/guiones/situacion";
 import {
   clavesSinResolver,
+  clavesSupuestas,
   puedeEditarProposito,
   puedeRedactarProposito,
   type EstadoProposito,
 } from "@/src/dominio/proposito";
 import { transmitirTexto } from "@/src/ia/puerta";
 import * as promptProposito from "@/src/ia/prompts/fase-proposito-refinado";
-import { cargarFase, mensajesValidos } from "./entrevista";
+import type { Fase } from "@/src/dominio/tipos";
+import { cargarFase, faseEnCurso, mensajesValidos } from "./entrevista";
 
-// Propósito refinado de la fase Situación (rebanada 2, RN-17 y RN-18). Las
-// otras fases llegan en la rebanada 3.
-
-const guion = guionSituacion;
-const FASE = guion.fase;
+// Propósito refinado de la fase en curso (rebanadas 2 y 3, RN-17, RN-18 y
+// RN-25). Se redacta y se confirma solo el de la fase en curso; el de
+// cualquier fase se puede editar.
 
 export type { EstadoProposito, PropositoGuardado };
 
@@ -40,10 +39,6 @@ function textoValido(texto: string): string {
   return limpio;
 }
 
-export async function obtenerPropositoSituacion(proyectoId: string): Promise<PropositoGuardado | null> {
-  return obtenerProposito(proyectoId, FASE);
-}
-
 export type Redaccion = {
   flujo: AsyncIterable<string>;
   // El texto guardado como BORRADOR.
@@ -55,10 +50,8 @@ export type Redaccion = {
 // guarda como BORRADOR, aunque nadie lea el flujo. Si llega truncado, con
 // rechazo, con error o vacío, no se guarda nada.
 export async function redactarProposito(proyectoId: string): Promise<Redaccion> {
-  const [{ mensajes, cobertura }, actual] = await Promise.all([
-    cargarFase(proyectoId),
-    obtenerProposito(proyectoId, FASE),
-  ]);
+  const { fase, guion, mensajes, cobertura } = await cargarFase(proyectoId);
+  const actual = await obtenerProposito(proyectoId, fase);
   const faseCerrada = cobertura.cierre.cierra;
   if (!puedeRedactarProposito({ faseCerrada, estadoActual: actual?.estado ?? null })) {
     throw new Error(
@@ -77,15 +70,19 @@ export async function redactarProposito(proyectoId: string): Promise<Redaccion> 
     ...promptProposito.armarPrompt({
       guion,
       catalogo,
-      vigentes: Object.values(cobertura.vigentes),
-      sinResolver: clavesSinResolver(catalogo, FASE, cobertura.estados),
+      // RN-17: solo los datos de la fase, aunque la cobertura traiga todo el proyecto.
+      vigentes: Object.values(cobertura.vigentes).filter((d) =>
+        catalogo.some((c) => c.clave === d.clave && c.fase === fase),
+      ),
+      supuestas: clavesSupuestas(catalogo, fase, cobertura.estados),
+      sinResolver: clavesSinResolver(catalogo, fase, cobertura.estados),
       conversacion: mensajesValidos(mensajes).map((m) => ({ rol: m.rol, texto: m.texto })),
     }),
   });
 
   const resultado = llamada.resultado.then(async (r) => {
     const texto = textoValido(r.valor);
-    await guardarBorrador(proyectoId, FASE, texto);
+    await guardarBorrador(proyectoId, fase, texto);
     return texto;
   });
   // Si nadie espera el resultado (el navegador se fue), se evita el rechazo suelto.
@@ -133,29 +130,32 @@ export function transmitirProposito(proyectoId: string): ReadableStream<Uint8Arr
   });
 }
 
-async function revisarQueExiste(proyectoId: string): Promise<void> {
-  const actual = await obtenerProposito(proyectoId, FASE);
+async function revisarQueExiste(proyectoId: string, fase: Fase): Promise<void> {
+  const actual = await obtenerProposito(proyectoId, fase);
   if (!puedeEditarProposito(actual?.estado ?? null)) {
     throw new Error("Todavía no hay un propósito para esta fase.");
   }
 }
 
 // RN-17: al confirmar, el texto (con las ediciones del consultor) queda como
-// definitivo.
+// definitivo. RN-12: los supuestos se aceptan tal como queden escritos.
+// Solo se confirma el de la fase en curso (RN-25).
 export async function confirmarProposito(
   proyectoId: string,
   texto: string,
   ahora: Date = new Date(),
 ): Promise<void> {
   const limpio = textoValido(texto);
-  await revisarQueExiste(proyectoId);
-  await confirmarEnBd(proyectoId, FASE, limpio, ahora);
+  const { fase } = await faseEnCurso(proyectoId);
+  await revisarQueExiste(proyectoId, fase);
+  await confirmarEnBd(proyectoId, fase, limpio, ahora);
 }
 
 // RN-18: el propósito se edita también después de confirmado; conserva su
-// estado. La marca "desactualizado" (RN-19) llega en la rebanada 4.
-export async function editarProposito(proyectoId: string, texto: string): Promise<void> {
+// estado. RN-25: una fase confirmada se corrige así, también si ya es
+// anterior. La marca "desactualizado" (RN-19) llega en la rebanada 4.
+export async function editarProposito(proyectoId: string, fase: Fase, texto: string): Promise<void> {
   const limpio = textoValido(texto);
-  await revisarQueExiste(proyectoId);
-  await actualizarTexto(proyectoId, FASE, limpio);
+  await revisarQueExiste(proyectoId, fase);
+  await actualizarTexto(proyectoId, fase, limpio);
 }

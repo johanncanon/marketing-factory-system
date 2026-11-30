@@ -90,7 +90,8 @@ Las carpetas `.claude/skills/` y `.claude/settings.json` se guardan en git. Así
 | 1a | Motor de la entrevista de Situación. Prompt en `docs/prompts/rebanada-1a.md` | Cerradas: RN-04, 12, 14, 15, 16, 20, 22, 23, 74, más `docs/guiones/situacion.md` | Hecha |
 | 1b | Pantalla de la entrevista de Situación. Prompt en `docs/prompts/rebanada-1b.md` | Cerradas: RN-05, 06, 13, 24 | Hecha |
 | 2 | Cierre de fase y propósito refinado | RN-16 a RN-19 | Por diseñar |
-| 3 | SOSTAC completo, matriz, supuestos para decisiones y ronda de huecos | RN-31 a RN-35, más el guion y el catálogo de las otras 5 fases | Por diseñar |
+| 3 | Las otras 5 fases | RN-12, RN-21, RN-22 y RN-25, más el guion y el catálogo de las otras 5 fases | Hecha |
+| — | Matriz y ronda de huecos | RN-30 a RN-35 | Aplazada |
 | 4 | Fase 2, capas 1 a 4, e indicadores de Control | RN-42 a RN-48 | Por diseñar |
 | 5 | Muestras, lotes, chequeo y reescritura | RN-49 a RN-53 y RN-55 | Por diseñar |
 | 6 | Excel de 6 hojas | RN-60 y RN-61 | Por diseñar |

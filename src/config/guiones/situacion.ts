@@ -1,4 +1,5 @@
 import type { GuionFase } from "@/src/dominio/tipos";
+import { jergaBase } from "./jerga";
 
 // GuionFase de Situación (RN-14). Fuente: docs/guiones/situacion.md
 // (versión 1), secciones 1, 2, 3 y 5. Si el guion cambia, se transcribe de
@@ -63,22 +64,5 @@ export const guionSituacion: GuionFase = {
         "clientes que vuelven. Sugerencias en rangos. Si no lo sabe, no insistas",
     },
   ],
-  jergaProhibida: [
-    "RACE",
-    "SOSTAC",
-    "embudo",
-    "funnel",
-    "CTA",
-    "buyer persona",
-    "KPI",
-    "engagement",
-    "lead",
-    "leads",
-    "conversión",
-    "fidelización",
-    "segmento",
-    "target",
-  ],
+  jergaProhibida: jergaBase,
 };
-
-export const guiones = { SITUACION: guionSituacion } as const;

@@ -1,24 +1,29 @@
 import "server-only";
-import { listarDatosFase, guardarDatos } from "@/src/bd/datos-estructurados";
+import { guardarDatos, listarDatosProyecto } from "@/src/bd/datos-estructurados";
 import { sumarCostoProyecto } from "@/src/bd/llamadas-ia";
 import {
   completarPregunta,
   crearPreguntaFija,
   crearPreguntaGenerando,
   crearRespuesta,
+  fasesConMensajes,
   listarMensajesFase,
   marcarExtraccion,
   marcarMensajeError,
   type MensajeEntrevista,
 } from "@/src/bd/mensajes";
+import { listarPropositos, obtenerProposito } from "@/src/bd/propositos";
 import { obtenerProyecto, type Proyecto } from "@/src/bd/proyectos";
 import { catalogo } from "@/src/config/catalogo";
 import { obtenerEntorno } from "@/src/config/entorno";
-import { guionSituacion } from "@/src/config/guiones/situacion";
+import { guiones, nombresFase } from "@/src/config/guiones";
 import {
+  agruparPorFase,
+  aplicarSupuestos,
   avisoDeGasto,
   citaValida,
   CITA_NO_SE,
+  CLAVE_OBSERVACIONES,
   coberturaFase,
   combinarObservaciones,
   datosPorNoSe,
@@ -28,7 +33,17 @@ import {
   type EstadoTema,
   type MotivoCierre,
 } from "@/src/dominio/entrevista";
-import type { DatoGuardado, DatoNuevo, TratoEntrevista } from "@/src/dominio/tipos";
+import {
+  entrevistaCompleta,
+  faseActual,
+  fasesSostac,
+  numeroFase,
+  puedeContinuar,
+  siguienteFase,
+  type FaseSostac,
+} from "@/src/dominio/fases";
+import type { EstadoProposito } from "@/src/dominio/proposito";
+import type { DatoGuardado, DatoNuevo, Fase, GuionFase, TratoEntrevista } from "@/src/dominio/tipos";
 import { crearEsquemaExtraer } from "@/src/ia/esquemas/entrevista-extraer";
 import {
   crearEsquemaSiguientePregunta,
@@ -38,12 +53,10 @@ import { generarEstructurado, transmitirEstructurado } from "@/src/ia/puerta";
 import * as promptExtraer from "@/src/ia/prompts/entrevista-extraer";
 import * as promptPregunta from "@/src/ia/prompts/entrevista-siguiente-pregunta";
 
-// Motor de la entrevista de Situación (rebanada 1a). Coordina dominio, IA y
-// base de datos siguiendo los cinco pasos de RN-15. Sin pantalla: la usan el
-// script de consola y, en la rebanada 1b, la ruta de streaming.
+// Motor de la entrevista (rebanadas 1a y 3). Coordina dominio, IA y base de
+// datos siguiendo los cinco pasos de RN-15, en la fase en curso (RN-25). Sin
+// pantalla: la usan el script de consola y la ruta de streaming.
 
-const guion = guionSituacion;
-const FASE = guion.fase;
 const clavesCatalogo = catalogo.map((c) => c.clave) as [string, ...string[]];
 
 export type { MotivoCierre, EstadoTema };
@@ -68,13 +81,32 @@ function preguntasHechas(mensajes: MensajeEntrevista[]): string[][] {
     .map((m) => m.claves);
 }
 
+// RN-25: la fase en curso es la última que ya empezó.
+export async function faseEnCurso(
+  proyectoId: string,
+): Promise<{ fase: FaseSostac; guion: GuionFase }> {
+  const fase = faseActual(await fasesConMensajes(proyectoId));
+  return { fase, guion: guiones[fase] };
+}
+
+// Mensajes de la fase en curso y datos de todo el proyecto: la cobertura solo
+// mira las claves de la fase, pero las condiciones (RN-20), las
+// observaciones y los datos dichos en otra fase (RN-22) vienen de todas.
 export async function cargarFase(proyectoId: string) {
+  const { fase, guion } = await faseEnCurso(proyectoId);
   const [mensajes, datos] = await Promise.all([
-    listarMensajesFase(proyectoId, FASE),
-    listarDatosFase(proyectoId, FASE),
+    listarMensajesFase(proyectoId, fase),
+    listarDatosProyecto(proyectoId),
   ]);
   const cobertura = coberturaFase({ guion, catalogo, datos, preguntas: preguntasHechas(mensajes) });
-  return { mensajes, datos, cobertura };
+  return { fase, guion, mensajes, datos, cobertura };
+}
+
+// RN-22: cada dato se guarda en la fase de su clave.
+async function guardarPorFase(proyectoId: string, mensajeId: string, datos: DatoNuevo[]): Promise<void> {
+  for (const grupo of agruparPorFase(datos, catalogo)) {
+    await guardarDatos(proyectoId, grupo.fase, mensajeId, grupo.datos);
+  }
 }
 
 // La pregunta que espera respuesta: el último mensaje válido es del asistente.
@@ -96,16 +128,36 @@ function registrarError(contexto: string, error: unknown): void {
 
 // --- Casos de uso -------------------------------------------------------------
 
-// RN-14, RN-20: la primera pregunta es fija, según el trato, y no usa IA.
+// RN-14: la primera pregunta de cada fase es fija, según el trato, y no usa IA.
+async function crearPrimeraPregunta(proyecto: Proyecto, fase: FaseSostac): Promise<void> {
+  const { primeraPregunta } = guiones[fase];
+  await crearPreguntaFija(proyecto.id, fase, {
+    texto: primeraPregunta.textos[proyecto.tratoEntrevista],
+    claves: [primeraPregunta.clave],
+    sugerencias: primeraPregunta.sugerencias,
+  });
+}
+
+// RN-14, RN-20: empieza la fase en curso si todavía no tiene mensajes.
 export async function iniciarEntrevista(proyectoId: string): Promise<void> {
   const proyecto = await proyectoOFalla(proyectoId);
-  const mensajes = await listarMensajesFase(proyectoId, FASE);
+  const { fase } = await faseEnCurso(proyectoId);
+  const mensajes = await listarMensajesFase(proyectoId, fase);
   if (mensajes.length > 0) return;
-  await crearPreguntaFija(proyectoId, FASE, {
-    texto: guion.primeraPregunta.textos[proyecto.tratoEntrevista],
-    claves: [guion.primeraPregunta.clave],
-    sugerencias: guion.primeraPregunta.sugerencias,
-  });
+  await crearPrimeraPregunta(proyecto, fase);
+}
+
+// RN-25: con el propósito de la fase en curso confirmado, empieza la fase
+// siguiente con su primera pregunta fija. No se pueden saltar fases.
+export async function continuarEntrevista(proyectoId: string): Promise<void> {
+  const proyecto = await proyectoOFalla(proyectoId);
+  const { fase } = await faseEnCurso(proyectoId);
+  const proposito = await obtenerProposito(proyectoId, fase);
+  const siguiente = siguienteFase(fase);
+  if (!puedeContinuar({ fase, estadoProposito: proposito?.estado ?? null }) || !siguiente) {
+    throw new Error("Para continuar, primero hay que confirmar el propósito de esta fase.");
+  }
+  await crearPrimeraPregunta(proyecto, siguiente);
 }
 
 export type ResultadoExtraccion = {
@@ -165,9 +217,13 @@ async function extraerYGuardar(
         claves: pregunta.claves,
         respuesta,
       });
-      const nuevos = unoPorClave(r.datos).filter((d) => !descartarClaves.has(d.clave));
-      const vigentes = datosVigentes(await listarDatosFase(proyectoId, FASE));
-      await guardarDatos(proyectoId, FASE, mensajeId, combinarObservaciones(nuevos, vigentes));
+      // RN-12: un DESCONOCIDO sobre una decisión queda como SUPUESTO.
+      const nuevos = aplicarSupuestos(
+        unoPorClave(r.datos).filter((d) => !descartarClaves.has(d.clave)),
+        catalogo,
+      );
+      const vigentes = datosVigentes(await listarDatosProyecto(proyectoId));
+      await guardarPorFase(proyectoId, mensajeId, combinarObservaciones(nuevos, vigentes));
       await marcarExtraccion(mensajeId, "OK");
       return true;
     } catch (error) {
@@ -192,17 +248,20 @@ export async function procesarRespuesta(
 ): Promise<ResultadoRespuesta> {
   const respuesta = texto.trim();
   if (respuesta.length === 0) throw new Error("La respuesta está vacía.");
-  const pregunta = preguntaPendiente(await listarMensajesFase(proyectoId, FASE));
-  const mensajeId = await crearRespuesta(proyectoId, FASE, respuesta, sugerenciasUsadas, "PENDIENTE");
+  const { fase } = await faseEnCurso(proyectoId);
+  const pregunta = preguntaPendiente(await listarMensajesFase(proyectoId, fase));
+  const mensajeId = await crearRespuesta(proyectoId, fase, respuesta, sugerenciasUsadas, "PENDIENTE");
   const ok = await extraerYGuardar(proyectoId, mensajeId, pregunta, respuesta);
   return { mensajeId, extraccion: ok ? "OK" : "SIN_EXTRAER" };
 }
 
-// RN-12: "No sé" deja como DESCONOCIDO las claves de la pregunta, sin IA.
+// RN-12: "No sé" deja las claves de la pregunta como DESCONOCIDO (hechos) o
+// SUPUESTO (decisiones), sin IA.
 export async function procesarNoSe(proyectoId: string): Promise<{ mensajeId: string }> {
-  const pregunta = preguntaPendiente(await listarMensajesFase(proyectoId, FASE));
-  const mensajeId = await crearRespuesta(proyectoId, FASE, CITA_NO_SE, [], "OK");
-  await guardarDatos(proyectoId, FASE, mensajeId, datosPorNoSe(pregunta.claves, catalogo));
+  const { fase } = await faseEnCurso(proyectoId);
+  const pregunta = preguntaPendiente(await listarMensajesFase(proyectoId, fase));
+  const mensajeId = await crearRespuesta(proyectoId, fase, CITA_NO_SE, [], "OK");
+  await guardarPorFase(proyectoId, mensajeId, datosPorNoSe(pregunta.claves, catalogo));
   return { mensajeId };
 }
 
@@ -231,7 +290,7 @@ export type ResultadoSiguientePregunta =
 // llamar: la respuesta del dueño ya está guardada (RN-23).
 export async function siguientePregunta(proyectoId: string): Promise<ResultadoSiguientePregunta> {
   const proyecto = await proyectoOFalla(proyectoId);
-  const { mensajes, cobertura } = await cargarFase(proyectoId);
+  const { fase, guion, mensajes, cobertura } = await cargarFase(proyectoId);
   if (cobertura.cierre.cierra) return { tipo: "cerrada", motivo: cobertura.cierre.motivo };
 
   const validos = mensajesValidos(mensajes);
@@ -240,7 +299,7 @@ export async function siguientePregunta(proyectoId: string): Promise<ResultadoSi
   }
 
   const permitidas = cobertura.permitidas as [string, ...string[]];
-  const mensajeId = await crearPreguntaGenerando(proyectoId, FASE);
+  const mensajeId = await crearPreguntaGenerando(proyectoId, fase);
 
   let llamada;
   try {
@@ -254,6 +313,7 @@ export async function siguientePregunta(proyectoId: string): Promise<ResultadoSi
         guion,
         catalogo,
         trato: proyecto.tratoEntrevista,
+        // Los datos de todo el proyecto: los guiones usan lo dicho en fases anteriores.
         vigentes: Object.values(cobertura.vigentes),
         permitidas,
         conversacion: validos.map((m) => ({ rol: m.rol, texto: m.texto })),
@@ -345,8 +405,26 @@ function calcularEspera(mensajes: MensajeEntrevista[], cierra: boolean, ahora: D
   return enCurso ? "GENERANDO" : "REINTENTAR";
 }
 
+export type PropositoFase = {
+  fase: FaseSostac;
+  nombreFase: string;
+  texto: string;
+  estado: EstadoProposito;
+};
+
 export type EstadoEntrevista = {
   nombreProyecto: string;
+  // RN-25: fase en curso y avance "Fase N de 6".
+  fase: FaseSostac;
+  nombreFase: string;
+  numeroFase: number;
+  totalFases: number;
+  proposito: { texto: string; estado: EstadoProposito } | null;
+  // RN-25: nombre de la fase siguiente si ya se puede continuar.
+  continuarCon: string | null;
+  completa: boolean;
+  // RN-25: propósitos de las fases anteriores, que se corrigen editándolos.
+  anteriores: PropositoFase[];
   trato: TratoEntrevista;
   espera: Espera;
   // Respuestas que quedaron SIN_EXTRAER y se pueden reprocesar (RN-23).
@@ -362,24 +440,48 @@ export type EstadoEntrevista = {
   avisoGasto: boolean;
 };
 
+function faseDeClave(clave: string): Fase | null {
+  return catalogo.find((c) => c.clave === clave)?.fase ?? null;
+}
+
 // Foto del estado de la entrevista: la usan la consola y la pantalla.
 export async function estadoEntrevista(
   proyectoId: string,
   ahora: Date = new Date(),
 ): Promise<EstadoEntrevista> {
   const proyecto = await proyectoOFalla(proyectoId);
-  const [{ mensajes, cobertura }, gastadoMicroUsd] = await Promise.all([
+  const [{ fase, guion, mensajes, cobertura }, gastadoMicroUsd, propositos] = await Promise.all([
     cargarFase(proyectoId),
     sumarCostoProyecto(proyectoId),
+    listarPropositos(proyectoId),
   ]);
   const topeMicroUsd = Math.round(obtenerEntorno().TOPE_USD_POR_PROYECTO * 1_000_000);
+  const proposito = propositos.find((p) => p.fase === fase) ?? null;
+  const estadoProposito = proposito?.estado ?? null;
+  const siguiente = siguienteFase(fase);
+  const anteriores = fasesSostac.slice(0, numeroFase(fase) - 1).flatMap((f) => {
+    const p = propositos.find((x) => x.fase === f);
+    return p ? [{ fase: f, nombreFase: nombresFase[f], texto: p.texto, estado: p.estado }] : [];
+  });
   return {
     nombreProyecto: proyecto.nombre,
+    fase,
+    nombreFase: nombresFase[fase],
+    numeroFase: numeroFase(fase),
+    totalFases: fasesSostac.length,
+    proposito: proposito ? { texto: proposito.texto, estado: proposito.estado } : null,
+    continuarCon:
+      siguiente && puedeContinuar({ fase, estadoProposito }) ? nombresFase[siguiente] : null,
+    completa: entrevistaCompleta({ fase, estadoProposito }),
+    anteriores,
     trato: proyecto.tratoEntrevista,
     espera: calcularEspera(mensajes, cobertura.cierre.cierra, ahora),
     sinExtraer: mensajes.filter((m) => m.estadoExtraccion === "SIN_EXTRAER").length,
     mensajes: mensajesValidos(mensajes),
-    vigentes: Object.values(cobertura.vigentes),
+    // El panel muestra los datos de la fase en curso y las observaciones.
+    vigentes: Object.values(cobertura.vigentes).filter(
+      (d) => d.clave === CLAVE_OBSERVACIONES || faseDeClave(d.clave) === fase,
+    ),
     noAplican: cobertura.noAplican,
     temas: guion.temas.map((t) => ({
       id: t.id,

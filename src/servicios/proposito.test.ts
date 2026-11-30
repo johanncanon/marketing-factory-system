@@ -9,6 +9,9 @@ import type { DatoGuardado } from "@/src/dominio/tipos";
 type Respuesta = { valor: string } | { error: Error };
 
 const simulado = vi.hoisted(() => ({
+  fase: "SITUACION" as "SITUACION" | "ESTRATEGIA",
+  // Fase con la que se guardó el último propósito.
+  faseGuardada: null as string | null,
   proposito: null as PropositoGuardado | null,
   cierra: true,
   estados: {} as Record<string, EstadoClave>,
@@ -18,28 +21,36 @@ const simulado = vi.hoisted(() => ({
   llamadas: [] as Record<string, unknown>[],
 }));
 
-vi.mock("@/src/servicios/entrevista", () => ({
-  cargarFase: async () => ({
-    mensajes: simulado.mensajes,
-    datos: Object.values(simulado.vigentes),
-    cobertura: {
-      vigentes: simulado.vigentes,
-      estados: simulado.estados,
-      cierre: simulado.cierra ? { cierra: true, motivo: "TODO_RESUELTO" } : { cierra: false, motivo: null },
-    },
-  }),
-  mensajesValidos: (mensajes: MensajeEntrevista[]) => mensajes.filter((m) => m.estado === "LISTO"),
-}));
+vi.mock("@/src/servicios/entrevista", async () => {
+  const { guiones } = await import("@/src/config/guiones");
+  const faseEnCurso = async () => ({ fase: simulado.fase, guion: guiones[simulado.fase] });
+  return {
+    faseEnCurso,
+    cargarFase: async () => ({
+      ...(await faseEnCurso()),
+      mensajes: simulado.mensajes,
+      datos: Object.values(simulado.vigentes),
+      cobertura: {
+        vigentes: simulado.vigentes,
+        estados: simulado.estados,
+        cierre: simulado.cierra ? { cierra: true, motivo: "TODO_RESUELTO" } : { cierra: false, motivo: null },
+      },
+    }),
+    mensajesValidos: (mensajes: MensajeEntrevista[]) => mensajes.filter((m) => m.estado === "LISTO"),
+  };
+});
 
 vi.mock("@/src/bd/propositos", () => ({
   obtenerProposito: async () => (simulado.proposito ? { ...simulado.proposito } : null),
-  guardarBorrador: async (_p: string, _f: string, texto: string) => {
+  guardarBorrador: async (_p: string, fase: string, texto: string) => {
+    simulado.faseGuardada = fase;
     simulado.proposito = { texto, estado: "BORRADOR", confirmadoEn: null };
   },
   confirmarProposito: async (_p: string, _f: string, texto: string, ahora: Date) => {
     simulado.proposito = { texto, estado: "CONFIRMADO", confirmadoEn: ahora };
   },
-  actualizarTexto: async (_p: string, _f: string, texto: string) => {
+  actualizarTexto: async (_p: string, fase: string, texto: string) => {
+    simulado.faseGuardada = fase;
     if (simulado.proposito) simulado.proposito = { ...simulado.proposito, texto };
   },
 }));
@@ -79,6 +90,8 @@ async function leerEventos(flujo: ReadableStream<Uint8Array>): Promise<EventoPro
 }
 
 beforeEach(() => {
+  simulado.fase = "SITUACION";
+  simulado.faseGuardada = null;
   simulado.proposito = null;
   simulado.cierra = true;
   simulado.estados = {};
@@ -100,7 +113,7 @@ describe("redactarProposito", () => {
     expect(simulado.proposito).toEqual({ texto: BORRADOR, estado: "BORRADOR", confirmadoEn: null });
     expect(simulado.llamadas[0]).toMatchObject({
       tarea: "fase.propositoRefinado",
-      versionPrompt: "fase.propositoRefinado@1",
+      versionPrompt: "fase.propositoRefinado@2",
     });
   });
 
@@ -166,6 +179,34 @@ describe("redactarProposito", () => {
     expect(sinResolver).toContain("situacion.productos");
     expect(sinResolver).not.toContain("situacion.tieneClientes");
   });
+
+  it("RN-12: el prompt recibe las claves supuestas, que no van en Pendiente", async () => {
+    simulado.fase = "ESTRATEGIA";
+    simulado.estados = { "estrategia.tonoMarca": "SUPUESTA", "estrategia.pilares": "DESCONOCIDA" };
+    simulado.respuesta = { valor: BORRADOR };
+    await (await redactarProposito(P)).resultado;
+    const llamada = simulado.llamadas[0] as { sistema: { variable: string } };
+    const [antes, sinResolver] = llamada.sistema.variable.split("Claves sin resolver:");
+    const [, supuestas] = antes.split("Claves supuestas:");
+    expect(supuestas).toContain("estrategia.tonoMarca");
+    expect(sinResolver).toContain("estrategia.pilares");
+    expect(sinResolver).not.toContain("estrategia.tonoMarca");
+    expect(simulado.faseGuardada).toBe("ESTRATEGIA");
+  });
+
+  it("RN-17: el prompt usa solo los datos de la fase, aunque haya datos de otras", async () => {
+    simulado.fase = "ESTRATEGIA";
+    const base = { estado: "RESPONDIDO" as const, cita: "x", tentativo: false, mensajeOrigenId: "m1", creadoEn: new Date() };
+    simulado.vigentes = {
+      "estrategia.tonoMarca": { ...base, id: "d1", clave: "estrategia.tonoMarca", valor: "cercano" },
+      "situacion.productos": { ...base, id: "d2", clave: "situacion.productos", valor: ["empanadas"] },
+    };
+    simulado.respuesta = { valor: BORRADOR };
+    await (await redactarProposito(P)).resultado;
+    const llamada = simulado.llamadas[0] as { sistema: { variable: string } };
+    expect(llamada.sistema.variable).toContain("cercano");
+    expect(llamada.sistema.variable).not.toContain("empanadas");
+  });
 });
 
 describe("confirmarProposito y editarProposito", () => {
@@ -179,15 +220,23 @@ describe("confirmarProposito y editarProposito", () => {
   it("RN-18: editar un propósito confirmado conserva su estado", async () => {
     const confirmadoEn = new Date(2026, 10, 27);
     simulado.proposito = { texto: "Definitivo", estado: "CONFIRMADO", confirmadoEn };
-    await editarProposito(P, "Definitivo, corregido.");
+    await editarProposito(P, "SITUACION", "Definitivo, corregido.");
     expect(simulado.proposito).toEqual({ texto: "Definitivo, corregido.", estado: "CONFIRMADO", confirmadoEn });
   });
 
   it("RN-18: no se confirma ni se edita un propósito que no existe o un texto vacío", async () => {
     await expect(confirmarProposito(P, "Algo")).rejects.toThrow("Todavía no hay");
-    await expect(editarProposito(P, "Algo")).rejects.toThrow("Todavía no hay");
+    await expect(editarProposito(P, "SITUACION", "Algo")).rejects.toThrow("Todavía no hay");
     simulado.proposito = { texto: "Definitivo", estado: "CONFIRMADO", confirmadoEn: new Date() };
-    await expect(editarProposito(P, "   ")).rejects.toThrow("vacío");
+    await expect(editarProposito(P, "SITUACION", "   ")).rejects.toThrow("vacío");
     expect(simulado.proposito.texto).toBe("Definitivo");
+  });
+
+  it("RN-25: el propósito de una fase anterior se corrige editándolo", async () => {
+    simulado.fase = "ESTRATEGIA";
+    simulado.proposito = { texto: "Situación", estado: "CONFIRMADO", confirmadoEn: new Date() };
+    await editarProposito(P, "SITUACION", "Situación corregida.");
+    expect(simulado.faseGuardada).toBe("SITUACION");
+    expect(simulado.proposito.texto).toBe("Situación corregida.");
   });
 });

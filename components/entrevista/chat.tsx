@@ -14,7 +14,9 @@ import {
 } from "@/components/ai-elements/prompt-input";
 import { Suggestion, Suggestions } from "@/components/ai-elements/suggestion";
 import { Button } from "@/components/ui/button";
+import { Continuar } from "./continuar";
 import { Proposito, type PropositoVista } from "./proposito";
+import type { Fase } from "@/src/dominio/tipos";
 // Solo tipos: no se incluye código del servidor en el navegador.
 import type {
   AccionTurno,
@@ -62,9 +64,14 @@ export async function leerEventos<E>(respuesta: Response, alRecibir: (e: E) => v
 
 export function Chat(p: {
   proyectoId: string;
+  fase: Fase;
+  nombreFase: string;
   mensajes: MensajeVista[];
   espera: Espera;
   proposito: PropositoVista | null;
+  // RN-25: nombre de la fase siguiente, cuando ya se puede continuar.
+  continuarCon: string | null;
+  completa: boolean;
 }) {
   const router = useRouter();
   const [refrescando, iniciarTransicion] = useTransition();
@@ -205,15 +212,24 @@ export function Chat(p: {
       ) : null}
 
       {cerrada ? (
-        <p className="rounded border bg-muted px-4 py-3 font-medium">Situación completa</p>
+        <p className="rounded border bg-muted px-4 py-3 font-medium">{p.nombreFase} completa</p>
       ) : null}
       {/* RN-17: si la fase acaba de cerrar, el borrador se redacta en vivo. */}
       {cerrada ? (
         <Proposito
           proyectoId={p.proyectoId}
+          fase={p.fase}
+          nombreFase={p.nombreFase}
           inicial={p.proposito}
           redactarAlMontar={cerradaAhora && !p.proposito}
         />
+      ) : null}
+      {/* RN-25: con el propósito confirmado se pasa a la fase siguiente. */}
+      {cerrada && p.continuarCon ? (
+        <Continuar proyectoId={p.proyectoId} nombreSiguiente={p.continuarCon} />
+      ) : null}
+      {cerrada && p.completa ? (
+        <p className="rounded border bg-muted px-4 py-3 font-medium">Entrevista completa</p>
       ) : null}
 
       {sugerencias.length > 0 && puedeResponder ? (

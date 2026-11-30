@@ -5,6 +5,7 @@ import { confirmarPropositoAccion, editarPropositoAccion } from "@/app/acciones/
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 // Solo tipos: no se incluye código del servidor en el navegador.
+import type { Fase } from "@/src/dominio/tipos";
 import type { EstadoProposito, EventoProposito } from "@/src/servicios/proposito";
 import { leerEventos } from "./chat";
 
@@ -19,9 +20,11 @@ function modoInicial(inicial: PropositoVista | null): Modo {
 
 // Propósito refinado de la fase (rebanada 2). RN-17: se redacta en vivo al
 // cerrar la fase; el borrador se edita, se redacta de nuevo o se confirma.
-// RN-18: ya confirmado, se puede editar.
+// RN-18: ya confirmado, se puede editar. RN-25: también el de fases anteriores.
 export function Proposito(p: {
   proyectoId: string;
+  fase: Fase;
+  nombreFase: string;
   inicial: PropositoVista | null;
   redactarAlMontar: boolean;
 }) {
@@ -82,10 +85,13 @@ export function Proposito(p: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  function guardar(accion: typeof confirmarPropositoAccion) {
+  function guardar(accion: "confirmar" | "editar") {
     setError(null);
     iniciarGuardado(async () => {
-      const r = await accion({ proyectoId: p.proyectoId, texto });
+      const r =
+        accion === "confirmar"
+          ? await confirmarPropositoAccion({ proyectoId: p.proyectoId, texto })
+          : await editarPropositoAccion({ proyectoId: p.proyectoId, fase: p.fase, texto });
       if (!r.ok) {
         setError(r.error);
         return;
@@ -100,7 +106,7 @@ export function Proposito(p: {
 
   return (
     <section className="flex flex-col gap-3 rounded border p-4">
-      <h2 className="font-medium">Propósito refinado de Situación</h2>
+      <h2 className="font-medium">Propósito refinado de {p.nombreFase}</h2>
 
       {modo === "VACIO" ? (
         <div>
@@ -126,7 +132,7 @@ export function Proposito(p: {
                 <Button variant="outline" disabled={guardando} onClick={() => void redactar()}>
                   Redactar de nuevo
                 </Button>
-                <Button disabled={guardando || vacio} onClick={() => guardar(confirmarPropositoAccion)}>
+                <Button disabled={guardando || vacio} onClick={() => guardar("confirmar")}>
                   Confirmar
                 </Button>
               </>
@@ -143,7 +149,7 @@ export function Proposito(p: {
                 >
                   Cancelar
                 </Button>
-                <Button disabled={guardando || vacio} onClick={() => guardar(editarPropositoAccion)}>
+                <Button disabled={guardando || vacio} onClick={() => guardar("editar")}>
                   Guardar
                 </Button>
               </>

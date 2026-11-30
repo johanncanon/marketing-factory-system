@@ -14,9 +14,10 @@ import {
 // Reglas de la entrevista (rebanada 1a) como funciones puras: no leen la
 // hora, el entorno, la base de datos ni la IA.
 
-// DESCONOCIDA: el dueño no lo sabe y ya se repreguntó. Cuenta para cerrar la
-// fase, pero no para cubrir el tema (RN-12, RN-16).
-export type EstadoClave = "RESUELTA" | "DESCONOCIDA" | "PENDIENTE" | "AGOTADA";
+// DESCONOCIDA: el dueño no lo sabe y ya se repreguntó. SUPUESTA: es una
+// decisión que el dueño no sabe; no se repregunta. Las dos cuentan para
+// cerrar la fase, pero no para cubrir el tema (RN-12, RN-16).
+export type EstadoClave = "RESUELTA" | "DESCONOCIDA" | "SUPUESTA" | "PENDIENTE" | "AGOTADA";
 export type EstadoTema = "CUBIERTO" | "A_MEDIAS" | "PENDIENTE";
 export type MotivoCierre = "TODO_RESUELTO" | "SIN_CLAVES_PERMITIDAS" | "TOPE_TURNOS";
 export type Cierre = { cierra: true; motivo: MotivoCierre } | { cierra: false; motivo: null };
@@ -75,7 +76,7 @@ export const VECES_PARA_CERRAR_DESCONOCIDO = 2;
 
 // RN-16: una clave está resuelta si vale RESPONDIDO o NO_APLICA (dicho por el
 // dueño o por condición); desconocida si vale DESCONOCIDO y ya se repreguntó
-// (RN-12), y agotada si se preguntó 1 + máximo de repreguntas veces sin
+// (RN-12); supuesta si vale SUPUESTO, sin repreguntar (RN-12), y agotada si se preguntó 1 + máximo de repreguntas veces sin
 // resolverse. `preguntas` trae las claves de cada pregunta ya hecha.
 export function estadoClaves(p: {
   catalogo: CatalogoDatos;
@@ -97,6 +98,8 @@ export function estadoClaves(p: {
     const veces = vecesPreguntada.get(c.clave) ?? 0;
     if (noAplican.has(c.clave) || (dato && estadosQueResuelven.includes(dato.estado))) {
       estados[c.clave] = "RESUELTA";
+    } else if (dato?.estado === "SUPUESTO") {
+      estados[c.clave] = "SUPUESTA";
     } else if (dato?.estado === "DESCONOCIDO" && veces >= VECES_PARA_CERRAR_DESCONOCIDO) {
       estados[c.clave] = "DESCONOCIDA";
     } else if (veces >= 1 + p.maxRepreguntas) {
@@ -124,9 +127,12 @@ export function clavesPermitidas(
     .map((c) => c.clave);
 }
 
+// Estados que cierran una clave sin cubrir su tema (RN-12, RN-16).
+const estadosCerradosSinCubrir: EstadoClave[] = ["AGOTADA", "DESCONOCIDA", "SUPUESTA"];
+
 // RN-16: un tema está cubierto cuando todas sus claves obligatorias
 // aplicables están respondidas o no aplican, y a medias si las que faltan
-// son desconocidas o están agotadas.
+// son desconocidas, supuestas (RN-12) o están agotadas.
 export function estadoTemas(
   guion: GuionFase,
   catalogo: CatalogoDatos,
@@ -137,7 +143,7 @@ export function estadoTemas(
     const claves = obligatoriasDeFase(catalogo, guion.fase).filter((c) => c.tema === tema.id);
     const faltan = claves.filter((c) => estados[c.clave] !== "RESUELTA");
     if (faltan.length === 0) resultado[tema.id] = "CUBIERTO";
-    else if (faltan.every((c) => ["AGOTADA", "DESCONOCIDA"].includes(estados[c.clave]))) {
+    else if (faltan.every((c) => estadosCerradosSinCubrir.includes(estados[c.clave]))) {
       resultado[tema.id] = "A_MEDIAS";
     }
     else resultado[tema.id] = "PENDIENTE";
@@ -145,8 +151,8 @@ export function estadoTemas(
   return resultado;
 }
 
-// RN-16: la fase cierra cuando todo está resuelto (respondido, sin aplicar o
-// desconocido tras repreguntar), cuando no quedan claves permitidas o al
+// RN-16: la fase cierra cuando todo está resuelto (respondido, sin aplicar,
+// desconocido tras repreguntar o supuesto, RN-12), cuando no quedan claves permitidas o al
 // llegar al tope de turnos (preguntas hechas, con la primera).
 export function debeCerrarFase(p: {
   guion: GuionFase;
@@ -155,7 +161,8 @@ export function debeCerrarFase(p: {
   turnos: number;
 }): Cierre {
   const obligatorias = obligatoriasDeFase(p.catalogo, p.guion.fase);
-  if (obligatorias.every((c) => ["RESUELTA", "DESCONOCIDA"].includes(p.estados[c.clave]))) {
+  const cierran: EstadoClave[] = ["RESUELTA", "DESCONOCIDA", "SUPUESTA"];
+  if (obligatorias.every((c) => cierran.includes(p.estados[c.clave]))) {
     return { cierra: true, motivo: "TODO_RESUELTO" };
   }
   if (clavesPermitidas(p.catalogo, p.guion.fase, p.estados).length === 0) {
@@ -192,13 +199,39 @@ export function valorValido(dato: DatoNuevo, catalogo: CatalogoDatos): boolean {
   }
 }
 
-// RN-12: "No sé" sobre un hecho deja las claves preguntadas como
-// DESCONOCIDO, sin llamar a la IA. Las decisiones (supuestos) son de la
-// rebanada 3: aquí se ignoran.
+// RN-12: "No sé" deja las claves preguntadas sin llamar a la IA: un hecho
+// queda DESCONOCIDO y una decisión queda SUPUESTO, sin valor.
 export function datosPorNoSe(claves: string[], catalogo: CatalogoDatos): DatoNuevo[] {
-  return claves
-    .filter((clave) => catalogo.find((c) => c.clave === clave)?.naturaleza === "HECHO")
-    .map((clave) => ({ clave, estado: "DESCONOCIDO", valor: null, cita: CITA_NO_SE, tentativo: false }));
+  const desconocidos = claves
+    .filter((clave) => catalogo.some((c) => c.clave === clave))
+    .map((clave): DatoNuevo => ({ clave, estado: "DESCONOCIDO", valor: null, cita: CITA_NO_SE, tentativo: false }));
+  return aplicarSupuestos(desconocidos, catalogo);
+}
+
+// RN-12: un DESCONOCIDO sobre una decisión (por el botón o por la
+// extracción) se guarda como SUPUESTO sin valor. Los hechos no cambian.
+export function aplicarSupuestos(datos: DatoNuevo[], catalogo: CatalogoDatos): DatoNuevo[] {
+  return datos.map((d) => {
+    const naturaleza = catalogo.find((c) => c.clave === d.clave)?.naturaleza;
+    if (d.estado !== "DESCONOCIDO" || naturaleza !== "DECISION") return d;
+    return { ...d, estado: "SUPUESTO", valor: null, tentativo: false };
+  });
+}
+
+// RN-22: cada dato se guarda en la fase de su clave, aunque el dueño lo diga
+// en otra fase. Los grupos siguen el orden en que aparece cada fase; las
+// claves que no están en el catálogo se descartan.
+export function agruparPorFase(
+  datos: DatoNuevo[],
+  catalogo: CatalogoDatos,
+): { fase: Fase; datos: DatoNuevo[] }[] {
+  const grupos = new Map<Fase, DatoNuevo[]>();
+  for (const d of datos) {
+    const fase = catalogo.find((c) => c.clave === d.clave)?.fase;
+    if (!fase) continue;
+    grupos.set(fase, [...(grupos.get(fase) ?? []), d]);
+  }
+  return [...grupos].map(([fase, datosFase]) => ({ fase, datos: datosFase }));
 }
 
 export const CLAVE_OBSERVACIONES = "situacion.observaciones";

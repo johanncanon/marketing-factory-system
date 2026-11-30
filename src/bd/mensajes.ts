@@ -194,3 +194,13 @@ export async function listarMensajesFase(
     creadoEn: f.creadoEn,
   }));
 }
+
+// Fases de la entrevista que ya tienen mensajes (rebanada 3, RN-25).
+export async function fasesConMensajes(proyectoId: string): Promise<Fase[]> {
+  const filas = await prisma.mensaje.findMany({
+    where: { proyectoId, fase: { not: null } },
+    distinct: ["fase"],
+    select: { fase: true },
+  });
+  return filas.flatMap((f) => (f.fase ? [f.fase] : []));
+}

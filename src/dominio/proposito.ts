@@ -7,14 +7,34 @@ export type EstadoProposito = "BORRADOR" | "CONFIRMADO";
 
 // RN-17 y RN-16: las claves obligatorias que no quedaron resueltas
 // (desconocidas, agotadas o nunca preguntadas). El borrador las nombra en la
-// línea "Pendiente: …". Respeta el orden del catálogo.
+// línea "Pendiente: …". Los supuestos no van ahí (RN-12). Respeta el orden
+// del catálogo.
 export function clavesSinResolver(
   catalogo: CatalogoDatos,
   fase: Fase,
   estados: Record<string, EstadoClave>,
 ): string[] {
   return catalogo
-    .filter((c) => c.fase === fase && c.obligatoria && estados[c.clave] !== "RESUELTA")
+    .filter(
+      (c) =>
+        c.fase === fase &&
+        c.obligatoria &&
+        estados[c.clave] !== "RESUELTA" &&
+        estados[c.clave] !== "SUPUESTA",
+    )
+    .map((c) => c.clave);
+}
+
+// RN-12: las claves obligatorias que quedaron como supuesto. El borrador
+// propone un valor para cada una en una línea "Supuesto: …". Respeta el orden
+// del catálogo.
+export function clavesSupuestas(
+  catalogo: CatalogoDatos,
+  fase: Fase,
+  estados: Record<string, EstadoClave>,
+): string[] {
+  return catalogo
+    .filter((c) => c.fase === fase && c.obligatoria && estados[c.clave] === "SUPUESTA")
     .map((c) => c.clave);
 }
 

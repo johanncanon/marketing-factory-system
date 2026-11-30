@@ -6,11 +6,11 @@ import { z } from "zod";
 import { Avance } from "@/components/entrevista/avance";
 import { Chat } from "@/components/entrevista/chat";
 import { PanelConsultor } from "@/components/entrevista/panel-consultor";
+import { Proposito } from "@/components/entrevista/proposito";
 import { estadoEntrevista, iniciarEntrevista } from "@/src/servicios/entrevista";
-import { obtenerPropositoSituacion } from "@/src/servicios/proposito";
 import { obtenerProyecto } from "@/src/servicios/proyectos";
 
-// Pantalla de la entrevista de Situación (rebanada 1b).
+// Pantalla de la entrevista (rebanadas 1b y 3): muestra la fase en curso.
 export default function PaginaEntrevista({ params }: { params: Promise<{ id: string }> }) {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-8">
@@ -34,17 +34,27 @@ async function Entrevista({ params }: { params: Promise<{ id: string }> }) {
   // RN-14: la primera pregunta es fija y no usa IA; solo se crea una vez.
   await iniciarEntrevista(id);
   // RN-24: todo sale de la base de datos, así se retoma donde quedó.
-  const [estado, proposito] = await Promise.all([estadoEntrevista(id), obtenerPropositoSituacion(id)]);
+  const estado = await estadoEntrevista(id);
   const ultimaPregunta = estado.mensajes.findLast((m) => m.rol === "ASISTENTE");
 
   return (
     <>
       <header className="flex flex-col gap-3">
-        <h1 className="text-2xl font-semibold">{estado.nombreProyecto} · Situación</h1>
+        <h1 className="text-2xl font-semibold">
+          {estado.nombreProyecto} · {estado.nombreFase}
+        </h1>
+        {/* RN-25: avance por fases. */}
+        <p className="text-sm text-muted-foreground">
+          Fase {estado.numeroFase} de {estado.totalFases}
+        </p>
         <Avance temas={estado.temas} />
       </header>
       <Chat
+        // Al cambiar de fase, el chat empieza limpio.
+        key={estado.fase}
         proyectoId={id}
+        fase={estado.fase}
+        nombreFase={estado.nombreFase}
         mensajes={estado.mensajes.map((m) => ({
           id: m.id,
           rol: m.rol,
@@ -53,8 +63,26 @@ async function Entrevista({ params }: { params: Promise<{ id: string }> }) {
         }))}
         espera={estado.espera}
         // RN-17: el propósito aparece en el estado en que quedó.
-        proposito={proposito ? { texto: proposito.texto, estado: proposito.estado } : null}
+        proposito={estado.proposito}
+        continuarCon={estado.continuarCon}
+        completa={estado.completa}
       />
+      {/* RN-25: una fase confirmada se corrige editando su propósito. */}
+      {estado.anteriores.length > 0 ? (
+        <section className="flex flex-col gap-3">
+          <h2 className="font-medium">Fases anteriores</h2>
+          {estado.anteriores.map((a) => (
+            <Proposito
+              key={a.fase}
+              proyectoId={id}
+              fase={a.fase}
+              nombreFase={a.nombreFase}
+              inicial={{ texto: a.texto, estado: a.estado }}
+              redactarAlMontar={false}
+            />
+          ))}
+        </section>
+      ) : null}
       <PanelConsultor
         proyectoId={id}
         vigentes={estado.vigentes}
