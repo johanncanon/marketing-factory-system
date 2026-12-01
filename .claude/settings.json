@@ -10,6 +10,15 @@
       "Bash(git diff:*)",
       "Bash(git log:*)"
     ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.local)",
+      "Read(./docs/archivo/**)",
+      "Bash(cat .env:*)",
+      "Bash(docker compose down -v:*)",
+      "Bash(docker compose down --volumes:*)",
+      "Bash(docker-compose down -v:*)"
+    ],
     "ask": [
       "Bash(npm install:*)",
       "Bash(npm i:*)",
@@ -20,15 +29,9 @@
       "Bash(git commit:*)",
       "Bash(git push:*)",
       "Bash(docker volume rm:*)"
-    ],
-    "deny": [
-      "Read(./.env)",
-      "Read(./.env.local)",
-      "Read(./docs/archivo/**)",
-      "Bash(cat .env:*)",
-      "Bash(docker compose down -v:*)",
-      "Bash(docker compose down --volumes:*)",
-      "Bash(docker-compose down -v:*)"
     ]
+  },
+  "enabledPlugins": {
+    "frontend-design@claude-plugins-official": true
   }
 }

@@ -1,0 +1,127 @@
+// RN-60: el libro se arma con ExcelJS y se relee para comprobarlo, sin red
+// ni base de datos.
+import ExcelJS from "exceljs";
+import { describe, expect, it } from "vitest";
+import { armarLibro, type DatosExcel } from "./libro";
+
+const fila = {
+  semana: 2,
+  etapa: "ALCANCE" as const,
+  pilar: "Procesos",
+  persona: "El dueño que crece",
+  canal: "LinkedIn",
+  formato: "Carrusel",
+  tema: "Cómo entregamos en 6 semanas",
+  objetivo: "Que nos conozca",
+  llamadoAccion: "Guarda el carrusel",
+};
+
+const pieza = {
+  ideaCentral: "Entregar rápido sin perder calidad",
+  gancho: "¿6 semanas? Sí.",
+  cuerpo: "Así lo hacemos.",
+  cta: "Escríbenos",
+  hashtags: ["#software"],
+  formato: { tipo: "CARRUSEL" as const, diapositivas: ["Uno", "Dos"] },
+};
+
+const etapa = {
+  etapa: "ALCANCE" as const,
+  semanaInicio: 1,
+  semanaFin: 26,
+  peso: 40,
+  queSeBusca: "Que nos conozcan",
+  pilares: ["Procesos"],
+  indicador: { nombre: "Alcance", meta: "1000", herramienta: "LinkedIn", frecuenciaRevision: "Mensual" },
+};
+
+const datos: DatosExcel = {
+  ficha: {
+    secciones: {
+      situacion: ["Fábrica de software"],
+      objetivos: ["Más clientes"],
+      estrategia: ["Pymes"],
+      tactica: ["LinkedIn"],
+      accion: ["Febrero"],
+      control: ["Mensual"],
+    },
+    supuestos: [],
+    pendientes: ["Presupuesto"],
+    pilares: ["Procesos"],
+    canales: ["LinkedIn"],
+    formatos: ["Carrusel"],
+  },
+  propositos: [{ fase: "Situación", texto: "Entender el negocio" }],
+  personas: [
+    {
+      nombre: "El dueño que crece",
+      descripcion: "Pyme",
+      necesidades: ["Software"],
+      dolores: ["Retrasos"],
+      objeciones: ["Precio"],
+      canales: ["LinkedIn"],
+      tono: "Directo",
+    },
+  ],
+  etapas: [etapa],
+  calendario: [{ ...fila, inicioSemana: "2027-02-08" }],
+  conFecha: true,
+  muestra: [{ numero: 1, fila, pieza }],
+  piezas: [
+    {
+      numero: 1,
+      fila,
+      pieza,
+      origen: ["estrategia.tonoMarca"],
+      estado: "REVISION_HUMANA",
+      chequeo: { aprobado: false, problemas: ["CTA de otra etapa."] },
+    },
+  ],
+};
+
+async function releer(bytes: Uint8Array) {
+  const libro = new ExcelJS.Workbook();
+  await libro.xlsx.load(bytes.buffer as ArrayBuffer);
+  return libro;
+}
+
+// Valores de una fila como texto, desde la columna 1.
+function valores(hoja: ExcelJS.Worksheet, n: number): string[] {
+  const v = hoja.getRow(n).values as unknown[];
+  return v.slice(1).map((x) => String(x ?? ""));
+}
+
+describe("armarLibro", () => {
+  it("RN-62: Esencial trae solo sus 4 hojas, en orden", async () => {
+    const libro = await releer(await armarLibro(datos, ["FICHA", "PERSONAS", "EMBUDO", "CONTROL"]));
+    expect(libro.worksheets.map((h) => h.name)).toEqual(["Ficha", "Buyer personas", "Embudo", "Control"]);
+    expect(valores(libro.getWorksheet("Control")!, 2)).toEqual(["Alcance", "Alcance", "1000", "LinkedIn", "Mensual"]);
+  });
+
+  it("RN-62: la ficha trae los propósitos refinados", async () => {
+    const libro = await releer(await armarLibro(datos, ["FICHA"]));
+    const textos = libro.getWorksheet("Ficha")!.getSheetValues().flat().map(String);
+    expect(textos).toContain("Propósitos refinados");
+    expect(textos).toContain("Entender el negocio");
+  });
+
+  it("RN-47 y RN-62: el calendario trae la fecha de inicio de la semana si se dio", async () => {
+    const libro = await releer(await armarLibro(datos, ["CALENDARIO"]));
+    const hoja = libro.getWorksheet("Calendario")!;
+    expect(valores(hoja, 1).slice(0, 3)).toEqual(["Semana", "Inicio de semana", "Etapa"]);
+    expect(valores(hoja, 2).slice(0, 3)).toEqual(["2", "2027-02-08", "Alcance"]);
+  });
+
+  it("RN-62: sin fecha, el calendario trae solo el número de semana", async () => {
+    const libro = await releer(await armarLibro({ ...datos, conFecha: false }, ["CALENDARIO"]));
+    expect(valores(libro.getWorksheet("Calendario")!, 1).slice(0, 2)).toEqual(["Semana", "Etapa"]);
+  });
+
+  it("RN-61: la hoja de piezas trae origen, estado y resultado del chequeo", async () => {
+    const libro = await releer(await armarLibro(datos, ["PIEZAS", "MUESTRA"]));
+    const hoja = libro.getWorksheet("Piezas")!;
+    expect(valores(hoja, 1).slice(-3)).toEqual(["Origen", "Estado", "Chequeo"]);
+    expect(valores(hoja, 2).slice(-3)).toEqual(["estrategia.tonoMarca", "Revisión humana", "No pasó:\nCTA de otra etapa."]);
+    expect(valores(libro.getWorksheet("Muestra")!, 2)[6]).toBe("Entregar rápido sin perder calidad");
+  });
+});

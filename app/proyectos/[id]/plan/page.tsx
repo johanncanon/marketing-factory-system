@@ -4,7 +4,9 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { z } from "zod";
 import { Capa } from "@/components/plan/capa";
+import { DescargarExcel } from "@/components/plan/descargar-excel";
 import { Piezas } from "@/components/plan/piezas";
+import { opcionesExcel } from "@/src/servicios/excel";
 import { estadoPlan } from "@/src/servicios/plan";
 import { obtenerProyecto } from "@/src/servicios/proyectos";
 
@@ -27,7 +29,7 @@ async function Plan({ params }: { params: Promise<{ id: string }> }) {
   if (!z.uuid().safeParse(id).success) notFound();
   if (!(await obtenerProyecto(id))) notFound();
 
-  const estado = await estadoPlan(id);
+  const [estado, opciones] = await Promise.all([estadoPlan(id), opcionesExcel(id)]);
   // RN-42: la Fase 2 arranca cuando la entrevista está completa.
   if (!estado.entrevistaCompleta) redirect(`/proyectos/${id}/entrevista`);
 
@@ -58,6 +60,8 @@ async function Plan({ params }: { params: Promise<{ id: string }> }) {
         />
       ))}
       <Piezas proyectoId={id} meses={estado.meses} puedeRedactar={estado.puedeRedactar} />
+      {/* Rebanada 6, RN-62: descarga del plan en Excel por módulos. */}
+      <DescargarExcel proyectoId={id} opciones={opciones} />
     </>
   );
 }

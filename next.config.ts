@@ -8,6 +8,9 @@ obtenerEntorno();
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
+  // Rebanada 6: ExcelJS es CommonJS con require dinámicos; se carga desde
+  // node_modules en el servidor en vez de empaquetarlo.
+  serverExternalPackages: ["exceljs"],
   turbopack: {
     rules: {
       "*.css": {
