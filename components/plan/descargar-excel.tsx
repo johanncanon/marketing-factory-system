@@ -1,4 +1,9 @@
+import { DownloadIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Field, FieldDescription, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import type { ModuloExcel, OpcionesExcel } from "@/src/servicios/excel";
 
 // Panel "Descargar Excel" (rebanada 6, RN-62). Formulario GET nativo hacia
@@ -14,48 +19,55 @@ const opcionales: { modulo: ModuloExcel; nombre: string }[] = [
 export function DescargarExcel(p: { proyectoId: string; opciones: OpcionesExcel }) {
   const { disponibles, fechaInicio } = p.opciones;
   return (
-    <section className="flex flex-col gap-3 rounded-lg border p-4">
-      <h2 className="text-lg font-semibold">Descargar Excel</h2>
-      {disponibles.includes("ESENCIAL") ? (
-        <form method="get" action={`/api/excel/${p.proyectoId}`} className="flex flex-col gap-3 text-sm">
-          <fieldset className="flex flex-wrap gap-4">
-            <label className="flex items-center gap-2">
-              <input type="checkbox" checked disabled readOnly />
-              Esencial (ficha, buyer personas, embudo y control)
-            </label>
-            {opcionales.map(({ modulo, nombre }) => {
-              const disponible = disponibles.includes(modulo);
-              return (
-                <label
-                  key={modulo}
-                  className={`flex items-center gap-2 ${disponible ? "" : "text-muted-foreground"}`}
-                >
-                  <input type="checkbox" name="modulo" value={modulo} disabled={!disponible} />
-                  {nombre}
-                  {disponible ? "" : " (no disponible)"}
-                </label>
-              );
-            })}
-          </fieldset>
-          <label className="flex flex-wrap items-center gap-2">
-            Fecha de inicio (opcional):
-            <input
-              type="date"
-              name="fecha"
-              defaultValue={fechaInicio ?? ""}
-              className="rounded border px-2 py-1"
-            />
-            <span className="text-xs text-muted-foreground">
-              Si la das, el calendario muestra la fecha de inicio de cada semana.
-            </span>
-          </label>
-          <div>
-            <Button type="submit">Descargar</Button>
-          </div>
-        </form>
-      ) : (
-        <p className="text-sm text-muted-foreground">Se descarga cuando el embudo esté aprobado.</p>
-      )}
-    </section>
+    <Card>
+      <CardHeader className="border-b">
+        <CardTitle className="text-xl font-semibold">
+          <h2>Descargar Excel</h2>
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        {disponibles.includes("ESENCIAL") ? (
+          <form method="get" action={`/api/excel/${p.proyectoId}`}>
+            <FieldGroup>
+              <FieldSet>
+                <FieldLegend variant="label">Módulos</FieldLegend>
+                <Field orientation="horizontal" data-disabled>
+                  <Checkbox id="modulo-esencial" checked disabled />
+                  <FieldLabel htmlFor="modulo-esencial" className="font-normal">
+                    Esencial (ficha, buyer personas, embudo y control)
+                  </FieldLabel>
+                </Field>
+                {opcionales.map(({ modulo, nombre }) => {
+                  const disponible = disponibles.includes(modulo);
+                  const id = `modulo-${modulo.toLowerCase()}`;
+                  return (
+                    <Field key={modulo} orientation="horizontal" data-disabled={!disponible || undefined}>
+                      <Checkbox id={id} name="modulo" value={modulo} disabled={!disponible} />
+                      <FieldLabel htmlFor={id} className="font-normal">
+                        {nombre}
+                        {disponible ? "" : " (no disponible)"}
+                      </FieldLabel>
+                    </Field>
+                  );
+                })}
+              </FieldSet>
+              <Field className="max-w-xs">
+                <FieldLabel htmlFor="fecha-excel">Fecha de inicio (opcional)</FieldLabel>
+                <Input id="fecha-excel" type="date" name="fecha" defaultValue={fechaInicio ?? ""} />
+                <FieldDescription>Si la das, el calendario muestra la fecha de inicio de cada semana.</FieldDescription>
+              </Field>
+              <div>
+                <Button type="submit" size="lg">
+                  <DownloadIcon data-icon="inline-start" />
+                  Descargar
+                </Button>
+              </div>
+            </FieldGroup>
+          </form>
+        ) : (
+          <p className="text-muted-foreground">Se descarga cuando el embudo esté aprobado.</p>
+        )}
+      </CardContent>
+    </Card>
   );
 }

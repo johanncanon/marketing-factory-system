@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { continuarAccion } from "@/app/acciones/entrevista";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 
 // RN-25: botón "Continuar con <siguiente fase>". La acción revalida la
@@ -14,6 +15,7 @@ export function Continuar(p: { proyectoId: string; nombreSiguiente: string }) {
     <div className="flex flex-col gap-2">
       <div>
         <Button
+          size="lg"
           disabled={continuando}
           onClick={() => {
             setError(null);
@@ -26,7 +28,11 @@ export function Continuar(p: { proyectoId: string; nombreSiguiente: string }) {
           Continuar con {p.nombreSiguiente}
         </Button>
       </div>
-      {error ? <p className="text-sm text-red-600">Error: {error}</p> : null}
+      {error ? (
+        <Alert variant="destructive">
+          <AlertDescription>Error: {error}</AlertDescription>
+        </Alert>
+      ) : null}
     </div>
   );
 }

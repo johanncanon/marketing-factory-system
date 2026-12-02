@@ -1,30 +1,34 @@
 import type { FilaCalendario, Muestra, Parcial } from "@/src/servicios/plan";
+import { BriefPieza } from "./brief-pieza";
+import { DondePieza } from "./etiquetas";
+import { PiezaDesplegable } from "./pieza-desplegable";
 import { VistaPieza } from "./vista-pieza";
 
 // Vista de la muestra (RN-49): una pieza por combinación de canal y formato,
 // con la fila del esqueleto sobre la que se escribió. Acepta contenido
-// parcial mientras llega.
+// parcial mientras llega. Rebanada 7: cada pieza se despliega, con su brief
+// arriba; mientras se genera (`enVivo`), todas quedan abiertas.
 
-export function VistaMuestra(p: { muestra: Parcial<Muestra>; filas: FilaCalendario[] }) {
+export function VistaMuestra(p: { muestra: Parcial<Muestra>; filas: FilaCalendario[]; enVivo?: boolean }) {
   const piezas = (p.muestra.piezas ?? []).filter((x) => x !== undefined);
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm text-muted-foreground">{piezas.length} piezas, una por canal y formato.</p>
+      <p className="text-muted-foreground">{piezas.length} piezas, una por canal y formato.</p>
       {piezas.map((pieza, i) => {
         const fila = pieza.fila ? p.filas[pieza.fila - 1] : undefined;
         return (
-          <article key={i} className="flex flex-col gap-2 rounded border p-3">
-            <h3 className="text-sm font-medium">
-              {fila ? `${fila.canal} / ${fila.formato}` : "…"}
-              {fila ? (
-                <span className="font-normal text-muted-foreground">
-                  {" "}
-                  · fila {pieza.fila}, semana {fila.semana}, {fila.persona}
-                </span>
-              ) : null}
-            </h3>
-            <VistaPieza pieza={pieza} />
-          </article>
+          <PiezaDesplegable
+            key={i}
+            donde={fila ? <DondePieza fila={fila} tipo={pieza.formato?.tipo} conSemana /> : <span>…</span>}
+            gancho={pieza.gancho}
+            resumen={pieza.ideaCentral}
+            paraQuien={fila?.persona}
+            referencia={pieza.fila ? `Fila ${pieza.fila}` : undefined}
+            forzarAbierta={p.enVivo}
+          >
+            {fila ? <BriefPieza fila={fila} /> : null}
+            <VistaPieza pieza={pieza} canal={fila?.canal} formatoPlan={fila?.formato} />
+          </PiezaDesplegable>
         );
       })}
     </div>

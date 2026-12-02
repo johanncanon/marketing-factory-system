@@ -5,43 +5,80 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  /* Rebanada 7 · rumbo "Legible ante todo": solo modo claro. */
+  --background: #f7f8f6;
+  --foreground: #1e2b24;
+  --card: #ffffff;
+  --card-foreground: #1e2b24;
+  --popover: #ffffff;
+  --popover-foreground: #1e2b24;
+  --primary: #24573f;
+  --primary-foreground: #ffffff;
+  --secondary: #e8eee9;
+  --secondary-foreground: #1e2b24;
+  --muted: #eef1ee;
+  --muted-foreground: #4f5d55;
+  --accent: #e3ece5;
+  --accent-foreground: #1e2b24;
+  --destructive: #b42318;
+  --border: #dce2dc;
+  --input: #b9c4bc;
+  --ring: #2e7d57;
+  --chart-1: #2f6fa8;
+  --chart-2: #b8741a;
+  --chart-3: #2e7d4a;
+  --chart-4: #7050a0;
+  --chart-5: #4f5d55;
+  --radius: 0.5rem;
+  --sidebar: #f1f4f1;
+  --sidebar-foreground: #1e2b24;
+  --sidebar-primary: #24573f;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e3ece5;
+  --sidebar-accent-foreground: #1e2b24;
+  --sidebar-border: #dce2dc;
+  --sidebar-ring: #2e7d57;
+
+  /* Estado de capas y piezas: color de texto y su fondo suave. */
+  --estado-bien: #1f6b43;
+  --estado-bien-fondo: #e1f0e6;
+  --estado-pendiente: #7a5200;
+  --estado-pendiente-fondo: #faefd6;
+  --estado-revisar: #9a420c;
+  --estado-revisar-fondo: #fbe6d6;
+  --estado-alerta: #b42318;
+  --estado-alerta-fondo: #fbe4e1;
+
+  /* Etapas RACE: los mismos valores que src/config/etapas-race.ts (Excel). */
+  --etapa-alcance: #2f6fa8;
+  --etapa-alcance-fondo: #e4eef7;
+  --etapa-interaccion: #b8741a;
+  --etapa-interaccion-fondo: #f8ecda;
+  --etapa-conversion: #2e7d4a;
+  --etapa-conversion-fondo: #e2f1e7;
+  --etapa-fidelizacion: #7050a0;
+  --etapa-fidelizacion-fondo: #eee8f6;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-estado-bien: var(--estado-bien);
+  --color-estado-bien-fondo: var(--estado-bien-fondo);
+  --color-estado-pendiente: var(--estado-pendiente);
+  --color-estado-pendiente-fondo: var(--estado-pendiente-fondo);
+  --color-estado-revisar: var(--estado-revisar);
+  --color-estado-revisar-fondo: var(--estado-revisar-fondo);
+  --color-estado-alerta: var(--estado-alerta);
+  --color-estado-alerta-fondo: var(--estado-alerta-fondo);
+  --color-etapa-alcance: var(--etapa-alcance);
+  --color-etapa-alcance-fondo: var(--etapa-alcance-fondo);
+  --color-etapa-interaccion: var(--etapa-interaccion);
+  --color-etapa-interaccion-fondo: var(--etapa-interaccion-fondo);
+  --color-etapa-conversion: var(--etapa-conversion);
+  --color-etapa-conversion-fondo: var(--etapa-conversion-fondo);
+  --color-etapa-fidelizacion: var(--etapa-fidelizacion);
+  --color-etapa-fidelizacion-fondo: var(--etapa-fidelizacion-fondo);
   --font-heading: var(--font-sans);
   --font-sans: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
@@ -73,6 +110,33 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  /* Escala tipográfica (base 16 px): con trazo fino, el texto corrido va casi
+     sin apretar y lo pequeño se abre; los títulos, gruesos, se aprietan. El
+     texto pequeño queda en 400 para que no se pierda; font-medium y
+     font-semibold siguen ganando. */
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.4;
+  --text-xs--letter-spacing: 0.01em;
+  --text-xs--font-weight: 400;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.45;
+  --text-sm--letter-spacing: 0.005em;
+  --text-sm--font-weight: 400;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5;
+  --text-base--letter-spacing: -0.005em;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.42;
+  --text-lg--letter-spacing: -0.01em;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.3;
+  --text-xl--letter-spacing: -0.015em;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 1.2;
+  --text-2xl--letter-spacing: -0.02em;
+  --text-3xl: 2rem;
+  --text-3xl--line-height: 1.1;
+  --text-3xl--letter-spacing: -0.025em;
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -82,45 +146,7 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: system-ui, sans-serif;
-}
 
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
-}
 
 @layer base {
   * {
@@ -128,8 +154,33 @@ body {
   }
   body {
     @apply bg-background text-foreground;
+    /* Párrafos finos (Geist variable, 250) y aireados. */
+    font-weight: 250;
+    line-height: 1.5;
+    letter-spacing: -0.005em;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  h1 {
+    font-weight: 700;
+  }
+  h2,
+  h3 {
+    font-weight: 600;
+  }
+  strong,
+  b {
+    font-weight: 600;
+  }
+  p {
+    text-wrap: pretty;
   }
   html {
     @apply font-sans;
+    /* Tamaño real del navegador: base de 16 px. */
+    font-size: 100%;
   }
 }

@@ -2,6 +2,7 @@
 // ni base de datos.
 import ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
+import { etapasRace } from "@/src/config/etapas-race";
 import { armarLibro, type DatosExcel } from "./libro";
 
 const fila = {
@@ -109,7 +110,13 @@ describe("armarLibro", () => {
     const libro = await releer(await armarLibro(datos, ["CALENDARIO"]));
     const hoja = libro.getWorksheet("Calendario")!;
     expect(valores(hoja, 1).slice(0, 3)).toEqual(["Semana", "Inicio de semana", "Etapa"]);
-    expect(valores(hoja, 2).slice(0, 3)).toEqual(["2", "2027-02-08", "Alcance"]);
+    expect(hoja.getCell("A2").value).toBe(2);
+    expect(hoja.getCell("C2").value).toBe("Alcance");
+    // Rebanada 7: el inicio de semana es una celda de fecha, no texto.
+    const inicio = hoja.getCell("B2");
+    expect(inicio.value).toBeInstanceOf(Date);
+    expect((inicio.value as Date).toISOString().slice(0, 10)).toBe("2027-02-08");
+    expect(inicio.numFmt).toBe("dd/mm/yyyy");
   });
 
   it("RN-62: sin fecha, el calendario trae solo el número de semana", async () => {
@@ -123,5 +130,37 @@ describe("armarLibro", () => {
     expect(valores(hoja, 1).slice(-3)).toEqual(["Origen", "Estado", "Chequeo"]);
     expect(valores(hoja, 2).slice(-3)).toEqual(["estrategia.tonoMarca", "Revisión humana", "No pasó:\nCTA de otra etapa."]);
     expect(valores(libro.getWorksheet("Muestra")!, 2)[6]).toBe("Entregar rápido sin perder calidad");
+  });
+
+  // Rebanada 7: estilo y listo para imprimir. No cambia qué datos van (RN-60).
+  it("rebanada 7: las tablas llevan encabezado con color, congelado y bordes", async () => {
+    const libro = await releer(await armarLibro(datos, ["CALENDARIO"]));
+    const hoja = libro.getWorksheet("Calendario")!;
+    const encabezado = hoja.getCell("A1");
+    expect(encabezado.fill).toMatchObject({ type: "pattern", pattern: "solid", fgColor: { argb: "FF24573F" } });
+    expect(encabezado.font?.bold).toBe(true);
+    expect(hoja.views[0]).toMatchObject({ state: "frozen", ySplit: 1 });
+    expect(hoja.getCell("A2").border?.top?.style).toBe("thin");
+  });
+
+  it("rebanada 7: cada etapa RACE lleva el mismo color que en la pantalla", async () => {
+    const libro = await releer(await armarLibro(datos, ["FICHA", "PERSONAS", "EMBUDO", "CONTROL", "CALENDARIO", "PIEZAS"]));
+    const fondoAlcance = `FF${etapasRace.ALCANCE.fondo.slice(1).toUpperCase()}`;
+    for (const [nombre, celda] of [
+      ["Embudo", "A2"],
+      ["Control", "A2"],
+      ["Calendario", "C2"],
+      ["Piezas", "C2"],
+    ] as const) {
+      expect(libro.getWorksheet(nombre)!.getCell(celda).fill).toMatchObject({ fgColor: { argb: fondoAlcance } });
+    }
+  });
+
+  it("rebanada 7: todas las hojas se imprimen en horizontal, ajustadas al ancho", async () => {
+    const libro = await releer(await armarLibro(datos, ["FICHA", "PERSONAS", "EMBUDO", "CONTROL", "CALENDARIO", "PIEZAS"]));
+    for (const hoja of libro.worksheets) {
+      expect(hoja.pageSetup).toMatchObject({ orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 });
+    }
+    expect(libro.getWorksheet("Calendario")!.pageSetup.printTitlesRow).toBe("1:1");
   });
 });

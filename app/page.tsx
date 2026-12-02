@@ -2,47 +2,52 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { crearProyectoAccion } from "@/app/acciones/proyectos";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { listarProyectos } from "@/src/servicios/proyectos";
 
 export default function Inicio() {
   return (
-    <main className="mx-auto w-full max-w-2xl p-8">
-      <h1 className="mb-6 text-2xl font-semibold">Proyectos</h1>
+    <main id="contenido" className="mx-auto flex w-full max-w-4xl flex-col gap-8 px-10 py-10">
+      <h1 className="text-3xl font-bold">Proyectos</h1>
 
-      <form action={crearProyectoAccion} className="mb-8 flex gap-2">
-        <label htmlFor="nombre" className="sr-only">
-          Nombre del proyecto
-        </label>
-        <input
-          id="nombre"
-          name="nombre"
-          required
-          maxLength={200}
-          placeholder="Nombre del proyecto"
-          className="flex-1 rounded border border-gray-300 px-3 py-2"
-        />
-        <label htmlFor="trato" className="sr-only">
-          Trato con el dueño
-        </label>
-        {/* RN-05: usted por defecto. */}
-        <select
-          id="trato"
-          name="trato"
-          defaultValue="USTED"
-          className="rounded border border-gray-300 px-2 py-2"
-        >
-          <option value="USTED">Usted</option>
-          <option value="TU">Tú</option>
-        </select>
-        <button
-          type="submit"
-          className="rounded bg-gray-900 px-4 py-2 text-white hover:bg-gray-700"
-        >
-          Crear proyecto
-        </button>
-      </form>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg font-semibold">
+            <h2>Nuevo proyecto</h2>
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form action={crearProyectoAccion} className="flex items-end gap-3">
+            <Field className="flex-1">
+              <FieldLabel htmlFor="nombre">Nombre del proyecto</FieldLabel>
+              <Input id="nombre" name="nombre" required maxLength={200} placeholder="Ej.: Ferretería El Tornillo…" autoComplete="off" />
+            </Field>
+            <Field className="w-44">
+              <FieldLabel htmlFor="trato">Trato con el dueño</FieldLabel>
+              {/* RN-05: usted por defecto. */}
+              <Select name="trato" defaultValue="USTED">
+                <SelectTrigger id="trato" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="USTED">Usted</SelectItem>
+                    <SelectItem value="TU">Tú</SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
+            <Button type="submit">Crear proyecto</Button>
+          </form>
+        </CardContent>
+      </Card>
 
-      <Suspense fallback={<p className="text-gray-500">Cargando…</p>}>
+      <Suspense fallback={<p className="text-muted-foreground">Cargando…</p>}>
         <ListaProyectos />
       </Suspense>
     </main>
@@ -55,21 +60,36 @@ async function ListaProyectos() {
   const proyectos = await listarProyectos();
 
   if (proyectos.length === 0) {
-    return <p className="text-gray-500">Todavía no hay proyectos.</p>;
+    return <p className="text-muted-foreground">Todavía no hay proyectos.</p>;
   }
 
   return (
-    <ul className="divide-y divide-gray-200 rounded border border-gray-200">
-      {proyectos.map((proyecto) => (
-        <li key={proyecto.id} className="flex justify-between px-4 py-3">
-          <Link href={`/proyectos/${proyecto.id}/entrevista`} className="hover:underline">
-            {proyecto.nombre}
-          </Link>
-          <span className="text-sm text-gray-500">
-            {proyecto.creadoEn.toLocaleDateString("es")}
-          </span>
-        </li>
-      ))}
-    </ul>
+    <Card className="py-0">
+      <Table>
+        <TableHeader>
+          <TableRow className="hover:bg-transparent">
+            <TableHead className="px-4">Proyecto</TableHead>
+            <TableHead className="w-40 px-4 text-right">Creado</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {proyectos.map((proyecto) => (
+            <TableRow key={proyecto.id}>
+              <TableCell className="px-4 py-3 text-base">
+                <Link
+                  href={`/proyectos/${proyecto.id}/entrevista`}
+                  className="font-medium underline-offset-4 hover:underline focus-visible:underline"
+                >
+                  {proyecto.nombre}
+                </Link>
+              </TableCell>
+              <TableCell className="px-4 py-3 text-right text-muted-foreground tabular-nums">
+                {proyecto.creadoEn.toLocaleDateString("es")}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </Card>
   );
 }

@@ -2,7 +2,11 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { confirmarPropositoAccion, editarPropositoAccion } from "@/app/acciones/entrevista";
+import { CircleCheckIcon } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 // Solo tipos: no se incluye código del servidor en el navegador.
 import type { Fase } from "@/src/dominio/tipos";
@@ -105,72 +109,87 @@ export function Proposito(p: {
   const vacio = !texto.trim();
 
   return (
-    <section className="flex flex-col gap-3 rounded border p-4">
-      <h2 className="font-medium">Propósito refinado de {p.nombreFase}</h2>
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-lg font-semibold">
+          <h2>Propósito refinado de {p.nombreFase}</h2>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
 
-      {modo === "VACIO" ? (
-        <div>
-          <Button onClick={() => void redactar()}>Redactar propósito</Button>
-        </div>
-      ) : null}
-
-      {modo === "REDACTANDO" ? (
-        <p className="whitespace-pre-wrap text-muted-foreground">{texto || "Redactando el borrador…"}</p>
-      ) : null}
-
-      {modo === "BORRADOR" || modo === "EDITANDO" ? (
-        <>
-          <Textarea
-            value={texto}
-            onChange={(e) => setTexto(e.currentTarget.value)}
-            disabled={guardando}
-            className="min-h-40"
-          />
-          <div className="flex gap-2">
-            {modo === "BORRADOR" ? (
-              <>
-                <Button variant="outline" disabled={guardando} onClick={() => void redactar()}>
-                  Redactar de nuevo
-                </Button>
-                <Button disabled={guardando || vacio} onClick={() => guardar("confirmar")}>
-                  Confirmar
-                </Button>
-              </>
-            ) : (
-              <>
-                <Button
-                  variant="outline"
-                  disabled={guardando}
-                  onClick={() => {
-                    setError(null);
-                    setTexto(guardado);
-                    setModo("CONFIRMADO");
-                  }}
-                >
-                  Cancelar
-                </Button>
-                <Button disabled={guardando || vacio} onClick={() => guardar("editar")}>
-                  Guardar
-                </Button>
-              </>
-            )}
+        {modo === "VACIO" ? (
+          <div>
+            <Button onClick={() => void redactar()}>Redactar propósito</Button>
           </div>
-        </>
-      ) : null}
+        ) : null}
 
-      {modo === "CONFIRMADO" ? (
-        <>
-          <p className="whitespace-pre-wrap">{guardado}</p>
-          <div className="flex items-center gap-3">
-            <Button variant="outline" onClick={() => setModo("EDITANDO")}>
-              Editar
-            </Button>
-            <span className="text-sm text-muted-foreground">Confirmado</span>
-          </div>
-        </>
-      ) : null}
+        {modo === "REDACTANDO" ? (
+          <p className="whitespace-pre-wrap text-muted-foreground" role="status">
+            {texto || "Redactando el borrador…"}
+          </p>
+        ) : null}
 
-      {error ? <p className="text-sm text-red-600">Error: {error}</p> : null}
-    </section>
+        {modo === "BORRADOR" || modo === "EDITANDO" ? (
+          <>
+            <Textarea
+              value={texto}
+              onChange={(e) => setTexto(e.currentTarget.value)}
+              disabled={guardando}
+              className="min-h-40"
+            />
+            <div className="flex gap-2">
+              {modo === "BORRADOR" ? (
+                <>
+                  <Button variant="outline" disabled={guardando} onClick={() => void redactar()}>
+                    Redactar de nuevo
+                  </Button>
+                  <Button disabled={guardando || vacio} onClick={() => guardar("confirmar")}>
+                    Confirmar
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button
+                    variant="outline"
+                    disabled={guardando}
+                    onClick={() => {
+                      setError(null);
+                      setTexto(guardado);
+                      setModo("CONFIRMADO");
+                    }}
+                  >
+                    Cancelar
+                  </Button>
+                  <Button disabled={guardando || vacio} onClick={() => guardar("editar")}>
+                    Guardar
+                  </Button>
+                </>
+              )}
+            </div>
+          </>
+        ) : null}
+
+        {modo === "CONFIRMADO" ? (
+          <>
+            <p className="max-w-[72ch] whitespace-pre-wrap">{guardado}</p>
+            <div className="flex items-center gap-3">
+              <Button variant="outline" onClick={() => setModo("EDITANDO")}>
+                Editar
+              </Button>
+              <Badge variant="bien">
+                <CircleCheckIcon data-icon="inline-start" />
+                Confirmado
+              </Badge>
+            </div>
+          </>
+        ) : null}
+
+        {error ? (
+          <Alert variant="destructive">
+            <AlertDescription>Error: {error}</AlertDescription>
+          </Alert>
+        ) : null}
+      </CardContent>
+    </Card>
   );
 }

@@ -3,10 +3,19 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { leerEventos } from "@/components/entrevista/chat";
+import { CalendarDaysIcon, ChevronDownIcon, CircleAlertIcon, DatabaseIcon, ShieldCheckIcon } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { cn } from "@/lib/utils";
 // Solo tipos: no se incluye código del servidor en el navegador.
 import type { EventoRevision } from "@/src/servicios/chequeo";
 import type { EstadoPieza, EventoPlan, Lote, MesVista, Parcial, PiezaVista } from "@/src/servicios/plan";
+import { BriefPieza } from "./brief-pieza";
+import { DondePieza, EstadoPiezaEtiqueta } from "./etiquetas";
+import { PiezaDesplegable } from "./pieza-desplegable";
 import { VistaPieza } from "./vista-pieza";
 
 // Piezas redactadas por mes (rebanada 5, RN-50). Cada mes se redacta con su
@@ -15,19 +24,13 @@ import { VistaPieza } from "./vista-pieza";
 // RN-52 y RN-53: cada mes se revisa con su botón; cada pieza muestra el
 // resultado de su último chequeo.
 
-const etiquetasEstado: Record<EstadoPieza, string> = {
-  REDACTADA: "Redactada",
-  APROBADA: "Aprobada",
-  REVISION_HUMANA: "Revisión humana",
-  DESACTUALIZADA: "Desactualizada",
-};
-
-const coloresEstado: Record<EstadoPieza, string> = {
-  REDACTADA: "bg-amber-100 text-amber-900",
-  APROBADA: "bg-green-100 text-green-900",
-  REVISION_HUMANA: "bg-orange-100 text-orange-900",
-  DESACTUALIZADA: "bg-red-100 text-red-900",
-};
+// Rebanada 7: cuántas piezas hay en cada estado, para el resumen de cada mes.
+const ordenEstados: { estado: EstadoPieza; texto: string; variante: "bien" | "pendiente" | "revisar" | "alerta" }[] = [
+  { estado: "APROBADA", texto: "aprobadas", variante: "bien" },
+  { estado: "REVISION_HUMANA", texto: "en revisión humana", variante: "revisar" },
+  { estado: "REDACTADA", texto: "redactadas", variante: "pendiente" },
+  { estado: "DESACTUALIZADA", texto: "desactualizadas", variante: "alerta" },
+];
 
 type PiezaParcial = NonNullable<Parcial<Lote>["piezas"]>[number];
 
@@ -35,13 +38,23 @@ function Chequeo(p: { pieza: NonNullable<PiezaVista["pieza"]> }) {
   const { chequeo, intentosReescritura } = p.pieza;
   if (!chequeo) return null;
   return (
-    <div className="flex flex-col gap-1 rounded bg-muted/50 p-2 text-xs">
-      <p className="font-medium">
+    <div
+      className={cn(
+        "flex flex-col gap-1.5 rounded-lg p-3 text-sm",
+        chequeo.aprobado ? "bg-estado-bien-fondo text-estado-bien" : "bg-estado-revisar-fondo text-estado-revisar",
+      )}
+    >
+      <p className="flex items-center gap-2 text-base font-semibold">
+        {chequeo.aprobado ? (
+          <ShieldCheckIcon aria-hidden className="size-4.5" />
+        ) : (
+          <CircleAlertIcon aria-hidden className="size-4.5" />
+        )}
         {chequeo.aprobado ? "Pasó el chequeo" : "No pasó el chequeo"}
-        {intentosReescritura > 0 ? " · reescrita una vez" : ""}
+        {intentosReescritura > 0 ? <span className="font-normal"> · reescrita una vez</span> : null}
       </p>
       {chequeo.problemas.length > 0 ? (
-        <ul className="list-disc pl-4">
+        <ul className="list-disc pl-11">
           {chequeo.problemas.map((x, i) => (
             <li key={i}>{x}</li>
           ))}
@@ -51,32 +64,65 @@ function Chequeo(p: { pieza: NonNullable<PiezaVista["pieza"]> }) {
   );
 }
 
+// RN-54: los datos del negocio en que se apoya la pieza.
+function Respaldo(p: { origen: string[] }) {
+  if (p.origen.length === 0) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
+        <DatabaseIcon aria-hidden className="size-4" />
+        Se apoya en
+      </span>
+      {p.origen.map((o) => (
+        <Badge key={o} variant="outline">
+          {o}
+        </Badge>
+      ))}
+    </div>
+  );
+}
+
 function FilaPieza(p: { vista: PiezaVista; parcial: PiezaParcial | undefined; enVivo: EstadoPieza | undefined }) {
   const { fila, pieza } = p.vista;
   const contenido = p.parcial ?? pieza?.contenido;
   const estado = p.enVivo ?? pieza?.estado;
+  const origen = p.parcial ? [] : (pieza?.origen ?? []);
   return (
-    <article className="flex flex-col gap-2 rounded border p-3">
-      <header className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="font-medium">Fila {p.vista.indiceFila + 1}</span>
-        <span className="text-muted-foreground">
-          semana {fila.semana} · {fila.etapa} · {fila.persona} · {fila.canal} / {fila.formato}
-        </span>
-        {p.parcial ? (
-          <span className="rounded bg-muted px-2 py-0.5 text-xs">Redactando…</span>
-        ) : estado ? (
-          <span className={`rounded px-2 py-0.5 text-xs font-medium ${coloresEstado[estado]}`}>
-            {etiquetasEstado[estado]}
-          </span>
-        ) : (
-          <span className="rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground">Sin redactar</span>
-        )}
-      </header>
-      <p className="text-sm text-muted-foreground">Tema: {fila.tema}</p>
-      {contenido ? <VistaPieza pieza={contenido} origen={p.parcial ? undefined : pieza?.origen} /> : null}
-      {pieza && !p.parcial && !p.enVivo ? <Chequeo pieza={pieza} /> : null}
-    </article>
+    <PiezaDesplegable
+      donde={<DondePieza fila={fila} tipo={contenido?.formato?.tipo} />}
+      estado={<EstadoPiezaEtiqueta estado={estado ?? null} enCurso={p.parcial ? "Redactando…" : undefined} />}
+      gancho={contenido?.gancho}
+      resumen={contenido?.ideaCentral ?? `Tema: ${fila.tema}`}
+      paraQuien={fila.persona}
+      referencia={`Fila ${p.vista.indiceFila + 1}`}
+      // La pieza que se está redactando se abre sola, para verla llegar.
+      forzarAbierta={p.parcial !== undefined}
+    >
+      {contenido ? (
+        <>
+          <BriefPieza fila={fila} />
+          <VistaPieza pieza={contenido} canal={fila.canal} formatoPlan={fila.formato} />
+          {origen.length > 0 || (pieza?.chequeo && !p.parcial && !p.enVivo) ? (
+            <footer className="flex flex-col gap-3 border-t pt-4">
+              <Respaldo origen={origen} />
+              {pieza && !p.parcial && !p.enVivo ? <Chequeo pieza={pieza} /> : null}
+            </footer>
+          ) : null}
+        </>
+      ) : null}
+    </PiezaDesplegable>
   );
+}
+
+// Rebanada 7: las filas de un mes, agrupadas por semana (en el orden en que llegan).
+function porSemana(filas: PiezaVista[]): { semana: number; filas: PiezaVista[] }[] {
+  const grupos: { semana: number; filas: PiezaVista[] }[] = [];
+  for (const f of filas) {
+    const ultimo = grupos.at(-1);
+    if (ultimo && ultimo.semana === f.fila.semana) ultimo.filas.push(f);
+    else grupos.push({ semana: f.fila.semana, filas: [f] });
+  }
+  return grupos;
 }
 
 export function Piezas(p: { proyectoId: string; meses: MesVista[]; puedeRedactar: boolean }) {
@@ -89,6 +135,8 @@ export function Piezas(p: { proyectoId: string; meses: MesVista[]; puedeRedactar
   const [aviso, setAviso] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [actualizando, iniciarActualizacion] = useTransition();
+  // Meses abiertos por el consultor; el mes en curso se abre solo.
+  const [abiertos, setAbiertos] = useState<Set<number>>(new Set());
   const ocupado = mesEnCurso !== null || mesEnRevision !== null || actualizando;
 
   if (p.meses.length === 0) return null;
@@ -162,54 +210,104 @@ export function Piezas(p: { proyectoId: string; meses: MesVista[]; puedeRedactar
   }
 
   return (
-    <section className="flex flex-col gap-4 rounded border p-4">
-      <header className="flex flex-col gap-1">
-        <h2 className="text-lg font-medium">Piezas por mes</h2>
-        <p className="text-sm text-muted-foreground">
+    <Card>
+      <CardHeader className="border-b">
+        <CardTitle className="text-xl font-semibold">
+          <h2>Piezas por mes</h2>
+        </CardTitle>
+        <CardDescription className="text-base">
           {p.puedeRedactar
             ? "Cada mes son 4 semanas del plan. Se redactan solo las piezas que faltan o quedaron desactualizadas."
             : "Se redactan cuando el esqueleto y la muestra estén aprobados."}
-        </p>
-      </header>
+        </CardDescription>
+      </CardHeader>
 
-      {p.meses.map((m) => {
-        const redactadas = m.filas.filter((f) => f.pieza && f.pieza.estado !== "DESACTUALIZADA").length;
-        const enCurso = mesEnCurso === m.mes;
-        const enRevision = mesEnRevision === m.mes;
-        return (
-          <details key={m.mes} open={enCurso || enRevision || undefined} className="flex flex-col gap-3">
-            <summary className="flex cursor-pointer flex-wrap items-center gap-3">
-              <span className="font-medium">Mes {m.mes}</span>
-              <span className="text-sm text-muted-foreground">
-                {redactadas} de {m.filas.length} piezas vigentes
-              </span>
-            </summary>
-            <div className="mt-3 flex flex-col gap-3">
-              {p.puedeRedactar && m.porRedactar > 0 ? (
-                <Button className="w-fit" disabled={ocupado} onClick={() => void redactar(m.mes)}>
-                  {enCurso ? "Redactando…" : `Redactar mes ${m.mes}`}
-                </Button>
-              ) : null}
-              {p.puedeRedactar && m.porRevisar > 0 ? (
-                <Button variant="outline" className="w-fit" disabled={ocupado} onClick={() => void revisar(m.mes)}>
-                  {enRevision ? "Revisando…" : `Revisar mes ${m.mes} (${m.porRevisar} piezas)`}
-                </Button>
-              ) : null}
-              {m.filas.map((f) => (
-                <FilaPieza
-                  key={f.indiceFila}
-                  vista={f}
-                  parcial={enCurso ? parciales.get(f.indiceFila + 1) : undefined}
-                  enVivo={enRevision ? enVivo.get(f.indiceFila + 1) : undefined}
+      <CardContent className="flex flex-col gap-3">
+        {p.meses.map((m) => {
+          const redactadas = m.filas.filter((f) => f.pieza && f.pieza.estado !== "DESACTUALIZADA").length;
+          const enCurso = mesEnCurso === m.mes;
+          const enRevision = mesEnRevision === m.mes;
+          const abierto = enCurso || enRevision || abiertos.has(m.mes);
+          return (
+            <Collapsible
+              key={m.mes}
+              open={abierto}
+              onOpenChange={(abrir) =>
+                setAbiertos((antes) => {
+                  const despues = new Set(antes);
+                  if (abrir) despues.add(m.mes);
+                  else despues.delete(m.mes);
+                  return despues;
+                })
+              }
+              className="rounded-lg border"
+            >
+              <CollapsibleTrigger className="group/mes flex w-full flex-wrap items-center gap-3 rounded-lg px-4 py-3 text-left outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50">
+                <ChevronDownIcon
+                  aria-hidden
+                  className="size-4 text-muted-foreground transition-transform group-data-[state=open]/mes:rotate-180 motion-reduce:transition-none"
                 />
-              ))}
-            </div>
-          </details>
-        );
-      })}
+                <span className="text-lg font-semibold">Mes {m.mes}</span>
+                <span className="text-muted-foreground">
+                  {redactadas} de {m.filas.length} piezas vigentes
+                </span>
+                <span className="ml-auto flex flex-wrap gap-1.5">
+                  {ordenEstados.map(({ estado, texto, variante }) => {
+                    const cuantas = m.filas.filter((f) => f.pieza?.estado === estado).length;
+                    return cuantas > 0 ? (
+                      <Badge key={estado} variant={variante}>
+                        {cuantas} {texto}
+                      </Badge>
+                    ) : null;
+                  })}
+                </span>
+              </CollapsibleTrigger>
+              <CollapsibleContent className="flex flex-col gap-3 border-t bg-muted/30 p-4">
+                {p.puedeRedactar && (m.porRedactar > 0 || m.porRevisar > 0) ? (
+                  <div className="flex flex-wrap gap-2">
+                    {m.porRedactar > 0 ? (
+                      <Button disabled={ocupado} onClick={() => void redactar(m.mes)}>
+                        {enCurso ? "Redactando…" : `Redactar mes ${m.mes}`}
+                      </Button>
+                    ) : null}
+                    {m.porRevisar > 0 ? (
+                      <Button variant="outline" disabled={ocupado} onClick={() => void revisar(m.mes)}>
+                        {enRevision ? "Revisando…" : `Revisar mes ${m.mes} (${m.porRevisar} piezas)`}
+                      </Button>
+                    ) : null}
+                  </div>
+                ) : null}
+                {porSemana(m.filas).map((g) => (
+                  <section key={g.semana} className="flex flex-col gap-2.5" aria-label={`Semana ${g.semana}`}>
+                    <h3 className="flex items-center gap-2 pt-2 text-base">
+                      <CalendarDaysIcon aria-hidden className="size-4 text-muted-foreground" />
+                      Semana {g.semana}
+                      <span className="text-sm font-normal text-muted-foreground">
+                        · {g.filas.length} {g.filas.length === 1 ? "pieza" : "piezas"}
+                      </span>
+                    </h3>
+                    {g.filas.map((f) => (
+                      <FilaPieza
+                        key={f.indiceFila}
+                        vista={f}
+                        parcial={enCurso ? parciales.get(f.indiceFila + 1) : undefined}
+                        enVivo={enRevision ? enVivo.get(f.indiceFila + 1) : undefined}
+                      />
+                    ))}
+                  </section>
+                ))}
+              </CollapsibleContent>
+            </Collapsible>
+          );
+        })}
 
-      {aviso ? <p className="text-sm text-muted-foreground">{aviso}</p> : null}
-      {error ? <p className="text-sm text-red-600">Error: {error}</p> : null}
-    </section>
+        {aviso ? <p className="text-muted-foreground" role="status">{aviso}</p> : null}
+        {error ? (
+          <Alert variant="destructive">
+            <AlertDescription>Error: {error}</AlertDescription>
+          </Alert>
+        ) : null}
+      </CardContent>
+    </Card>
   );
 }

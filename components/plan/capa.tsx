@@ -4,14 +4,15 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { aprobarCapaAccion } from "@/app/acciones/plan";
 import { leerEventos } from "@/components/entrevista/chat";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Card, CardAction, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 // Solo tipos: no se incluye código del servidor en el navegador.
 import type {
   CapaVista,
   Embudo,
   Esqueleto,
-  EstadoEntregable,
   EventoPlan,
   Ficha,
   FilaCalendario,
@@ -19,29 +20,19 @@ import type {
   Parcial,
   Personas,
 } from "@/src/servicios/plan";
+import { EstadoCapa } from "./etiquetas";
 import { VistaEmbudo } from "./vista-embudo";
 import { VistaEsqueleto } from "./vista-esqueleto";
 import { VistaFicha } from "./vista-ficha";
 import { VistaMuestra } from "./vista-muestra";
 import { VistaPersonas } from "./vista-personas";
 
-const etiquetasEstado: Record<EstadoEntregable, string> = {
-  BORRADOR: "Borrador",
-  APROBADA: "Aprobada",
-  DESACTUALIZADA: "Desactualizada",
-};
-
-const coloresEstado: Record<EstadoEntregable, string> = {
-  BORRADOR: "bg-amber-100 text-amber-900",
-  APROBADA: "bg-green-100 text-green-900",
-  DESACTUALIZADA: "bg-red-100 text-red-900",
-};
-
 function Vista(p: {
   capa: CapaVista["capa"];
   contenido: unknown;
   fechaInicio: string | null;
   filas: FilaCalendario[];
+  enVivo: boolean;
 }) {
   if (!p.contenido) return null;
   switch (p.capa) {
@@ -54,7 +45,7 @@ function Vista(p: {
     case "ESQUELETO":
       return <VistaEsqueleto esqueleto={p.contenido as Parcial<Esqueleto>} fechaInicio={p.fechaInicio} />;
     case "MUESTRA":
-      return <VistaMuestra muestra={p.contenido as Parcial<Muestra>} filas={p.filas} />;
+      return <VistaMuestra muestra={p.contenido as Parcial<Muestra>} filas={p.filas} enVivo={p.enVivo} />;
   }
 }
 
@@ -121,41 +112,69 @@ export function Capa(p: {
   const contenido = (generando || actualizando) && parcial ? parcial : capa.contenido;
 
   return (
-    <section className="flex flex-col gap-4 rounded border p-4">
-      <header className="flex flex-wrap items-center gap-3">
-        <h2 className="text-lg font-medium">
-          {p.numero}. {capa.nombre}
-        </h2>
-        {capa.estado ? (
-          <span className={`rounded px-2 py-0.5 text-xs font-medium ${coloresEstado[capa.estado]}`}>
-            {etiquetasEstado[capa.estado]}
-          </span>
-        ) : (
-          <span className="rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground">Sin generar</span>
-        )}
-      </header>
+    <Card id={`capa-${capa.capa}`} className="scroll-mt-6">
+      <CardHeader className="border-b">
+        <CardTitle className="text-xl font-semibold">
+          <h2>
+            {p.numero}. {capa.nombre}
+          </h2>
+        </CardTitle>
+        <CardAction>
+          <EstadoCapa estado={capa.estado} grande />
+        </CardAction>
+      </CardHeader>
 
-      {capa.estado === "DESACTUALIZADA" ? (
-        <p className="text-sm text-red-700">
-          Esta capa quedó desactualizada: hay que regenerarla antes de aprobarla.
-        </p>
-      ) : null}
+      <CardContent className="flex flex-col gap-4">
+        {capa.estado === "DESACTUALIZADA" ? (
+          <Alert variant="destructive">
+            <AlertDescription>Esta capa quedó desactualizada: hay que regenerarla antes de aprobarla.</AlertDescription>
+          </Alert>
+        ) : null}
 
-      {generando && !parcial ? <p className="text-muted-foreground">Generando…</p> : null}
-      <Vista capa={capa.capa} contenido={contenido} fechaInicio={p.fechaInicio} filas={p.filas} />
+        {generando && !parcial ? (
+          <p className="text-muted-foreground" role="status">
+            Generando…
+          </p>
+        ) : null}
+        <Vista
+          capa={capa.capa}
+          contenido={contenido}
+          fechaInicio={p.fechaInicio}
+          filas={p.filas}
+          enVivo={generando}
+        />
 
-      {capa.faltan.length > 0 ? (
-        <p className="text-sm text-red-700">
-          Faltan datos de la entrevista para generar esta capa: {capa.faltan.join("; ")}.
-        </p>
-      ) : null}
+        {capa.faltan.length > 0 ? (
+          <Alert variant="destructive">
+            <AlertDescription>
+              Faltan datos de la entrevista para generar esta capa: {capa.faltan.join("; ")}.
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
+        {!capa.puedeGenerar && capa.faltan.length === 0 ? (
+          <p className="text-muted-foreground">Se genera cuando la capa anterior esté aprobada.</p>
+        ) : null}
+
+        {capa.instruccion && capa.estado && !generando ? (
+          <p className="text-sm text-muted-foreground">Última instrucción: {capa.instruccion}</p>
+        ) : null}
+
+        {error ? (
+          <Alert variant="destructive">
+            <AlertDescription>Error: {error}</AlertDescription>
+          </Alert>
+        ) : null}
+      </CardContent>
 
       {capa.puedeGenerar ? (
-        <div className="flex flex-col gap-2">
+        <CardFooter className="flex-col items-stretch gap-3">
           <Textarea
             value={instruccion}
             onChange={(e) => setInstruccion(e.currentTarget.value)}
             placeholder="Instrucción (opcional): qué debe cambiar o tener en cuenta la IA."
+            aria-label={`Instrucción para ${capa.nombre}`}
+            className="bg-card"
             disabled={ocupado}
             maxLength={2000}
           />
@@ -169,18 +188,8 @@ export function Capa(p: {
               </Button>
             ) : null}
           </div>
-        </div>
-      ) : capa.faltan.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          Se genera cuando la capa anterior esté aprobada.
-        </p>
+        </CardFooter>
       ) : null}
-
-      {capa.instruccion && capa.estado && !generando ? (
-        <p className="text-xs text-muted-foreground">Última instrucción: {capa.instruccion}</p>
-      ) : null}
-
-      {error ? <p className="text-sm text-red-600">Error: {error}</p> : null}
-    </section>
+    </Card>
   );
 }

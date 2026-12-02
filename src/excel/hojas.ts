@@ -1,5 +1,6 @@
 import "server-only";
 import type ExcelJS from "exceljs";
+import { etapasRace } from "@/src/config/etapas-race";
 import type { EstadoPieza } from "@/src/dominio/piezas";
 import type { EtapaRace } from "@/src/dominio/tipos";
 import type { EtapaEmbudo } from "@/src/ia/esquemas/plan-embudo";
@@ -9,8 +10,10 @@ import type { Persona } from "@/src/ia/esquemas/plan-personas";
 import type { FormatoPieza, Pieza } from "@/src/ia/esquemas/plan-pieza";
 
 // RN-60: una función por hoja. Solo escribe lo que recibe; no decide qué
-// hojas van ni calcula fechas (eso es de src/dominio/excel.ts). Legibilidad
-// mínima: encabezado en negrita, anchos y ajuste de texto.
+// hojas van ni calcula fechas (eso es de src/dominio/excel.ts).
+// Rebanada 7: estilo profesional (encabezado con color, bordes, filas
+// alternadas, color por etapa RACE igual al de la pantalla) y listo para
+// imprimir en horizontal, ajustado al ancho.
 
 export type PropositoExcel = { fase: string; texto: string };
 
@@ -31,14 +34,47 @@ export type PiezaExcel = {
   chequeo: { aprobado: boolean; problemas: string[] } | null;
 };
 
-type Columna = { titulo: string; ancho: number };
+type Columna = { titulo: string; ancho: number; fecha?: boolean };
+type Celda = string | number | Date;
 
-const nombresEtapa: Record<EtapaRace, string> = {
-  ALCANCE: "Alcance",
-  INTERACCION: "Interacción",
-  CONVERSION: "Conversión",
-  FIDELIZACION: "Fidelización",
+const nombresEtapa = (etapa: EtapaRace) => etapasRace[etapa].nombre;
+
+// Colores del sistema visual (app/globals.css), en ARGB para ExcelJS.
+const argb = (hex: string) => `FF${hex.replace("#", "").toUpperCase()}`;
+const COLOR = {
+  principal: argb("#24573f"),
+  textoClaro: argb("#ffffff"),
+  texto: argb("#1e2b24"),
+  borde: argb("#dce2dc"),
+  alterna: argb("#f4f6f4"),
+  banda: argb("#e3ece5"),
+  campo: argb("#f1f4f1"),
 };
+
+const relleno = (color: string): ExcelJS.Fill => ({ type: "pattern", pattern: "solid", fgColor: { argb: color } });
+const lineaFina: Partial<ExcelJS.Border> = { style: "thin", color: { argb: COLOR.borde } };
+const bordes: Partial<ExcelJS.Borders> = { top: lineaFina, left: lineaFina, bottom: lineaFina, right: lineaFina };
+
+// Horizontal, ajustada al ancho de la página (el alto, las páginas que haga falta).
+function paraImprimir(hoja: ExcelJS.Worksheet, filaTitulos?: number) {
+  hoja.pageSetup = {
+    ...hoja.pageSetup,
+    orientation: "landscape",
+    fitToPage: true,
+    fitToWidth: 1,
+    fitToHeight: 0,
+    horizontalCentered: true,
+    margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.3, footer: 0.3 },
+    ...(filaTitulos ? { printTitlesRow: `${filaTitulos}:${filaTitulos}` } : {}),
+  };
+}
+
+// Pinta la celda de una etapa con su color (el mismo de la pantalla).
+function pintarEtapa(celda: ExcelJS.Cell, etapa: EtapaRace) {
+  celda.fill = relleno(argb(etapasRace[etapa].fondo));
+  celda.font = { bold: true, color: { argb: COLOR.texto } };
+  celda.border = { ...bordes, left: { style: "thick", color: { argb: argb(etapasRace[etapa].color) } } };
+}
 
 const nombresEstado: Record<EstadoPieza, string> = {
   REDACTADA: "Redactada",
@@ -58,32 +94,74 @@ const titulosSeccion: Record<keyof Ficha["secciones"], string> = {
 
 const lineas = (items: string[]) => items.join("\n");
 
-// Hoja en forma de tabla: encabezado en negrita y una fila por elemento.
-function tabla(libro: ExcelJS.Workbook, nombre: string, columnas: Columna[], filas: (string | number)[][]) {
+// Hoja en forma de tabla: encabezado con color y congelado, una fila por
+// elemento, filas alternadas y bordes. Si se indica, la columna de la etapa
+// lleva el color de cada etapa (`etapas[i]` es la etapa de la fila i).
+function tabla(
+  libro: ExcelJS.Workbook,
+  nombre: string,
+  columnas: Columna[],
+  filas: Celda[][],
+  etapas?: { columna: string; valores: EtapaRace[] },
+) {
   const hoja = libro.addWorksheet(nombre);
-  hoja.columns = columnas.map((c) => ({ header: c.titulo, width: c.ancho }));
-  hoja.getRow(1).font = { bold: true };
+  hoja.columns = columnas.map((c) => ({
+    header: c.titulo,
+    key: c.titulo,
+    width: c.ancho,
+    ...(c.fecha ? { style: { numFmt: "dd/mm/yyyy" } } : {}),
+  }));
   hoja.views = [{ state: "frozen", ySplit: 1 }];
   hoja.addRows(filas);
-  hoja.eachRow((fila) => {
+
+  hoja.eachRow((fila, n) => {
     fila.alignment = { vertical: "top", wrapText: true };
+    for (let c = 1; c <= columnas.length; c++) {
+      const celda = fila.getCell(c);
+      celda.border = bordes;
+      if (n === 1) {
+        celda.fill = relleno(COLOR.principal);
+        celda.font = { bold: true, color: { argb: COLOR.textoClaro } };
+        celda.alignment = { vertical: "middle", wrapText: true };
+      } else if (n % 2 === 1) {
+        celda.fill = relleno(COLOR.alterna);
+      }
+    }
   });
+  hoja.getRow(1).height = 32;
+
+  if (etapas) {
+    const columna = hoja.getColumn(etapas.columna).number;
+    etapas.valores.forEach((etapa, i) => pintarEtapa(hoja.getRow(i + 2).getCell(columna), etapa));
+  }
+  paraImprimir(hoja, 1);
   return hoja;
 }
 
-// Hoja en forma de ficha: un título por bloque y debajo sus pares campo-valor.
+// Hoja en forma de ficha: un título por bloque, en una banda de color, y
+// debajo sus pares campo-valor con bordes.
 function bloques(libro: ExcelJS.Workbook, nombre: string, items: { titulo: string; campos: [string, string][] }[]) {
   const hoja = libro.addWorksheet(nombre);
-  hoja.columns = [{ width: 24 }, { width: 90 }];
+  hoja.columns = [{ width: 24 }, { width: 100 }];
   for (const item of items) {
-    hoja.addRow([item.titulo]).font = { bold: true, size: 13 };
+    const titulo = hoja.addRow([item.titulo]);
+    hoja.mergeCells(titulo.number, 1, titulo.number, 2);
+    titulo.height = 24;
+    const celdaTitulo = titulo.getCell(1);
+    celdaTitulo.font = { bold: true, size: 13, color: { argb: COLOR.textoClaro } };
+    celdaTitulo.fill = relleno(COLOR.principal);
+    celdaTitulo.alignment = { vertical: "middle" };
     for (const [campo, valor] of item.campos) {
       const fila = hoja.addRow([campo, valor]);
-      fila.getCell(1).font = { bold: true };
       fila.alignment = { vertical: "top", wrapText: true };
+      fila.getCell(1).font = { bold: true };
+      fila.getCell(1).fill = relleno(COLOR.campo);
+      fila.getCell(1).border = bordes;
+      fila.getCell(2).border = bordes;
     }
     hoja.addRow([]);
   }
+  paraImprimir(hoja);
   return hoja;
 }
 
@@ -144,7 +222,8 @@ export function hojaEmbudo(libro: ExcelJS.Workbook, etapas: EtapaEmbudo[]): void
       { titulo: "Qué se busca", ancho: 60 },
       { titulo: "Pilares", ancho: 30 },
     ],
-    etapas.map((e) => [nombresEtapa[e.etapa], e.semanaInicio, e.semanaFin, e.peso, e.queSeBusca, lineas(e.pilares)]),
+    etapas.map((e) => [nombresEtapa(e.etapa), e.semanaInicio, e.semanaFin, e.peso, e.queSeBusca, lineas(e.pilares)]),
+    { columna: "Etapa", valores: etapas.map((e) => e.etapa) },
   );
 }
 
@@ -161,22 +240,29 @@ export function hojaControl(libro: ExcelJS.Workbook, etapas: EtapaEmbudo[]): voi
       { titulo: "Frecuencia de revisión", ancho: 22 },
     ],
     etapas.map((e) => [
-      nombresEtapa[e.etapa],
+      nombresEtapa(e.etapa),
       e.indicador.nombre,
       e.indicador.meta,
       e.indicador.herramienta,
       e.indicador.frecuenciaRevision,
     ]),
+    { columna: "Etapa", valores: etapas.map((e) => e.etapa) },
   );
 }
 
 // --- Calendario ---------------------------------------------------------------
 
+// La fecha ya calculada por el dominio (AAAA-MM-DD), como celda de fecha de
+// Excel. A medianoche UTC, que es como ExcelJS la convierte a número de serie.
+function comoFecha(iso: string | null): Date | string {
+  return iso ? new Date(`${iso}T00:00:00Z`) : "";
+}
+
 // RN-47: una fila por pieza. RN-62: con fecha, la de inicio de cada semana.
 export function hojaCalendario(libro: ExcelJS.Workbook, filas: FilaExcel[], conFecha: boolean): void {
   const columnas: Columna[] = [
     { titulo: "Semana", ancho: 8 },
-    ...(conFecha ? [{ titulo: "Inicio de semana", ancho: 14 }] : []),
+    ...(conFecha ? [{ titulo: "Inicio de semana", ancho: 14, fecha: true }] : []),
     { titulo: "Etapa", ancho: 14 },
     { titulo: "Pilar", ancho: 20 },
     { titulo: "Persona", ancho: 25 },
@@ -192,8 +278,8 @@ export function hojaCalendario(libro: ExcelJS.Workbook, filas: FilaExcel[], conF
     columnas,
     filas.map((f) => [
       f.semana,
-      ...(conFecha ? [f.inicioSemana ?? ""] : []),
-      nombresEtapa[f.etapa],
+      ...(conFecha ? [comoFecha(f.inicioSemana)] : []),
+      nombresEtapa(f.etapa),
       f.pilar,
       f.persona,
       f.canal,
@@ -202,6 +288,7 @@ export function hojaCalendario(libro: ExcelJS.Workbook, filas: FilaExcel[], conF
       f.objetivo,
       f.llamadoAccion,
     ]),
+    { columna: "Etapa", valores: filas.map((f) => f.etapa) },
   );
 }
 
@@ -240,11 +327,11 @@ const columnasPieza: Columna[] = [
   { titulo: "Campos del formato", ancho: 45 },
 ];
 
-function celdasPieza(numero: number, fila: FilaCalendario, pieza: Pieza | null): (string | number)[] {
+function celdasPieza(numero: number, fila: FilaCalendario, pieza: Pieza | null): Celda[] {
   return [
     numero,
     fila.semana,
-    nombresEtapa[fila.etapa],
+    nombresEtapa(fila.etapa),
     fila.persona,
     fila.canal,
     fila.formato,
@@ -264,6 +351,7 @@ export function hojaMuestra(libro: ExcelJS.Workbook, muestra: MuestraExcel[]): v
     "Muestra",
     columnasPieza,
     muestra.map((m) => celdasPieza(m.numero, m.fila, m.pieza)),
+    { columna: "Etapa", valores: muestra.map((m) => m.fila.etapa) },
   );
 }
 
@@ -291,5 +379,6 @@ export function hojaPiezas(libro: ExcelJS.Workbook, piezas: PiezaExcel[]): void 
       nombresEstado[p.estado],
       resultadoChequeo(p.chequeo),
     ]),
+    { columna: "Etapa", valores: piezas.map((p) => p.fila.etapa) },
   );
 }

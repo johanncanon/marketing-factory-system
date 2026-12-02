@@ -12,7 +12,9 @@ import {
   PromptInputTextarea,
   PromptInputTools,
 } from "@/components/ai-elements/prompt-input";
-import { Suggestion, Suggestions } from "@/components/ai-elements/suggestion";
+import { Suggestion } from "@/components/ai-elements/suggestion";
+import { CircleCheckIcon } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Continuar } from "./continuar";
 import { Proposito, type PropositoVista } from "./proposito";
@@ -44,6 +46,12 @@ type Turno = {
 };
 
 const MS_REVISAR_GENERANDO = 3000;
+
+// Rebanada 7: la pregunta es lo que lee el dueño; va más grande que el resto.
+const claseSegunRol = {
+  pregunta: "max-w-[68ch] text-lg break-words",
+  respuesta: "max-w-[68ch] text-base break-words",
+};
 
 // Lee la respuesta NDJSON y entrega cada evento apenas llega su línea.
 export async function leerEventos<E>(respuesta: Response, alRecibir: (e: E) => void) {
@@ -167,31 +175,35 @@ export function Chat(p: {
       <div className="flex flex-col gap-4">
         {p.mensajes.map((m) => (
           <Message key={m.id} from={m.rol === "ASISTENTE" ? "assistant" : "user"}>
-            <MessageContent>
+            <MessageContent className={m.rol === "ASISTENTE" ? claseSegunRol.pregunta : claseSegunRol.respuesta}>
               <p className="whitespace-pre-wrap">{m.texto}</p>
             </MessageContent>
           </Message>
         ))}
         {enCurso?.respuesta ? (
           <Message from="user">
-            <MessageContent>
+            <MessageContent className={claseSegunRol.respuesta}>
               <p className="whitespace-pre-wrap">{enCurso.respuesta}</p>
             </MessageContent>
           </Message>
         ) : null}
         {/* RN-15: aviso neutro, sin tú ni usted. */}
         {enCurso?.anotando ? (
-          <p className="text-sm text-muted-foreground">Anotando la respuesta…</p>
+          <p className="text-sm text-muted-foreground" role="status">
+            Anotando la respuesta…
+          </p>
         ) : null}
         {preguntaEnCurso ? (
           <Message from="assistant">
-            <MessageContent>
+            <MessageContent className={claseSegunRol.pregunta}>
               <p>{preguntaEnCurso}</p>
             </MessageContent>
           </Message>
         ) : null}
         {p.espera === "GENERANDO" && !enCurso ? (
-          <p className="text-sm text-muted-foreground">Preparando la pregunta…</p>
+          <p className="text-sm text-muted-foreground" role="status">
+            Preparando la pregunta…
+          </p>
         ) : null}
       </div>
 
@@ -201,7 +213,11 @@ export function Chat(p: {
         </p>
       ) : null}
 
-      {error ? <p className="text-sm text-red-600">Error: {error}</p> : null}
+      {error ? (
+        <Alert variant="destructive">
+          <AlertDescription>Error: {error}</AlertDescription>
+        </Alert>
+      ) : null}
       {/* RN-23: la respuesta ya está guardada; solo falta la pregunta. */}
       {p.espera === "REINTENTAR" && !ocupado && !enCurso ? (
         <div>
@@ -212,7 +228,10 @@ export function Chat(p: {
       ) : null}
 
       {cerrada ? (
-        <p className="rounded border bg-muted px-4 py-3 font-medium">{p.nombreFase} completa</p>
+        <Alert variant="bien">
+          <CircleCheckIcon />
+          <AlertTitle className="text-base">{p.nombreFase} completa</AlertTitle>
+        </Alert>
       ) : null}
       {/* RN-17: si la fase acaba de cerrar, el borrador se redacta en vivo. */}
       {cerrada ? (
@@ -229,15 +248,25 @@ export function Chat(p: {
         <Continuar proyectoId={p.proyectoId} nombreSiguiente={p.continuarCon} />
       ) : null}
       {cerrada && p.completa ? (
-        <p className="rounded border bg-muted px-4 py-3 font-medium">Entrevista completa</p>
+        <Alert variant="bien">
+          <CircleCheckIcon />
+          <AlertTitle className="text-base">Entrevista completa</AlertTitle>
+        </Alert>
       ) : null}
 
       {sugerencias.length > 0 && puedeResponder ? (
-        <Suggestions>
+        // Las sugerencias se parten en varias líneas: así se leen completas.
+        <div className="flex flex-wrap gap-2">
           {sugerencias.map((s, i) => (
-            <Suggestion key={s} suggestion={s} onClick={() => usarSugerencia(s, i)} />
+            <Suggestion
+              key={s}
+              suggestion={s}
+              size="default"
+              className="h-auto min-h-9 py-1.5 text-left text-base whitespace-normal"
+              onClick={() => usarSugerencia(s, i)}
+            />
           ))}
-        </Suggestions>
+        </div>
       ) : null}
 
       {/* RN-13: Enter envía y Shift+Enter hace salto de línea. */}
@@ -247,6 +276,7 @@ export function Chat(p: {
             value={texto}
             onChange={(e) => setTexto(e.currentTarget.value)}
             placeholder="Respuesta del dueño…"
+            className="text-base"
             disabled={!puedeResponder}
           />
         </PromptInputBody>
@@ -255,6 +285,7 @@ export function Chat(p: {
             {/* RN-12: siempre a mano. */}
             <PromptInputButton
               variant="outline"
+              size="sm"
               disabled={!puedeResponder}
               onClick={() => void correr({ tipo: "noSe" }, "No sé")}
             >
@@ -262,6 +293,7 @@ export function Chat(p: {
             </PromptInputButton>
           </PromptInputTools>
           <PromptInputSubmit
+            aria-label="Enviar respuesta"
             disabled={!puedeResponder || !texto.trim()}
             status={ocupado ? "submitted" : undefined}
           />

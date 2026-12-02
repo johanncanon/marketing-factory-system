@@ -1,83 +1,48 @@
-import type { FormatoPieza, Parcial, Pieza } from "@/src/servicios/plan";
+import type { Parcial, Pieza } from "@/src/servicios/plan";
+import { vistaFormato } from "./formato-pieza";
+import { ConCitas, TextoPieza } from "./texto-pieza";
 
-// Vista legible de una pieza redactada (RN-51): la parte común y los campos
-// de su tipo de formato. Acepta contenido parcial mientras llega.
+// Vista de una pieza redactada (RN-51), abierta. Rebanada 7: el mensaje a la
+// izquierda, en el orden en que lo lee el público (gancho, cuerpo, CTA y
+// hashtags), y a la derecha la vista previa de su formato. La idea central va
+// en el resumen de la pieza. Acepta contenido parcial mientras llega.
 
-function Lista(p: { titulo: string; items?: (string | undefined)[] }) {
-  const items = (p.items ?? []).filter((x) => x !== undefined);
-  if (items.length === 0) return null;
-  return (
-    <div>
-      <p className="text-xs font-medium text-muted-foreground">{p.titulo}</p>
-      <ol className="list-decimal pl-5">
-        {items.map((x, i) => (
-          <li key={i}>{x}</li>
-        ))}
-      </ol>
-    </div>
-  );
-}
-
-function Campo(p: { titulo: string; valor?: string | number }) {
-  if (p.valor === undefined || p.valor === "") return null;
-  return (
-    <p>
-      <span className="text-xs font-medium text-muted-foreground">{p.titulo}: </span>
-      {p.valor}
-    </p>
-  );
-}
-
-function CamposFormato(p: { formato: Parcial<FormatoPieza> }) {
-  const f = p.formato;
-  switch (f.tipo) {
-    case "CARRUSEL":
-      return <Lista titulo="Diapositivas" items={f.diapositivas} />;
-    case "VIDEO":
-      return (
-        <>
-          <Lista titulo="Escenas" items={f.escenas} />
-          <Campo titulo="Duración (segundos)" valor={f.duracionSegundos} />
-        </>
-      );
-    case "IMAGEN":
-      return <Campo titulo="Texto en la imagen" valor={f.textoEnImagen} />;
-    case "CORREO":
-      return (
-        <>
-          <Campo titulo="Asunto" valor={f.asunto} />
-          <Campo titulo="Preencabezado" valor={f.preencabezado} />
-        </>
-      );
-    case "BLOG":
-      return (
-        <>
-          <Campo titulo="Título" valor={f.titulo} />
-          <Campo titulo="Palabras clave" valor={f.palabrasClave?.join(", ")} />
-          <Lista titulo="Subtítulos" items={f.subtitulos} />
-        </>
-      );
-    default:
-      return null;
-  }
-}
-
-export function VistaPieza(p: { pieza: Parcial<Pieza>; origen?: string[] }) {
+// `canal` y `formatoPlan`: la red y el formato del calendario, para que la
+// vista previa diga lo mismo que el encabezado de la pieza.
+export function VistaPieza(p: { pieza: Parcial<Pieza>; canal?: string; formatoPlan?: string }) {
   const { pieza } = p;
+  const hashtags = (pieza.hashtags ?? []).filter((h): h is string => Boolean(h));
+  const formato = vistaFormato(pieza.formato, { canal: p.canal, formatoPlan: p.formatoPlan });
+  const conFormato = formato !== null;
+
   return (
-    <div className="flex flex-col gap-1.5 text-sm">
-      {pieza.formato?.tipo ? (
-        <span className="w-fit rounded bg-muted px-2 py-0.5 text-xs">{pieza.formato.tipo}</span>
-      ) : null}
-      <Campo titulo="Idea central" valor={pieza.ideaCentral} />
-      {pieza.gancho ? <p className="font-medium">{pieza.gancho}</p> : null}
-      {pieza.cuerpo ? <p className="whitespace-pre-line">{pieza.cuerpo}</p> : null}
-      {pieza.formato ? <CamposFormato formato={pieza.formato} /> : null}
-      <Campo titulo="CTA" valor={pieza.cta} />
-      <Campo titulo="Hashtags" valor={pieza.hashtags?.filter((h) => h !== undefined).join(" ")} />
-      {p.origen && p.origen.length > 0 ? (
-        <p className="text-xs text-muted-foreground">Origen: {p.origen.join(", ")}</p>
-      ) : null}
+    <div className={conFormato ? "grid grid-cols-[minmax(0,1fr)_20rem] gap-8" : "flex flex-col"}>
+      <div className="flex min-w-0 flex-col gap-4">
+        {pieza.gancho ? (
+          <p className="text-xl font-semibold text-balance">
+            <ConCitas texto={pieza.gancho} />
+          </p>
+        ) : null}
+        {pieza.cuerpo ? <TextoPieza texto={pieza.cuerpo} /> : null}
+        {pieza.cta ? (
+          <div className="flex max-w-[65ch] flex-col gap-0.5 rounded-lg border-l-4 border-primary bg-accent px-4 py-3">
+            <span className="text-sm font-semibold text-muted-foreground">Llamado a la acción</span>
+            <span className="font-medium">
+              <ConCitas texto={pieza.cta} />
+            </span>
+          </div>
+        ) : null}
+        {hashtags.length > 0 ? (
+          <ul className="flex flex-wrap gap-1.5" aria-label="Hashtags">
+            {hashtags.map((h) => (
+              <li key={h} className="rounded-full bg-muted px-2.5 py-0.5 text-sm text-muted-foreground">
+                {h}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+      {conFormato ? <div className="min-w-0">{formato}</div> : null}
     </div>
   );
 }
