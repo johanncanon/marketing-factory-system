@@ -1,6 +1,6 @@
 # Plan de construcción por rebanadas
 
-*Versión 1.3 · 23 de noviembre de 2026 · Rebanada 1 dividida en 1a y 1b, con sus reglas cerradas*
+*Versión 1.4 · 3 de diciembre de 2026 · Rebanadas 8 a 11 (calidad del copy) reemplazan a la antigua 8*
 
 **Principio:** primero los cimientos técnicos (rebanadas 0a, 0b y 0c), sin lógica de negocio. Después, una rebanada de negocio a la vez. Antes de cada rebanada de negocio se cierran sus reglas en `docs/reglas-de-negocio.md`.
 
@@ -89,22 +89,21 @@ Las carpetas `.claude/skills/` y `.claude/settings.json` se guardan en git. Así
 | 0c | Tubería de streaming (laboratorio) | Ninguna | Hecha |
 | 1a | Motor de la entrevista de Situación. Prompt en `docs/prompts/rebanada-1a.md` | Cerradas: RN-04, 12, 14, 15, 16, 20, 22, 23, 74, más `docs/guiones/situacion.md` | Hecha |
 | 1b | Pantalla de la entrevista de Situación. Prompt en `docs/prompts/rebanada-1b.md` | Cerradas: RN-05, 06, 13, 24 | Hecha |
-| 2 | Cierre de fase y propósito refinado | RN-16 a RN-19 | Por diseñar |
+| 2 | Cierre de fase y propósito refinado (se construyó junto con la 3) | RN-16 a RN-19 | Hecha |
 | 3 | Las otras 5 fases | RN-12, RN-21, RN-22 y RN-25, más el guion y el catálogo de las otras 5 fases | Hecha |
 | — | Matriz y ronda de huecos | RN-30 a RN-35 | Aplazada |
 | 4 | Fase 2, capas 1 a 4, e indicadores de Control | Cerradas: RN-42 a RN-48 y RN-57 | Hecha |
 | 5 | Muestras, lotes, chequeo y reescritura. Prompt en `docs/prompts/rebanada-5.md` | Cerradas: RN-49 a RN-53 y RN-55 | Hecha |
 | 6 | Excel por módulos. Prompt en `docs/prompts/rebanada-6.md` | Cerradas: RN-60 a RN-62 | Hecha |
-| 7 | Pulido visual con `frontend-design`, `shadcn` y `web-design-guidelines`. Prompt en `docs/prompts/rebanada-7.md` | Cerradas: RN-06 (sin cambios) | Por construir |
-| 8 | App en Docker, restauración de copias y prueba completa | Ninguna nueva | Por diseñar |
+| 7 | Pulido visual con `frontend-design`, `shadcn` y `web-design-guidelines`. Prompt en `docs/prompts/rebanada-7.md` | Cerradas: RN-06 (sin cambios) | Hecha |
+| 8 | Voz de marca. Prompt en `docs/prompts/rebanada-8.md` | Cerradas: RN-49, RN-55, RN-57 y RN-58 | Construida, por verificar |
+| 9 | Del dolor a la pieza: el dolor del cliente como fundamento. Prompt en `docs/prompts/rebanada-9.md` | Por cerrar: RN-45, RN-47, RN-51, RN-57, RN-61, RN-63 (ya decidida), la regla nueva de cobertura de dolores y las claves nuevas del guion de Situación | Por construir |
+| 10 | Redactor por pieza y API de lotes. Prompt en `docs/prompts/rebanada-10.md` | Por cerrar: RN-50, RN-70 y la frase "más capaz que el modelo que redacta" de RN-52 | Por construir |
+| 11 | Chequeo con estándar. Prompt en `docs/prompts/rebanada-11.md` | Por cerrar: RN-52, RN-53 y RN-63 (decidida: extensión por formato) | Por construir |
 
-**Notas para la rebanada 8** (rescatadas del documento original):
+**Rebanadas 8 a 11 (calidad del copy).** El Excel de Software Factory (36 piezas, commit `74ed428`) no se podía publicar ni usar para generar imágenes. Las cuatro rebanadas atacan las causas en este orden, que no se cambia: 8 → 9 → 10 → 11. La 9 depende de la 8; la 10 y la 11 dependen de la 8 y la 9. La 9 ahora incluye también la fuente de los dolores: se preguntan en la entrevista y pasan por la ficha, las buyer personas y el embudo hasta el calendario. La antigua rebanada 8 (app en Docker, restauración de copias y prueba completa) sale del plan; sus notas pasaron a `notas/mejoras.md` (nota 12).
 
-- La imagen de la app usa el modo `standalone` de Next.js.
-- La imagen base de Node es tipo `slim`, no `alpine`, porque Prisma da menos problemas.
-- Las migraciones corren al arrancar.
-- La llave va en `.env` y nunca dentro de la imagen.
-- Un solo `docker compose` levanta la app y la base de datos.
+**Pendiente, sin rebanada:** preguntar en la entrevista por la experiencia real del dueño y sumarla a `clavesPaqueteRedactor`. Sin hechos propios, el texto no puede sonar genuino (nota 11 de `notas/mejoras.md`).
 
 ## 6. Prompts de los cimientos
 

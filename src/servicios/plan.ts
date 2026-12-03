@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { listarDatosProyecto } from "@/src/bd/datos-estructurados";
 import {
+  actualizarContenido,
   aprobarEntregable,
   guardarBorrador,
   listarEntregables,
@@ -13,7 +14,14 @@ import { obtenerProyecto } from "@/src/bd/proyectos";
 import { catalogo } from "@/src/config/catalogo";
 import { nombresFase } from "@/src/config/guiones";
 import { validarEsqueleto } from "@/src/dominio/calendario";
-import { esSecuencial, etapasActivas, validarEmbudo } from "@/src/dominio/embudo";
+import {
+  avisosQueSeBusca,
+  esSecuencial,
+  etapasActivas,
+  puedeEditarQueSeBusca,
+  validarEmbudo,
+  type AvisoQueSeBusca,
+} from "@/src/dominio/embudo";
 import { datosVigentes } from "@/src/dominio/entrevista";
 import { piezasPorRevisar } from "@/src/dominio/chequeo";
 import { entrevistaCompleta, fasesSostac } from "@/src/dominio/fases";
@@ -21,7 +29,9 @@ import {
   clavesPaqueteRedactor,
   combinacionesMuestra,
   filasPorRedactar,
+  frasesProhibidasEnPiezas,
   mesDeSemana,
+  problemasVozTonoMarca,
   puedeRedactar,
   validarMuestra,
   type EstadoPieza,
@@ -39,14 +49,23 @@ import {
   type ParametrosPlan,
 } from "@/src/dominio/plan";
 import type { DatoGuardado } from "@/src/dominio/tipos";
-import { esquemaEmbudo, type Embudo, type EtapaEmbudo } from "@/src/ia/esquemas/plan-embudo";
+import {
+  esquemaEmbudo,
+  esquemaQueSeBusca,
+  type Embudo,
+  type EtapaEmbudo,
+  type QueSeBusca,
+} from "@/src/ia/esquemas/plan-embudo";
 import { esquemaEsqueleto, type Esqueleto, type FilaCalendario } from "@/src/ia/esquemas/plan-esqueleto";
 import { esquemaFicha, type Ficha } from "@/src/ia/esquemas/plan-ficha";
 import { esquemaPersonas, type Persona, type Personas } from "@/src/ia/esquemas/plan-personas";
 import {
   esquemaMuestra,
   esquemaPieza,
+  esquemaPiezasMuestra,
+  esquemaVozTonoMarca,
   type FormatoPieza,
+  type VozTonoMarca,
   type Lote,
   type Muestra,
   type Pieza,
@@ -58,6 +77,7 @@ import * as promptEsqueleto from "@/src/ia/prompts/plan-esqueleto";
 import * as promptFicha from "@/src/ia/prompts/plan-ficha";
 import * as promptMuestras from "@/src/ia/prompts/plan-muestras";
 import * as promptPersonas from "@/src/ia/prompts/plan-personas";
+import * as promptVozTonoMarca from "@/src/ia/prompts/plan-voz-tono-marca";
 import type { IdTarea } from "@/src/ia/tareas";
 import { faseEnCurso } from "./entrevista";
 
@@ -75,11 +95,14 @@ export type {
   Ficha,
   FilaCalendario,
   FormatoPieza,
+  VozTonoMarca,
   Lote,
   Muestra,
   Persona,
   Personas,
   Pieza,
+  QueSeBusca,
+  AvisoQueSeBusca,
 };
 
 // Contenido a medio llegar, mientras se genera.
@@ -106,6 +129,8 @@ const esquemas: Record<CapaEntregable, z.ZodType> = {
 };
 
 const CLAVE_FECHA_INICIO = "accion.fechaInicio";
+// RN-49: origen de un campo de la voz y tono de marca que sale de la ficha aprobada.
+const ORIGEN_FICHA = "ficha";
 // Cuántos problemas de validación se muestran en el error.
 const MAX_PROBLEMAS = 5;
 
@@ -169,6 +194,10 @@ export type CapaVista = {
   puedeAprobar: boolean;
   // RN-45 y RN-47: datos de la entrevista que faltan para generarla.
   faltan: string[];
+  // RN-59: partes de "qué se busca" con tono de guion (solo el embudo).
+  avisos: AvisoQueSeBusca[];
+  // RN-44: "qué se busca" se edita a mano mientras el embudo es borrador.
+  puedeEditar: boolean;
 };
 
 // Una fila del esqueleto con su pieza, si ya se redactó (RN-50 y RN-54).
@@ -283,11 +312,15 @@ export async function estadoPlan(proyectoId: string): Promise<EstadoPlan> {
     capas: capasPlan.map((capa) => {
       const guardado = guardados.find((g) => g.capa === capa);
       const faltan = faltantes(capa, vigentes);
+      const contenido = leerContenido(capa, guardados);
+      const embudo = capa === "EMBUDO" ? (contenido as Embudo | null) : null;
       return {
         capa,
         nombre: nombresCapa[capa],
         estado: guardado?.estado ?? null,
-        contenido: leerContenido(capa, guardados),
+        contenido,
+        avisos: embudo ? avisosQueSeBusca(embudo.etapas) : [],
+        puedeEditar: embudo !== null && puedeEditarQueSeBusca(guardado?.estado ?? null),
         instruccion: guardado?.instruccion ?? null,
         puedeGenerar:
           faltan.length === 0 && puedeGenerarCapa({ capa, entrevistaCompleta: completa, estados }),
@@ -430,38 +463,174 @@ export function filaPedidoDe(fila: FilaCalendario, indiceFila: number): FilaPedi
   return { numero: indiceFila + 1, ...fila };
 }
 
-// RN-49: la muestra sale de la ficha, las personas y el esqueleto aprobados,
-// más los datos de la marca. Una pieza por combinación de canal y formato,
-// escrita sobre la primera fila de esa combinación.
-function llamadaMuestra(
+// Lo que devuelve una generación antes de guardarse: el flujo de parciales y
+// el valor ya validado con las reglas del dominio.
+type Ejecucion = {
+  flujo: AsyncIterable<unknown>;
+  valor: Promise<object>;
+};
+
+// Una sola llamada a la IA, validada con las reglas de su capa.
+async function ejecutarLlamada(proyectoId: string, llamada: Llamada, nombre: string): Promise<Ejecucion> {
+  const r = await transmitirEstructurado({
+    tarea: llamada.tarea,
+    proyectoId,
+    versionPrompt: llamada.versionPrompt,
+    esquema: llamada.esquema,
+    // Se genera pocas veces por proyecto: el caché no compensa su sobrecosto.
+    marcarCache: false,
+    ...llamada.prompt,
+  });
+  const valor = r.resultado.then(({ valor }) => {
+    // RN-45 y RN-47: si no cumple las reglas del dominio, no se guarda.
+    const problemas = llamada.validar(valor);
+    if (problemas.length > 0) throw errorDeValidacion(nombre, problemas);
+    return valor;
+  });
+  return { flujo: r.flujo, valor };
+}
+
+// Une los parciales de varias llamadas en un solo flujo. Guarda solo el
+// último parcial: cada uno trae todo lo que ha llegado hasta ese momento.
+function crearCanal(): { enviar: (valor: unknown) => void; cerrar: () => void; flujo: AsyncIterable<unknown> } {
+  const estado: { pendiente: { valor: unknown } | null; cerrado: boolean; despertar: (() => void) | null } = {
+    pendiente: null,
+    cerrado: false,
+    despertar: null,
+  };
+  const avisar = () => {
+    estado.despertar?.();
+    estado.despertar = null;
+  };
+  async function* flujo() {
+    while (true) {
+      const pendiente = estado.pendiente;
+      if (pendiente) {
+        estado.pendiente = null;
+        yield pendiente.valor;
+        continue;
+      }
+      if (estado.cerrado) return;
+      await new Promise<void>((despertar) => {
+        estado.despertar = despertar;
+      });
+    }
+  }
+  return {
+    enviar: (valor) => {
+      estado.pendiente = { valor };
+      avisar();
+    },
+    cerrar: () => {
+      estado.cerrado = true;
+      avisar();
+    },
+    flujo: flujo(),
+  };
+}
+
+// Pasa los parciales de una llamada al canal. Si el flujo falla, el error
+// llega por el resultado de la llamada.
+async function reenviar(flujo: AsyncIterable<unknown>, enviar: (parcial: unknown) => void): Promise<void> {
+  try {
+    for await (const parcial of flujo) enviar(parcial);
+  } catch {
+    // El resultado de la llamada trae el error.
+  }
+}
+
+// RN-49 y RN-55: la muestra sale de la ficha, las buyer personas y el
+// esqueleto aprobados, más los datos de la marca, en dos llamadas (en una
+// sola, el esquema era tan grande que la API no lo compilaba):
+// 1. plan.vozTonoMarca escribe la voz y tono de marca. Si no cumple (cita un
+//    dato ajeno o le falta el ajuste de una buyer persona), se detiene aquí.
+// 2. plan.muestras escribe una pieza por combinación de canal y formato, sobre
+//    la primera fila de cada una, con esa voz y tono en el prompt. Ninguna
+//    pieza usa sus frases prohibidas.
+async function ejecutarMuestra(
+  proyectoId: string,
   guardados: EntregableGuardado[],
   vigentes: Record<string, DatoGuardado>,
   regeneracion: Regeneracion,
-): Llamada {
+): Promise<Ejecucion> {
+  const ficha = aprobada("FICHA", guardados, esquemaFicha);
+  const personas = aprobada("PERSONAS", guardados, esquemaPersonas);
   const esqueleto = aprobada("ESQUELETO", guardados, esquemaEsqueleto);
   const combinaciones = combinacionesMuestra(esqueleto.filas);
-  return {
-    tarea: "plan.muestras",
-    versionPrompt: `${promptMuestras.id}@${promptMuestras.version}`,
-    esquema: esquemaMuestra,
-    prompt: promptMuestras.armarPrompt({
-      ficha: aprobada("FICHA", guardados, esquemaFicha),
-      personas: aprobada("PERSONAS", guardados, esquemaPersonas),
-      datosMarca: datosMarcaDe(vigentes),
-      filas: combinaciones.map((i) => filaPedidoDe(esqueleto.filas[i], i)),
-      regeneracion,
+  const datosMarca = datosMarcaDe(vigentes);
+  const origenes = [...datosMarca.map((d) => d.clave), ORIGEN_FICHA];
+  // RN-44: cada llamada corrige su propia parte de la versión anterior.
+  const anterior = regeneracion.anterior as Muestra | null;
+  const canal = crearCanal();
+
+  const primera = await transmitirEstructurado({
+    tarea: "plan.vozTonoMarca",
+    proyectoId,
+    versionPrompt: `${promptVozTonoMarca.id}@${promptVozTonoMarca.version}`,
+    esquema: esquemaVozTonoMarca,
+    marcarCache: false,
+    ...promptVozTonoMarca.armarPrompt({
+      ficha,
+      personas,
+      datosMarca,
+      regeneracion: { anterior: anterior?.vozTonoMarca ?? null, instruccion: regeneracion.instruccion },
     }),
-    validar: (valor) =>
-      validarMuestra(
-        (valor as Muestra).piezas.map((p) => p.fila - 1),
+  });
+  const reenvioPrimera = reenviar(primera.flujo, (parcial) => canal.enviar({ vozTonoMarca: parcial }));
+
+  const valor = (async (): Promise<Muestra> => {
+    const { valor: vozTonoMarca } = await primera.resultado;
+    await reenvioPrimera;
+    const problemasVoz = problemasVozTonoMarca(
+      vozTonoMarca,
+      origenes,
+      personas.personas.map((x) => x.nombre),
+    );
+    if (problemasVoz.length > 0) throw errorDeValidacion("La voz y tono de marca", problemasVoz);
+    canal.enviar({ vozTonoMarca });
+
+    const segunda = await transmitirEstructurado({
+      tarea: "plan.muestras",
+      proyectoId,
+      versionPrompt: `${promptMuestras.id}@${promptMuestras.version}`,
+      esquema: esquemaPiezasMuestra,
+      marcarCache: false,
+      ...promptMuestras.armarPrompt({
+        ficha,
+        personas,
+        datosMarca,
+        vozTonoMarca,
+        filas: combinaciones.map((i) => filaPedidoDe(esqueleto.filas[i], i)),
+        regeneracion: {
+          anterior: anterior ? { piezas: anterior.piezas } : null,
+          instruccion: regeneracion.instruccion,
+        },
+      }),
+    });
+    const reenvioSegunda = reenviar(segunda.flujo, (parcial) =>
+      canal.enviar({ vozTonoMarca, ...(parcial as object) }),
+    );
+    const { valor: piezas } = await segunda.resultado;
+    await reenvioSegunda;
+    const muestra: Muestra = { vozTonoMarca, piezas: piezas.piezas };
+    const problemas = [
+      ...validarMuestra(
+        muestra.piezas.map((p) => p.fila - 1),
         combinaciones,
       ),
-  };
+      ...frasesProhibidasEnPiezas(muestra.piezas, vozTonoMarca.prohibido),
+    ];
+    if (problemas.length > 0) throw errorDeValidacion(nombresCapa.MUESTRA, problemas);
+    return muestra;
+  })();
+  valor.then(canal.cerrar, canal.cerrar);
+  return { flujo: canal.flujo, valor };
 }
 
 async function prepararLlamada(
   proyectoId: string,
-  capa: CapaEntregable,
+  // La muestra va en dos llamadas: ver ejecutarMuestra.
+  capa: Exclude<CapaEntregable, "MUESTRA">,
   guardados: EntregableGuardado[],
   vigentes: Record<string, DatoGuardado>,
   regeneracion: Regeneracion,
@@ -485,8 +654,6 @@ async function prepararLlamada(
       return llamadaEmbudo(guardados, parametros, regeneracion);
     case "ESQUELETO":
       return llamadaEsqueleto(guardados, parametros, fechaInicioDe(vigentes), regeneracion);
-    case "MUESTRA":
-      return llamadaMuestra(guardados, vigentes, regeneracion);
   }
 }
 
@@ -530,22 +697,16 @@ export async function generarCapa(
 
   const limpia = instruccion?.trim() || null;
   const regeneracion: Regeneracion = { anterior: leerContenido(capa, guardados), instruccion: limpia };
-  const llamada = await prepararLlamada(proyectoId, capa, guardados, vigentes, regeneracion);
+  const ejecucion =
+    capa === "MUESTRA"
+      ? await ejecutarMuestra(proyectoId, guardados, vigentes, regeneracion)
+      : await ejecutarLlamada(
+          proyectoId,
+          await prepararLlamada(proyectoId, capa, guardados, vigentes, regeneracion),
+          nombresCapa[capa],
+        );
 
-  const r = await transmitirEstructurado({
-    tarea: llamada.tarea,
-    proyectoId,
-    versionPrompt: llamada.versionPrompt,
-    esquema: llamada.esquema,
-    // Se genera pocas veces por proyecto: el caché no compensa su sobrecosto.
-    marcarCache: false,
-    ...llamada.prompt,
-  });
-
-  const resultado = r.resultado.then(async ({ valor }) => {
-    // RN-45 y RN-47: si no cumple las reglas del dominio, no se guarda.
-    const problemas = llamada.validar(valor);
-    if (problemas.length > 0) throw errorDeValidacion(nombresCapa[capa], problemas);
+  const resultado = ejecucion.valor.then(async (valor) => {
     // Las capas pudieron cambiar mientras se generaba: se leen de nuevo.
     const actuales = estadosDe(await listarEntregables(proyectoId));
     await guardarBorrador({
@@ -559,7 +720,7 @@ export async function generarCapa(
   // Si nadie espera el resultado (el navegador se fue), se evita el rechazo suelto.
   resultado.catch((error: unknown) => registrarError("la capa no se guardó", error));
 
-  return { flujo: r.flujo, resultado };
+  return { flujo: ejecucion.flujo, resultado };
 }
 
 // Eventos que viajan al navegador, uno por línea (NDJSON).
@@ -617,6 +778,29 @@ export function transmitirGeneracion(generar: () => Promise<Generacion>): Readab
       cancelado = true;
     },
   });
+}
+
+// --- Editar "qué se busca" -------------------------------------------------------
+
+// RN-44 (excepción) y RN-45: el consultor corrige a mano "qué se busca" de
+// una etapa mientras el embudo está en borrador. No cambia el estado ni
+// desactualiza otras capas.
+export async function editarQueSeBusca(
+  proyectoId: string,
+  etapa: EtapaEmbudo["etapa"],
+  partes: QueSeBusca,
+): Promise<void> {
+  const guardado = (await listarEntregables(proyectoId)).find((g) => g.capa === "EMBUDO");
+  if (!puedeEditarQueSeBusca(guardado?.estado ?? null)) {
+    throw new Error("Solo se edita el embudo mientras está en borrador.");
+  }
+  const embudo = esquemaEmbudo.safeParse(guardado?.contenido);
+  if (!embudo.success) throw new Error("El embudo guardado no se puede leer: regenéralo.");
+  const limpias = esquemaQueSeBusca.safeParse(partes);
+  if (!limpias.success) throw new Error("Ninguna parte de qué se busca puede quedar vacía.");
+  if (!embudo.data.etapas.some((e) => e.etapa === etapa)) throw new Error(`El embudo no tiene la etapa ${etapa}.`);
+  const etapas = embudo.data.etapas.map((e) => (e.etapa === etapa ? { ...e, queSeBusca: limpias.data } : e));
+  await actualizarContenido(proyectoId, "EMBUDO", { etapas });
 }
 
 // --- Aprobar ------------------------------------------------------------------

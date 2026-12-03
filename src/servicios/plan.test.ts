@@ -3,7 +3,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { EntregableGuardado } from "@/src/bd/entregables";
 import type { PiezaGuardada } from "@/src/bd/piezas";
-import type { DatoGuardado } from "@/src/dominio/tipos";
+import type { DatoGuardado, EtapaRace } from "@/src/dominio/tipos";
+import { vozTonoMarcaEjemplo } from "@/src/ia/esquemas/plan-pieza.ejemplo";
+import { queSeBuscaEjemplo } from "@/src/ia/esquemas/plan-embudo.ejemplo";
 
 type Respuesta = { valor: object } | { error: Error };
 
@@ -12,7 +14,8 @@ const simulado = vi.hoisted(() => ({
   entregables: [] as EntregableGuardado[],
   datos: [] as DatoGuardado[],
   piezas: [] as PiezaGuardada[],
-  respuesta: null as Respuesta | null,
+  // Una respuesta para todas las llamadas, o una fila: una por llamada.
+  respuesta: null as Respuesta | Respuesta[] | null,
   llamadas: [] as Record<string, unknown>[],
   guardados: [] as Record<string, unknown>[],
 }));
@@ -61,6 +64,9 @@ vi.mock("@/src/bd/entregables", () => ({
       aprobadoEn: null,
     });
   },
+  actualizarContenido: async (_p: string, capa: string, contenido: object) => {
+    simulado.entregables = simulado.entregables.map((e) => (e.capa === capa ? { ...e, contenido } : e));
+  },
   aprobarEntregable: async (_p: string, capa: string, ahora: Date) => {
     simulado.entregables = simulado.entregables.map((e) =>
       e.capa === capa ? { ...e, estado: "APROBADA" as const, aprobadoEn: ahora } : e,
@@ -73,7 +79,7 @@ const consumo = { entrada: 1, salida: 1, escrituraCache: 0, lecturaCache: 0, cos
 vi.mock("@/src/ia/puerta", () => ({
   transmitirEstructurado: async (p: Record<string, unknown>) => {
     simulado.llamadas.push(p);
-    const siguiente = simulado.respuesta;
+    const siguiente = Array.isArray(simulado.respuesta) ? simulado.respuesta.shift() : simulado.respuesta;
     if (!siguiente) throw new Error("No hay respuesta simulada");
     const r: Respuesta = siguiente;
     async function* flujo() {
@@ -85,7 +91,7 @@ vi.mock("@/src/ia/puerta", () => ({
   },
 }));
 
-const { aprobarCapa, estadoPlan, generarCapa, transmitirCapa } = await import("./plan");
+const { aprobarCapa, editarQueSeBusca, estadoPlan, generarCapa, transmitirCapa } = await import("./plan");
 const { ErrorRechazoIa, ErrorRespuestaTruncada } = await import("@/src/ia/errores");
 type EventoPlan = import("./plan").EventoPlan;
 
@@ -111,10 +117,12 @@ const PERSONAS = {
   personas: [
     {
       nombre: "Laura",
-      descripcion: "Estudiante",
+      perfil: "Estudiante",
+      disparador: "Cuando empiezan los exámenes",
       necesidades: ["Un lugar para estudiar"],
       dolores: ["Ruido"],
       objeciones: ["Precio"],
+      criteriosDecision: ["Cercanía"],
       canales: ["Instagram"],
       tono: "Cercano",
     },
@@ -155,7 +163,7 @@ describe("generarCapa", () => {
     expect(eventos.at(0)).toEqual({ tipo: "parcial", contenido: FICHA });
     expect(eventos.at(-1)).toEqual({ tipo: "fin" });
     expect(simulado.entregables).toEqual([entregable("FICHA", "BORRADOR", FICHA)]);
-    expect(simulado.llamadas[0]).toMatchObject({ tarea: "plan.ficha", versionPrompt: "plan.ficha@2" });
+    expect(simulado.llamadas[0]).toMatchObject({ tarea: "plan.ficha", versionPrompt: "plan.ficha@3" });
   });
 
   it("RN-40 y RN-42: el prompt de la ficha recibe los propósitos con sus supuestos y pendientes", async () => {
@@ -194,6 +202,7 @@ describe("generarCapa", () => {
     await (await generarCapa(P, "PERSONAS", null)).resultado;
     const llamada = simulado.llamadas[0] as { tarea: string; sistema: { variable: string } };
     expect(llamada.tarea).toBe("plan.personas");
+    expect(simulado.llamadas[0].versionPrompt).toBe("plan.personas@7");
     expect(llamada.sistema.variable).toContain("Café de origen");
     expect(llamada.sistema.variable).not.toContain("Pendiente: ventas al mes");
   });
@@ -245,12 +254,12 @@ function dato(clave: string, valor: DatoGuardado["valor"], cita = "x"): DatoGuar
 }
 
 const indicador = { nombre: "Mensajes", meta: "20 al mes", herramienta: "Instagram", frecuenciaRevision: "Mensual" };
-const etapaEmbudo = (etapa: string, semana: number, peso: number) => ({
+const etapaEmbudo = (etapa: EtapaRace, semana: number, peso: number) => ({
   etapa,
   semanaInicio: semana,
   semanaFin: semana,
   peso,
-  queSeBusca: "Que lo conozcan",
+  queSeBusca: queSeBuscaEjemplo(),
   pilares: ["Café de origen"],
   indicador,
 });
@@ -297,6 +306,55 @@ describe("embudo y esqueleto", () => {
     expect(llamada.tarea).toBe("plan.embudo");
     expect(llamada.sistema.variable).toContain("Plazo del plan: 4 semanas");
     expect(llamada.sistema.variable).toContain("una tras otra");
+  });
+
+  it("RN-58: las capas siguientes reciben la decisión de compra de cada buyer persona", async () => {
+    simulado.respuesta = { valor: EMBUDO };
+    await (await generarCapa(P, "EMBUDO", null)).resultado;
+    const llamada = simulado.llamadas[0] as { sistema: { variable: string } };
+    expect(llamada.sistema.variable).toContain("Perfil: Estudiante");
+    expect(llamada.sistema.variable).toContain("Disparador: Cuando empiezan los exámenes");
+    expect(llamada.sistema.variable).toContain("Criterios de decisión: Cercanía");
+  });
+
+  it("RN-59: el prompt del embudo pide redacción directa y cálida, sin tono de guion", async () => {
+    simulado.respuesta = { valor: EMBUDO };
+    await (await generarCapa(P, "EMBUDO", null)).resultado;
+    const llamada = simulado.llamadas[0] as { versionPrompt: string; sistema: { estable: string } };
+    expect(llamada.versionPrompt).toBe("plan.embudo@4");
+    expect(llamada.sistema.estable).toContain('Nunca abras una frase con "Que…"');
+    expect(llamada.sistema.estable).toContain("Directo no es seco");
+  });
+
+  it("RN-59: el estado del plan marca las partes de qué se busca con tono de guion", async () => {
+    const conGuion = {
+      etapas: EMBUDO.etapas.map((e, i) =>
+        i === 0 ? { ...e, queSeBusca: queSeBuscaEjemplo({ hacen: "Que pasen a probarlo." }) } : e,
+      ),
+    };
+    simulado.entregables.push(entregable("EMBUDO", "BORRADOR", conGuion));
+    const capa = (await estadoPlan(P)).capas.find((c) => c.capa === "EMBUDO");
+    expect(capa?.avisos).toEqual([{ etapa: EMBUDO.etapas[0].etapa, campo: "hacen" }]);
+    expect(capa?.puedeEditar).toBe(true);
+  });
+
+  it("RN-44: qué se busca se edita a mano en borrador, sin cambiar el estado", async () => {
+    simulado.entregables.push(entregable("EMBUDO", "BORRADOR", EMBUDO));
+    const etapa = EMBUDO.etapas[1].etapa;
+    await editarQueSeBusca(P, etapa, queSeBuscaEjemplo({ hacen: "  Escriben por mensaje para preguntar.  " }));
+    const guardado = simulado.entregables.find((e) => e.capa === "EMBUDO");
+    expect(guardado?.estado).toBe("BORRADOR");
+    const etapas = (guardado?.contenido as typeof EMBUDO).etapas;
+    expect(etapas[1].queSeBusca.hacen).toBe("Escriben por mensaje para preguntar.");
+    expect(etapas[0]).toEqual(EMBUDO.etapas[0]);
+  });
+
+  it("RN-44: no se edita un embudo aprobado ni se deja una parte vacía", async () => {
+    simulado.entregables.push(entregable("EMBUDO", "APROBADA", EMBUDO));
+    const etapa = EMBUDO.etapas[0].etapa;
+    await expect(editarQueSeBusca(P, etapa, queSeBuscaEjemplo())).rejects.toThrow("borrador");
+    simulado.entregables = simulado.entregables.map((e) => (e.capa === "EMBUDO" ? { ...e, estado: "BORRADOR" as const } : e));
+    await expect(editarQueSeBusca(P, etapa, queSeBuscaEjemplo({ aQuien: "   " }))).rejects.toThrow("vacía");
   });
 
   it("RN-45: un embudo cuyos pesos no suman 100 no se guarda", async () => {
@@ -411,22 +469,69 @@ describe("muestra (capa 5)", () => {
     ];
   });
 
-  it("RN-49: pide una pieza por canal y formato, con los datos de la marca, y la guarda", async () => {
-    simulado.respuesta = { valor: { piezas: [piezaMuestra(1, "A"), piezaMuestra(2, "B")] } };
+  // RN-49: la muestra son dos llamadas: la voz y tono de marca y, con ella,
+  // las piezas.
+  const enDosLlamadas = (vozTonoMarca: object, piezas: object[]) => [
+    { valor: vozTonoMarca },
+    { valor: { piezas } },
+  ];
+
+  it("RN-49: primero escribe la voz y tono de marca y luego las piezas que la ejemplifican, y guarda las dos", async () => {
+    simulado.respuesta = enDosLlamadas(vozTonoMarcaEjemplo(), [piezaMuestra(1, "A"), piezaMuestra(2, "B")]);
     await (await generarCapa(P, "MUESTRA", null)).resultado;
-    const llamada = simulado.llamadas[0] as { tarea: string; sistema: { variable: string }; mensajes: { texto: string }[] };
-    expect(llamada.tarea).toBe("plan.muestras");
-    expect(llamada.sistema.variable).toContain('Cita del dueño: "hablamos como amigos"');
-    expect(llamada.mensajes[0].texto).toContain("Fila 1 ");
-    expect(llamada.mensajes[0].texto).toContain("Fila 2 ");
-    expect(llamada.mensajes[0].texto).not.toContain("Fila 3 ");
-    expect(simulado.entregables.find((e) => e.capa === "MUESTRA")?.estado).toBe("BORRADOR");
+    type Llamada = { tarea: string; versionPrompt: string; sistema: { variable: string }; mensajes: { texto: string }[] };
+    const [voz, piezas] = simulado.llamadas as Llamada[];
+    expect(simulado.llamadas).toHaveLength(2);
+    expect([voz.versionPrompt, piezas.versionPrompt]).toEqual(["plan.vozTonoMarca@1", "plan.muestras@4"]);
+    expect(voz.sistema.variable).toContain('Cita del dueño: "hablamos como amigos"');
+    expect(piezas.sistema.variable).toContain("Voz y tono de marca:");
+    expect(piezas.sistema.variable).toContain("- Es Experta; no es Académica.");
+    expect(piezas.mensajes[0].texto).toContain("Fila 1 ");
+    expect(piezas.mensajes[0].texto).toContain("Fila 2 ");
+    expect(piezas.mensajes[0].texto).not.toContain("Fila 3 ");
+    const guardada = simulado.entregables.find((e) => e.capa === "MUESTRA");
+    expect(guardada?.estado).toBe("BORRADOR");
+    expect(guardada?.contenido).toEqual({
+      vozTonoMarca: vozTonoMarcaEjemplo(),
+      piezas: [piezaMuestra(1, "A"), piezaMuestra(2, "B")],
+    });
+  });
+
+  it("RN-49: el flujo muestra primero la voz y tono de marca y después las piezas", async () => {
+    simulado.respuesta = enDosLlamadas(vozTonoMarcaEjemplo(), [piezaMuestra(1, "A"), piezaMuestra(2, "B")]);
+    const g = await generarCapa(P, "MUESTRA", null);
+    const parciales: Record<string, unknown>[] = [];
+    for await (const parcial of g.flujo) parciales.push(parcial as Record<string, unknown>);
+    await g.resultado;
+    expect(parciales[0]).toEqual({ vozTonoMarca: vozTonoMarcaEjemplo() });
+    expect(parciales.at(-1)).toMatchObject({ vozTonoMarca: vozTonoMarcaEjemplo(), piezas: [{ fila: 1 }, { fila: 2 }] });
   });
 
   it("RN-49: una muestra a la que le falta una combinación no se guarda", async () => {
-    simulado.respuesta = { valor: { piezas: [piezaMuestra(1, "A")] } };
+    simulado.respuesta = enDosLlamadas(vozTonoMarcaEjemplo(), [piezaMuestra(1, "A")]);
     const eventos = await leerEventos(transmitirCapa(P, "MUESTRA", null));
     expect((eventos.at(-1) as { mensaje: string }).mensaje).toContain("Falta la pieza de la fila 2.");
+    expect(simulado.guardados).toHaveLength(0);
+  });
+
+  it("RN-49: una muestra cuya pieza usa una frase prohibida de su voz y tono no se guarda", async () => {
+    const pieza = { ...piezaMuestra(2, "B"), cuerpo: "Se lo explico sencillo: el café es fresco." };
+    simulado.respuesta = enDosLlamadas(vozTonoMarcaEjemplo(), [piezaMuestra(1, "A"), pieza]);
+    const eventos = await leerEventos(transmitirCapa(P, "MUESTRA", null));
+    expect((eventos.at(-1) as { mensaje: string }).mensaje).toContain(
+      "La pieza de la fila 2 usa la frase prohibida «se lo explico sencillo».",
+    );
+    expect(simulado.guardados).toHaveLength(0);
+  });
+
+  it("RN-55: una voz y tono que cita un dato ajeno o no ajusta cada buyer persona no pide las piezas ni se guarda", async () => {
+    const vozTonoMarca = { ...vozTonoMarcaEjemplo(["Otra persona"]), ritmo: { texto: "Frases cortas", origen: ["objetivos.meta"] } };
+    simulado.respuesta = enDosLlamadas(vozTonoMarca, [piezaMuestra(1, "A"), piezaMuestra(2, "B")]);
+    const eventos = await leerEventos(transmitirCapa(P, "MUESTRA", null));
+    const mensaje = (eventos.at(-1) as { mensaje: string }).mensaje;
+    expect(mensaje).toContain("La voz y tono de marca cita un dato que no existe en ritmo: objetivos.meta.");
+    expect(mensaje).toContain("La voz y tono de marca no trae el ajuste de la persona «Laura».");
+    expect(simulado.llamadas).toHaveLength(1);
     expect(simulado.guardados).toHaveLength(0);
   });
 

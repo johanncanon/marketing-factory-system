@@ -22,7 +22,7 @@ export function VistaEsqueleto(p: { esqueleto: Parcial<Esqueleto>; fechaInicio: 
               <TableHead>Semana</TableHead>
               <TableHead>Etapa</TableHead>
               <TableHead>Pilar</TableHead>
-              <TableHead>Persona</TableHead>
+              <TableHead>Buyer persona</TableHead>
               <TableHead>Canal</TableHead>
               <TableHead>Formato</TableHead>
               <TableHead>Tema</TableHead>

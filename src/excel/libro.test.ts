@@ -2,6 +2,7 @@
 // ni base de datos.
 import ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
+import { queSeBuscaEjemplo } from "@/src/ia/esquemas/plan-embudo.ejemplo";
 import { etapasRace } from "@/src/config/etapas-race";
 import { armarLibro, type DatosExcel } from "./libro";
 
@@ -31,7 +32,7 @@ const etapa = {
   semanaInicio: 1,
   semanaFin: 26,
   peso: 40,
-  queSeBusca: "Que nos conozcan",
+  queSeBusca: queSeBuscaEjemplo(),
   pilares: ["Procesos"],
   indicador: { nombre: "Alcance", meta: "1000", herramienta: "LinkedIn", frecuenciaRevision: "Mensual" },
 };
@@ -56,10 +57,12 @@ const datos: DatosExcel = {
   personas: [
     {
       nombre: "El dueño que crece",
-      descripcion: "Pyme",
+      perfil: "Pyme",
+      disparador: "Cuando empiezan los exámenes",
       necesidades: ["Software"],
       dolores: ["Retrasos"],
       objeciones: ["Precio"],
+      criteriosDecision: ["Cercanía"],
       canales: ["LinkedIn"],
       tono: "Directo",
     },

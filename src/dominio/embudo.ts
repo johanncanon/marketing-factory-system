@@ -1,3 +1,5 @@
+import { normalizarTexto } from "./entrevista";
+import type { EstadoEntregable } from "./plan";
 import { esquemaEtapaRace, type EtapaRace } from "./tipos";
 
 // Reglas del embudo (rebanada 4, RN-45, RN-46 y RN-48) como funciones puras.
@@ -116,4 +118,31 @@ export function validarEmbudo(
   }
 
   return problemas;
+}
+
+// --- Redacción de "qué se busca" (rebanada 8) ---------------------------------
+
+export const partesQueSeBusca = ["titulo", "aQuien", "piensan", "hacen", "mensajeCentral"] as const;
+export type ParteQueSeBusca = (typeof partesQueSeBusca)[number];
+
+export type AvisoQueSeBusca = { etapa: EtapaRace; campo: ParteQueSeBusca };
+
+// RN-59: una parte que abre con "Que" o "Qué" (como palabra suelta, tras
+// espacios o comillas) suena a guion. Se avisa; no se bloquea.
+function empiezaConQue(texto: string): boolean {
+  return /^qu[eé](?![\p{L}\p{N}])/u.test(normalizarTexto(texto).replace(/^[^\p{L}\p{N}]+/u, ""));
+}
+
+export function avisosQueSeBusca(
+  etapas: { etapa: EtapaRace; queSeBusca: Record<ParteQueSeBusca, string> }[],
+): AvisoQueSeBusca[] {
+  return etapas.flatMap((e) =>
+    partesQueSeBusca.filter((campo) => empiezaConQue(e.queSeBusca[campo])).map((campo) => ({ etapa: e.etapa, campo })),
+  );
+}
+
+// RN-44: excepción a la regla de no editar. "Qué se busca" se edita a mano
+// solo mientras el embudo está en borrador.
+export function puedeEditarQueSeBusca(estado: EstadoEntregable | null): boolean {
+  return estado === "BORRADOR";
 }

@@ -199,15 +199,31 @@ export function hojaPersonas(libro: ExcelJS.Workbook, personas: Persona[]): void
     personas.map((p) => ({
       titulo: p.nombre,
       campos: [
-        ["Descripción", p.descripcion],
+        ["Perfil", p.perfil],
+        ["Disparador", p.disparador],
         ["Necesidades", lineas(p.necesidades)],
         ["Dolores", lineas(p.dolores)],
         ["Objeciones", lineas(p.objeciones)],
+        ["Criterios de decisión", lineas(p.criteriosDecision)],
         ["Canales", lineas(p.canales)],
         ["Tono", p.tono],
       ],
     })),
   );
+}
+
+// RN-45: la función fija de la etapa, su título propio y las 4 partes.
+function queSeBuscaExcel(e: EtapaEmbudo): string {
+  const q = e.queSeBusca;
+  return [
+    etapasRace[e.etapa].funcion,
+    q.titulo,
+    "",
+    `A quién: ${q.aQuien}`,
+    `Al terminar piensan: ${q.piensan}`,
+    `Al terminar hacen: ${q.hacen}`,
+    `Mensaje central: ${q.mensajeCentral}`,
+  ].join("\n");
 }
 
 export function hojaEmbudo(libro: ExcelJS.Workbook, etapas: EtapaEmbudo[]): void {
@@ -222,7 +238,7 @@ export function hojaEmbudo(libro: ExcelJS.Workbook, etapas: EtapaEmbudo[]): void
       { titulo: "Qué se busca", ancho: 60 },
       { titulo: "Pilares", ancho: 30 },
     ],
-    etapas.map((e) => [nombresEtapa(e.etapa), e.semanaInicio, e.semanaFin, e.peso, e.queSeBusca, lineas(e.pilares)]),
+    etapas.map((e) => [nombresEtapa(e.etapa), e.semanaInicio, e.semanaFin, e.peso, queSeBuscaExcel(e), lineas(e.pilares)]),
     { columna: "Etapa", valores: etapas.map((e) => e.etapa) },
   );
 }
@@ -265,7 +281,7 @@ export function hojaCalendario(libro: ExcelJS.Workbook, filas: FilaExcel[], conF
     ...(conFecha ? [{ titulo: "Inicio de semana", ancho: 14, fecha: true }] : []),
     { titulo: "Etapa", ancho: 14 },
     { titulo: "Pilar", ancho: 20 },
-    { titulo: "Persona", ancho: 25 },
+    { titulo: "Buyer persona", ancho: 25 },
     { titulo: "Canal", ancho: 14 },
     { titulo: "Formato", ancho: 14 },
     { titulo: "Tema", ancho: 45 },
@@ -316,7 +332,7 @@ const columnasPieza: Columna[] = [
   { titulo: "Fila", ancho: 6 },
   { titulo: "Semana", ancho: 8 },
   { titulo: "Etapa", ancho: 14 },
-  { titulo: "Persona", ancho: 22 },
+  { titulo: "Buyer persona", ancho: 22 },
   { titulo: "Canal", ancho: 14 },
   { titulo: "Formato", ancho: 14 },
   { titulo: "Idea central", ancho: 35 },

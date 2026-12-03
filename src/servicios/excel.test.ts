@@ -1,6 +1,8 @@
 // RN-73: sin red ni base de datos. La BD está simulada con una memoria local.
 import ExcelJS from "exceljs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { vozTonoMarcaEjemplo } from "@/src/ia/esquemas/plan-pieza.ejemplo";
+import { queSeBuscaEjemplo } from "@/src/ia/esquemas/plan-embudo.ejemplo";
 import type { EntregableGuardado } from "@/src/bd/entregables";
 import type { PiezaGuardada } from "@/src/bd/piezas";
 import type { DatoGuardado } from "@/src/dominio/tipos";
@@ -53,7 +55,7 @@ const ETAPA = (etapa: string) => ({
   semanaInicio: 1,
   semanaFin: 26,
   peso: 25,
-  queSeBusca: "Algo",
+  queSeBusca: queSeBuscaEjemplo(),
   pilares: ["Procesos"],
   indicador: { nombre: "Mensajes", meta: "10", herramienta: "LinkedIn", frecuenciaRevision: "Mensual" },
 });
@@ -77,10 +79,12 @@ const CONTENIDOS = {
     personas: [
       {
         nombre: "El dueño que crece",
-        descripcion: "Pyme",
+        perfil: "Pyme",
+        disparador: "Cuando empiezan los exámenes",
         necesidades: ["a"],
         dolores: ["b"],
         objeciones: ["c"],
+        criteriosDecision: ["Cercanía"],
         canales: ["LinkedIn"],
         tono: "Directo",
       },
@@ -88,7 +92,7 @@ const CONTENIDOS = {
   },
   EMBUDO: { etapas: ["ALCANCE", "INTERACCION", "CONVERSION", "FIDELIZACION"].map(ETAPA) },
   ESQUELETO: { filas: [FILA] },
-  MUESTRA: { piezas: [{ fila: 1, ...PIEZA }] },
+  MUESTRA: { vozTonoMarca: vozTonoMarcaEjemplo(["El dueño que crece"]), piezas: [{ fila: 1, ...PIEZA }] },
 };
 
 function aprobar(...capas: (keyof typeof CONTENIDOS)[]) {

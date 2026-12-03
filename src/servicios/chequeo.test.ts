@@ -1,6 +1,8 @@
 // RN-73: sin red ni base de datos. La puerta de IA y la BD están simuladas
 // con una memoria local.
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { vozTonoMarcaEjemplo } from "@/src/ia/esquemas/plan-pieza.ejemplo";
+import { queSeBuscaEjemplo } from "@/src/ia/esquemas/plan-embudo.ejemplo";
 import type { EntregableGuardado } from "@/src/bd/entregables";
 import type { PiezaGuardada } from "@/src/bd/piezas";
 import type { DatoGuardado } from "@/src/dominio/tipos";
@@ -69,10 +71,12 @@ const PERSONAS = {
   personas: [
     {
       nombre: "Laura",
-      descripcion: "Estudiante",
+      perfil: "Estudiante",
+      disparador: "Cuando empiezan los exámenes",
       necesidades: ["Estudiar"],
       dolores: ["Ruido"],
       objeciones: ["Precio"],
+      criteriosDecision: ["Cercanía"],
       canales: ["Instagram"],
       tono: "Cercano",
     },
@@ -85,7 +89,7 @@ const EMBUDO = {
     semanaInicio: 1,
     semanaFin: 8,
     peso: 25,
-    queSeBusca: `Lo que se busca en ${etapa}`,
+    queSeBusca: queSeBuscaEjemplo({ titulo: `Lo que se busca en ${etapa}` }),
     pilares: ["Café de origen"],
     indicador,
   })),
@@ -111,7 +115,7 @@ const pieza = (gancho: string) => ({
   hashtags: ["#cafe"],
   formato: { tipo: "TEXTO" as const },
 });
-const MUESTRA = { piezas: [{ fila: 1, ...pieza("Gancho de muestra") }] };
+const MUESTRA = { vozTonoMarca: vozTonoMarcaEjemplo(), piezas: [{ fila: 1, ...pieza("Gancho de muestra") }] };
 
 const entregable = (capa: EntregableGuardado["capa"], contenido: object) => ({
   capa,

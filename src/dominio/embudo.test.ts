@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { etapasActivas, validarEmbudo, type EtapaEmbudoMinima } from "./embudo";
+import { avisosQueSeBusca, etapasActivas, puedeEditarQueSeBusca, validarEmbudo, type EtapaEmbudoMinima } from "./embudo";
 import type { EtapaRace } from "./tipos";
 
 const indicador = { nombre: "Seguidores", meta: "+500", herramienta: "Instagram", frecuenciaRevision: "MENSUAL" };
@@ -105,5 +105,47 @@ describe("etapasActivas", () => {
 
   it("RN-46: fuera del plan no hay etapas activas", () => {
     expect(etapasActivas(secuencial, 36)).toEqual([]);
+  });
+});
+
+describe("avisosQueSeBusca", () => {
+  const partes = {
+    titulo: "Darse a conocer como el experto en sistemas que ya no escalan",
+    aQuien: "Fundadores técnicos de startups con un sistema saturado.",
+    piensan: '"Por fin alguien explica claro cuándo un sistema ya no da más."',
+    hacen: "Siguen al negocio en LinkedIn y visitan la página web.",
+    mensajeCentral: "Hay señales claras de que un sistema no escala.",
+  };
+
+  it("RN-59: un texto directo no tiene avisos", () => {
+    expect(avisosQueSeBusca([{ etapa: "ALCANCE", queSeBusca: partes }])).toEqual([]);
+  });
+
+  it('RN-59: marca cada parte que empieza con "Que" o "Qué", aunque lleve comillas o espacios', () => {
+    const conGuion = {
+      ...partes,
+      aQuien: "Que los fundadores de startups descubran al experto.",
+      piensan: '  “Qué bueno que alguien lo explique claro”',
+      hacen: "que sigan al negocio en LinkedIn.",
+    };
+    expect(avisosQueSeBusca([{ etapa: "INTERACCION", queSeBusca: conGuion }])).toEqual([
+      { etapa: "INTERACCION", campo: "aQuien" },
+      { etapa: "INTERACCION", campo: "piensan" },
+      { etapa: "INTERACCION", campo: "hacen" },
+    ]);
+  });
+
+  it('RN-59: no confunde "Que" con palabras que empiezan igual', () => {
+    const parecidas = { ...partes, hacen: "Quedan como clientes y vuelven al año.", aQuien: "Quienes ya compraron una vez." };
+    expect(avisosQueSeBusca([{ etapa: "FIDELIZACION", queSeBusca: parecidas }])).toEqual([]);
+  });
+});
+
+describe("puedeEditarQueSeBusca", () => {
+  it("RN-44: se edita a mano solo mientras el embudo está en borrador", () => {
+    expect(puedeEditarQueSeBusca("BORRADOR")).toBe(true);
+    expect(puedeEditarQueSeBusca("APROBADA")).toBe(false);
+    expect(puedeEditarQueSeBusca("DESACTUALIZADA")).toBe(false);
+    expect(puedeEditarQueSeBusca(null)).toBe(false);
   });
 });

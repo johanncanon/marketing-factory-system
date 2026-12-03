@@ -15,11 +15,13 @@ import {
 } from "./plan-comun";
 
 // Prompt de la tarea plan.reescritura (RN-53): corrige una pieza que falló el
-// chequeo, con el paquete de la nota 8 (persona, muestra del mismo canal y
+// chequeo, con el paquete de la nota 8 (buyer persona, muestra del mismo canal y
 // formato, datos de la marca), los problemas encontrados y los ganchos ya
-// usados. Sube `version` cada vez que cambie el texto.
+// usados. Versión 2 (rebanada 8, RN-58): el gancho de reglasRedaccion habla
+// de la buyer persona y de quien lee. Sube `version` cada vez que cambie el
+// texto.
 export const id = "plan.reescritura";
-export const version = "1";
+export const version = "2";
 
 const instrucciones = `Eres un redactor publicitario senior. Corriges una pieza del calendario de contenidos de un pequeño negocio que no pasó la revisión del editor.
 

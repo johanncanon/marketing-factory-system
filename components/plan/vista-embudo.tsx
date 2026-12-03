@@ -1,11 +1,22 @@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import type { Embudo, Parcial } from "@/src/servicios/plan";
+import { etapasRace } from "@/src/config/etapas-race";
+import type { AvisoQueSeBusca, Embudo, Parcial } from "@/src/servicios/plan";
 import { EtapaEtiqueta } from "./etiquetas";
+import { QueSeBusca } from "./que-se-busca";
 
 // Vista legible del embudo con sus indicadores (RN-45 y RN-48). Acepta
-// contenido parcial mientras llega.
+// contenido parcial mientras llega. Rebanada 8: "qué se busca" va por partes,
+// con avisos de tono de guion (RN-59) y edición en borrador (RN-44).
 
-export function VistaEmbudo({ embudo }: { embudo: Parcial<Embudo> }) {
+export function VistaEmbudo({
+  embudo,
+  avisos = [],
+  edicion = null,
+}: {
+  embudo: Parcial<Embudo>;
+  avisos?: AvisoQueSeBusca[];
+  edicion?: { proyectoId: string } | null;
+}) {
   return (
     <Table>
       <TableHeader>
@@ -21,14 +32,25 @@ export function VistaEmbudo({ embudo }: { embudo: Parcial<Embudo> }) {
       <TableBody>
         {(embudo.etapas ?? []).map((e, i) => (
           <TableRow key={i} className="align-top hover:bg-transparent">
-            <TableCell className="py-3 align-top">
-              <EtapaEtiqueta etapa={e?.etapa} />
+            <TableCell className="w-40 min-w-40 py-3 align-top whitespace-normal">
+              <div className="flex flex-col items-start gap-1.5">
+                <EtapaEtiqueta etapa={e?.etapa} />
+                {/* RN-45: lo que hace la etapa en RACE, igual en todo proyecto. */}
+                {e?.etapa ? <span className="text-xs text-muted-foreground">{etapasRace[e.etapa].funcion}</span> : null}
+              </div>
             </TableCell>
             <TableCell className="py-3 align-top tabular-nums">
               {e?.semanaInicio ?? "…"} a {e?.semanaFin ?? "…"}
             </TableCell>
             <TableCell className="py-3 align-top tabular-nums">{e?.peso !== undefined ? `${e.peso} %` : "…"}</TableCell>
-            <TableCell className="min-w-72 py-3 align-top whitespace-normal">{e?.queSeBusca}</TableCell>
+            <TableCell className="min-w-80 py-3 align-top whitespace-normal">
+              <QueSeBusca
+                etapa={e?.etapa}
+                partes={e?.queSeBusca}
+                avisos={avisos.filter((a) => a.etapa === e?.etapa).map((a) => a.campo)}
+                edicion={edicion}
+              />
+            </TableCell>
             <TableCell className="min-w-36 py-3 align-top whitespace-normal">
               {(e?.pilares ?? []).filter(Boolean).join(", ")}
             </TableCell>

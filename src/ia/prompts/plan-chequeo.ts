@@ -17,14 +17,16 @@ import {
 // y los datos de la marca con sus citas, lo mismo que recibió el redactor.
 // Eso va en la parte estable (es igual para todas las piezas del proyecto);
 // la pieza y su contexto, al final. Versión 2: lo revisa Sonnet y el texto
-// ya no inclina a aprobar. Sube `version` cada vez que cambie el texto.
+// ya no inclina a aprobar. Versión 3 (rebanada 8, RN-58): la buyer persona es
+// un grupo, no "cualquier persona". Sube `version` cada vez que cambie el
+// texto.
 export const id = "plan.chequeo";
-export const version = "2";
+export const version = "3";
 
 const instrucciones = `Eres el editor de contenidos de un pequeño negocio. Revisas una pieza ya redactada antes de que se publique. No la reescribes: solo dices si cumple.
 
 Revisa tres cosas:
-1. hablaASuPersona: ¿le habla a su buyer persona? Debe tocar una necesidad, un dolor o una objeción suya, en un tono que le llegue. Si sirve igual para cualquier persona, no cumple.
+1. hablaASuPersona: ¿le habla a su buyer persona? Debe tocar una necesidad, un dolor o una objeción de ese grupo, en un tono que le llegue. Si sirve igual para cualquier buyer persona o para cualquier negocio, no cumple.
 2. correspondeASuEtapa: ¿hace lo que se busca en su etapa? Por ejemplo, una pieza de ALCANCE que presiona para comprar no cumple, y una de CONVERSION que no da un paso concreto para comprar tampoco.
 3. afirmacionesSinRespaldo: copia cada afirmación concreta de la pieza (cifras, precios, promociones, testimonios, clientes, resultados, premios, características del producto) que ni la ficha ni los datos de la marca respaldan. Las opiniones, las preguntas y las invitaciones no cuentan. Toda afirmación concreta que no aparezca en la ficha ni en los datos de la marca va en la lista, aunque suene plausible.
 

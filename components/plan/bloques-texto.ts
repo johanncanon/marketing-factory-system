@@ -94,3 +94,60 @@ export function partesConCitas(texto: string): { texto: string; cita: boolean }[
   if (ultimo < texto.length) partes.push({ texto: texto.slice(ultimo), cita: false });
   return partes;
 }
+
+// --- Frases de un texto corto (rebanada 8) -------------------------------------
+
+// Un texto de la voz y tono de marca, frase por frase, para que no se lea como
+// un bloque. Una etiqueta corta al inicio ("Ejemplo:") se separa para
+// resaltarla; los numerales en línea ("1. … 2. …") se vuelven lista.
+export type Frase =
+  | { tipo: "frase"; etiqueta?: string; texto: string }
+  | { tipo: "lista"; etiqueta?: string; items: string[] };
+
+const MAX_PALABRAS_ETIQUETA_FRASE = 3;
+const numeralEnLinea = /(?:^|\s)(\d+)[.)]\s+(?=\S)/g;
+
+// Corta en frases después de . ! ? o …, sin cortar dentro de comillas.
+function cortarFrases(texto: string): string[] {
+  const frases: string[] = [];
+  let actual = "";
+  let enCita = false;
+  for (let i = 0; i < texto.length; i++) {
+    const c = texto[i];
+    actual += c;
+    if (c === '"') enCita = !enCita;
+    else if (c === "“") enCita = true;
+    else if (c === "”") enCita = false;
+    const cierra = /[.!?…]/.test(c) || ((c === '"' || c === "”") && /[.!?…]/.test(texto[i - 1] ?? ""));
+    if (!enCita && cierra && /\s/.test(texto[i + 1] ?? " ")) {
+      frases.push(actual.trim());
+      actual = "";
+    }
+  }
+  if (actual.trim()) frases.push(actual.trim());
+  return frases.filter(Boolean);
+}
+
+function separarEtiqueta(frase: string): { etiqueta?: string; texto: string } {
+  const m = /^([A-ZÁÉÍÓÚÑ¿][^:"“.]{0,40}):\s+([\s\S]+)$/.exec(frase);
+  if (!m || palabras(m[1]) > MAX_PALABRAS_ETIQUETA_FRASE) return { texto: frase };
+  return { etiqueta: m[1].trim(), texto: m[2].trim() };
+}
+
+export function frasesDeTexto(texto: string): Frase[] {
+  const limpio = texto.trim();
+  if (!limpio) return [];
+  // Numerales en línea: la parte anterior es el título y cada numeral un punto.
+  const numerales = [...limpio.matchAll(numeralEnLinea)];
+  if (numerales.length >= 2 && numerales.every((m, i) => Number(m[1]) === i + 1)) {
+    const inicio = numerales[0].index ?? 0;
+    const titulo = limpio.slice(0, inicio).trim().replace(/:$/, "").trim();
+    const items = numerales.map((m, i) => {
+      const desde = (m.index ?? 0) + m[0].length;
+      const hasta = i + 1 < numerales.length ? (numerales[i + 1].index ?? limpio.length) : limpio.length;
+      return limpio.slice(desde, hasta).trim();
+    });
+    return [{ tipo: "lista", ...(titulo ? { etiqueta: titulo } : {}), items }];
+  }
+  return cortarFrases(limpio).map((f) => ({ tipo: "frase", ...separarEtiqueta(f) }));
+}

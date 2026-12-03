@@ -1,15 +1,16 @@
 import "server-only";
 import type { CatalogoDatos, DatoNuevo } from "@/src/dominio/tipos";
 import type { MensajeIa, SistemaIa } from "../puerta";
-import { pedido, reglasComunes, type Regeneracion } from "./plan-comun";
+import { pedido, reglasComunes, reglasEstiloPlan, type Regeneracion } from "./plan-comun";
 
 // Prompt de la tarea plan.ficha (RN-42). Arma la ficha del proyecto con los
 // datos vigentes (con la cita literal del dueño) y los propósitos confirmados
 // de las 6 fases. Nunca recibe la conversación (RN-40). Versión 2: viñetas
 // precisas que conservan lo específico, porque la ficha es la única entrada
-// de las capas 2 a 4. Sube `version` cada vez que cambie el texto.
+// de las capas 2 a 4. Versión 3 (rebanada 8, RN-59): redacción directa y
+// cálida, sin tono de guion. Sube `version` cada vez que cambie el texto.
 export const id = "plan.ficha";
-export const version = "2";
+export const version = "3";
 
 const instrucciones = `Eres un consultor de marketing senior que prepara la ficha de un plan de marketing para un pequeño negocio.
 La entrevista con el dueño ya terminó. La ficha es lo único que leerán las capas siguientes del plan (buyer personas, embudo y calendario): lo que no quede escrito aquí se pierde. Por eso la ficha no resume a costa de lo específico: lo conserva ordenado.
@@ -37,6 +38,8 @@ Recibes los datos de la entrevista, cada uno con la frase literal del dueño de 
    - Pilares: los temas de contenido que decidió el dueño (o el supuesto, si lo hay).
    - Canales: donde quiere estar, sin los que descarta.
    - Formatos: los que puede producir de verdad.
+
+${reglasEstiloPlan}
 
 ${reglasComunes}`;
 

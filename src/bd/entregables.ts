@@ -58,6 +58,20 @@ export async function guardarBorrador(p: {
   ]);
 }
 
+// RN-44 (excepción de la rebanada 8): cambia solo el contenido de una capa,
+// sin tocar su estado, su instrucción ni las demás capas.
+export async function actualizarContenido(
+  proyectoId: string,
+  capa: CapaEntregable,
+  // Objeto JSON ya validado con el esquema de su capa.
+  contenido: object,
+): Promise<void> {
+  await prisma.entregable.update({
+    where: { proyectoId_capa: { proyectoId, capa } },
+    data: { contenido: contenido as Prisma.InputJsonValue },
+  });
+}
+
 export async function aprobarEntregable(
   proyectoId: string,
   capa: CapaEntregable,

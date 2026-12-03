@@ -9,7 +9,7 @@ export const esquemaFilaCalendario = z.object({
   semana: z.number().int().describe("Número de semana del plan (la primera es 1)."),
   etapa: esquemaEtapaRace,
   pilar: z.string().min(1).describe("Un pilar de la ficha, escrito igual."),
-  persona: z.string().min(1).describe("El nombre de una buyer persona, escrito igual."),
+  persona: z.string().min(1).describe("El nombre exacto de una buyer persona."),
   canal: z.string().min(1).describe("Un canal de la ficha, escrito igual."),
   formato: z.string().min(1).describe("Un formato de la ficha, escrito igual."),
   tema: z
@@ -22,7 +22,7 @@ export const esquemaFilaCalendario = z.object({
   objetivo: z
     .string()
     .min(1)
-    .describe("Qué debe pensar o hacer la persona tras verla y cómo se nota en el indicador de su etapa."),
+    .describe("Qué debe pensar o hacer quien lee la pieza tras verla y cómo se nota en el indicador de su etapa."),
   llamadoAccion: z
     .string()
     .min(1)

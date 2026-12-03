@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { capasPlan } from "@/src/dominio/plan";
-import { aprobarCapa } from "@/src/servicios/plan";
+import { esquemaEtapaRace } from "@/src/dominio/tipos";
+import { aprobarCapa, editarQueSeBusca } from "@/src/servicios/plan";
 
 export type ResultadoAccion = { ok: true } | { ok: false; error: string };
 
@@ -18,6 +19,31 @@ export async function aprobarCapaAccion(entrada: {
   if (!datos.success) return { ok: false, error: "Entrada inválida" };
   try {
     await aprobarCapa(datos.data.proyectoId, datos.data.capa);
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) };
+  }
+  revalidatePath(`/proyectos/${datos.data.proyectoId}/plan`);
+  return { ok: true };
+}
+
+const parte = z.string().trim().min(1).max(2000);
+const esquemaEditarQueSeBusca = z.object({
+  proyectoId: z.uuid(),
+  etapa: esquemaEtapaRace,
+  partes: z.object({ titulo: parte, aQuien: parte, piensan: parte, hacen: parte, mensajeCentral: parte }),
+});
+
+// RN-44 (excepción) y RN-45: edita a mano "qué se busca" de una etapa del
+// embudo en borrador.
+export async function editarQueSeBuscaAccion(entrada: {
+  proyectoId: string;
+  etapa: string;
+  partes: Record<string, string>;
+}): Promise<ResultadoAccion> {
+  const datos = esquemaEditarQueSeBusca.safeParse(entrada);
+  if (!datos.success) return { ok: false, error: "Ninguna parte puede quedar vacía." };
+  try {
+    await editarQueSeBusca(datos.data.proyectoId, datos.data.etapa, datos.data.partes);
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : String(error) };
   }

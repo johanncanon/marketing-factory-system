@@ -18,7 +18,7 @@ import { esquemaPersonas, type Personas } from "@/src/ia/esquemas/plan-personas"
 import { esquemaMuestra, esquemaPieza, type Muestra, type Pieza } from "@/src/ia/esquemas/plan-pieza";
 import { esquemaReescritura } from "@/src/ia/esquemas/plan-reescritura";
 import { generarEstructurado } from "@/src/ia/puerta";
-import type { DatoMarca } from "@/src/ia/prompts/plan-comun";
+import { queSeBuscaComoTexto, type DatoMarca } from "@/src/ia/prompts/plan-comun";
 import * as promptChequeo from "@/src/ia/prompts/plan-chequeo";
 import * as promptReescritura from "@/src/ia/prompts/plan-reescritura";
 import {
@@ -66,6 +66,13 @@ function mensajeDe(error: unknown): string {
 const claveCombinacion = (canal: string, formato: string) => `${normalizar(canal)}|${normalizar(formato)}`;
 
 // RN-52: estructura (código) más contenido (IA, tarea plan.chequeo). Guarda el chequeo.
+
+// RN-45: lo que se busca en la etapa de la fila, como texto para el revisor.
+function queSeBuscaDe(embudo: Embudo, etapa: FilaCalendario["etapa"]): string {
+  const e = embudo.etapas.find((x) => x.etapa === etapa);
+  return e ? queSeBuscaComoTexto(e.etapa, e.queSeBusca) : "(sin definir)";
+}
+
 async function chequear(c: Contexto, p: PiezaGuardada, pieza: Pieza, intento: number) {
   const fila = c.filas[p.indiceFila];
   const persona = c.personas.personas.find((x) => normalizar(x.nombre) === normalizar(fila.persona));
@@ -82,7 +89,7 @@ async function chequear(c: Contexto, p: PiezaGuardada, pieza: Pieza, intento: nu
       datosMarca: c.datosMarca,
       fila: filaPedidoDe(fila, p.indiceFila),
       persona,
-      queSeBusca: c.embudo.etapas.find((e) => e.etapa === fila.etapa)?.queSeBusca ?? "(sin definir)",
+      queSeBusca: queSeBuscaDe(c.embudo, fila.etapa),
       pieza,
     }),
   });

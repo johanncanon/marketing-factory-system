@@ -25,8 +25,12 @@ export const tareas = {
   // que es planeación (esfuerzo alto). Su JSON es largo (105 filas con temas
   // ricos ≈ 15.000 tokens) más el razonamiento; Sonnet 5.5 admite 128.000.
   "plan.esqueleto": { modelo: "claude-sonnet-5-5", esfuerzo: "high", maxTokens: 48000 },
-  // Rebanada 5: la muestra trae una pieza completa por canal y formato.
-  "plan.muestras": { modelo: "claude-sonnet-5-5", esfuerzo: "high", maxTokens: 16000 },
+  // Rebanada 8 (RN-49): la muestra se genera en dos llamadas de Opus, porque
+  // en una sola el esquema era tan grande que la API no lo compilaba. Son
+  // pocas llamadas por proyecto y fijan el estándar. Primero la voz y tono de
+  // marca; después una pieza completa por canal y formato, que la ejemplifica.
+  "plan.vozTonoMarca": { modelo: "claude-opus-5-5", esfuerzo: "high", maxTokens: 8000 },
+  "plan.muestras": { modelo: "claude-opus-5-5", esfuerzo: "high", maxTokens: 20000 },
   // RN-50: una llamada por mes, con unas 12 a 16 piezas completas. Haiku 5.5
   // admite 128.000 de salida.
   "plan.piezas": { modelo: "claude-haiku-5-5", esfuerzo: "medium", maxTokens: 32000 },

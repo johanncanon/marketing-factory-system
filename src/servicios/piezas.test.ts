@@ -1,6 +1,7 @@
 // RN-73: sin red ni base de datos. La puerta de IA y la BD están simuladas
 // con una memoria local.
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { vozTonoMarcaEjemplo } from "@/src/ia/esquemas/plan-pieza.ejemplo";
 import type { EntregableGuardado } from "@/src/bd/entregables";
 import type { PiezaGuardada } from "@/src/bd/piezas";
 import type { DatoGuardado } from "@/src/dominio/tipos";
@@ -81,10 +82,12 @@ const PERSONAS = {
   personas: [
     {
       nombre: "Laura",
-      descripcion: "Estudiante",
+      perfil: "Estudiante",
+      disparador: "Cuando empiezan los exámenes",
       necesidades: ["Estudiar"],
       dolores: ["Ruido"],
       objeciones: ["Precio"],
+      criteriosDecision: ["Cercanía"],
       canales: ["Instagram"],
       tono: "Cercano",
     },
@@ -112,7 +115,7 @@ const pieza = (gancho: string) => ({
   hashtags: [],
   formato: { tipo: "TEXTO" as const },
 });
-const MUESTRA = { piezas: [{ fila: 1, ...pieza("Gancho de muestra 1") }, { fila: 2, ...pieza("Gancho de muestra 2") }] };
+const MUESTRA = { vozTonoMarca: vozTonoMarcaEjemplo(), piezas: [{ fila: 1, ...pieza("Gancho de muestra 1") }, { fila: 2, ...pieza("Gancho de muestra 2") }] };
 
 const entregable = (capa: EntregableGuardado["capa"], contenido: object, estado: EntregableGuardado["estado"] = "APROBADA") => ({
   capa,

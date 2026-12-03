@@ -1,6 +1,6 @@
 # Producto: qué es y por qué
 
-*Versión 1 · 23 de noviembre de 2026*
+*Versión 1.1 · 3 de diciembre de 2026 · Términos de redacción: voz, tono, trato, mensaje y formato*
 
 Destilado del documento de contexto original (que está en `docs/archivo/contexto-v1.md`). Aquí queda solo lo vigente sobre el producto y su dominio:
 
@@ -87,7 +87,7 @@ Cada capa se aprueba antes de pasar a la siguiente (RN-41).
 | Capa | Qué produce |
 | --- | --- |
 | 1. Ficha del proyecto | Resumen de una página. Si está mal, todo lo demás sale mal |
-| 2. Buyer personas | Uno o varios: perfil, necesidades, dolores, objeciones, canales y tono |
+| 2. Buyer personas | De 1 a 3 grupos de compradores (RN-57 y RN-58): nombre, perfil, disparador, necesidades, dolores, objeciones, criterios de decisión, canales y tono |
 | 3. Embudo | Las etapas con duración, peso y qué se busca en cada una, más los pilares (relación exacta: RN-45) |
 | 4. Esqueleto del calendario | Tabla sin redactar. Aquí se ve si la estrategia tiene sentido (columnas: RN-47) |
 | 5. Muestra | Piezas completas que fijan tono, gancho, cuerpo y CTA (RN-49) |
@@ -105,7 +105,7 @@ Lo genera el código, sin IA (RN-60). Se arma por módulos (RN-62): lo esencial 
 | # | Hoja | Contenido | Módulo |
 | --- | --- | --- | --- |
 | 1 | Ficha del proyecto | Negocio, situación, objetivos, estrategia, límites reales y propósitos refinados | Esencial |
-| 2 | Buyer personas | Un bloque por persona | Esencial |
+| 2 | Buyer personas | Un bloque por buyer persona | Esencial |
 | 3 | Embudo (RACE) | Etapas, pilares, semanas, peso, objetivo y qué se busca | Esencial |
 | 4 | Calendario | Esqueleto del calendario (RN-47) | Calendario (opcional) |
 | 5 | Piezas redactadas | Una fila por pieza, con origen, estado y resultado del chequeo (RN-61) | Piezas (opcional) |
@@ -139,8 +139,31 @@ El calendario muestra la fecha de inicio de cada semana si el consultor da una f
 ## 8. Glosario del negocio
 
 - **Propósito refinado:** resumen de lo que aclaró una fase. Lo redacta la IA y lo confirma el usuario. Es lo que lee la Fase 2.
-- **Buyer persona:** perfil ficticio del cliente ideal.
+- **Buyer persona:** arquetipo de un grupo de compradores que comparten una misma situación de compra, construido con datos reales (RN-58). No describe a un individuo. Sirve para entender su decisión de compra: qué los hace buscar ahora, qué resultado buscan, qué les duele, qué los frena, cómo comparan opciones y dónde se informan. Aquí sale de la entrevista con el dueño, así que es una hipótesis que el consultor valida. En los textos, "buyer persona" nombra al grupo y "quien lee" a la persona real que ve una pieza.
 - **Pilares:** ejes de contenido que salen de la Estrategia.
 - **CTA:** llamada a la acción.
 - **Modo corto:** prueba con una sola etapa y unas 8 piezas (RN-56).
 - **Trazabilidad:** indicar de qué dato guardado viene cada pieza (RN-54).
+
+### Términos de redacción
+
+Se usan igual en el código y en los documentos. La extensión de cada campo y de cada formato está en RN-63.
+
+| Término | Qué es | En el código |
+| --- | --- | --- |
+| **Voz** | La personalidad de la marca. Es fija | Voz y tono de marca de la muestra (rebanada 8, `vozTonoMarca`). Su dato de entrada es `estrategia.tonoMarca`, que conserva su nombre aunque hoy describe la voz |
+| **Tono** | Cómo se modula la voz según la buyer persona, la etapa y el tema | Campo `tono` de cada buyer persona (RN-57) y ajuste por buyer persona de la voz y tono de marca |
+| **Trato** | Tú o usted. Es parte del tono | `estrategia.tratoMarca`: el trato de la marca con sus clientes. No es `tratoEntrevista`, que es el trato con el dueño durante la entrevista (RN-05) |
+| **Mensaje (de la pieza)** | Lo que dice la pieza. Sale del dolor de su buyer persona | Campo `ideaCentral` de la pieza. No confundir con `Mensaje`, el mensaje de la entrevista |
+| **Formato** | El contenedor: post, carrusel, blog, página | `formato` de la fila (de la lista de la ficha) y `formato.tipo` de la pieza (RN-51) |
+
+**Cómo nace una pieza:** buyer persona → dolor concreto → escena (como la vive quien lee) → momento de la etapa → algo útil → paso. El negocio aparece al final o no aparece. No debe sonar a marketing: debe sonar a la solución del problema de quien lee.
+
+**Las 4 pruebas de "premium":**
+
+- **Específica:** la escena solo la vive esta buyer persona.
+- **Útil:** sirve aunque nunca contrate.
+- **Sobria:** sin promesas ni adjetivos de venta.
+- **Con criterio:** defiende una postura de la voz y tono de marca.
+
+Cada campo de una pieza se publica tal cual o alimenta una herramienta (Canva, un generador de imágenes). Ninguno es una instrucción para una persona.

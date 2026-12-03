@@ -1,6 +1,7 @@
 import "server-only";
 import type { Ficha } from "../esquemas/plan-ficha";
 import type { Personas } from "../esquemas/plan-personas";
+import type { VozTonoMarca } from "../esquemas/plan-pieza";
 import type { MensajeIa, SistemaIa } from "../puerta";
 import {
   datosMarcaComoTexto,
@@ -10,24 +11,37 @@ import {
   personasComoTexto,
   reglasComunes,
   reglasRedaccion,
+  vozTonoMarcaComoTexto,
   type DatoMarca,
   type FilaPedido,
   type Regeneracion,
 } from "./plan-comun";
 
-// Prompt de la tarea plan.muestras (RN-49). Entradas: la ficha y las personas
-// aprobadas, los datos originales de la marca con sus citas (RN-55) y una
-// fila del esqueleto por cada combinación de canal y formato. La muestra fija
-// el tono, el gancho, el cuerpo y el CTA que seguirá el redactor de los lotes.
-// Sube `version` cada vez que cambie el texto.
+// Prompt de la tarea plan.muestras (RN-49 y RN-55). Entradas: la ficha y
+// las buyer personas aprobadas, los datos originales de la marca con sus
+// citas, la voz y tono de marca recién escrita (plan.vozTonoMarca) y una fila
+// del esqueleto por cada combinación de canal y formato. Versión 3 (rebanada
+// 8, RN-58): "buyer persona" nombra al grupo y "quien lee" a la persona real
+// que ve la pieza. Versión 4 (rebanada 8): la voz y tono de marca sale antes,
+// en su propia llamada, y aquí llega hecha; este prompt escribe solo las
+// piezas. Sube `version` cada vez que cambie el texto.
 export const id = "plan.muestras";
-export const version = "1";
+export const version = "4";
+
+// RN-55: regla de voz exclusiva de la muestra. reglasRedaccion no cambia
+// porque también la usan plan.piezas y plan.reescritura, que reciben la voz y
+// tono de marca desde las rebanadas 10 y 11.
+const reglasVozMuestra = `## La voz y tono de marca manda
+- La voz y tono de marca manda sobre todo lo demás. El tono de cada buyer persona dice cómo escribir para ese grupo, no palabras que copiar: no repitas sus frases en las piezas.
+- Ninguna pieza usa una frase de la lista prohibido, ni una variante de ella.`;
 
 const instrucciones = `Eres un redactor publicitario senior. Escribes la muestra de contenidos de un pequeño negocio: una pieza completa por cada combinación de canal y formato de su calendario.
 
-La muestra es el modelo que un redactor más rápido copiará para escribir todas las demás piezas del calendario. Por eso cada pieza debe ser ejemplar: el tono exacto de la marca, un gancho que detiene, un cuerpo concreto y un llamado a la acción claro. Lo que hagas aquí se repetirá decenas de veces, para bien o para mal.
+La muestra es el modelo que un redactor más rápido copiará para escribir todas las demás piezas del calendario. Lo que hagas aquí se repetirá decenas de veces, para bien o para mal.
 
-Escribe una pieza por cada fila del pedido, siguiendo su tema, su objetivo y su llamado a la acción, para su buyer persona y su etapa.
+La marca ya tiene su voz y tono escritos. Cada pieza los ejemplifica: se nota la personalidad, el ritmo y la postura de la marca, con el ajuste de su buyer persona. Escribe una pieza por cada fila del pedido, siguiendo su tema, su objetivo y su llamado a la acción, para su buyer persona y su etapa.
+
+${reglasVozMuestra}
 
 ${reglasRedaccion}
 
@@ -37,6 +51,7 @@ export function armarPrompt(p: {
   ficha: Ficha;
   personas: Personas;
   datosMarca: DatoMarca[];
+  vozTonoMarca: VozTonoMarca;
   filas: FilaPedido[];
   regeneracion: Regeneracion;
 }): { sistema: SistemaIa; mensajes: MensajeIa[] } {
@@ -46,7 +61,8 @@ export function armarPrompt(p: {
       variable:
         `Ficha aprobada:\n\n${fichaComoTexto(p.ficha)}\n\n` +
         `Buyer personas aprobadas:\n${personasComoTexto(p.personas)}\n\n` +
-        `Datos de la marca, con las palabras del dueño:\n${datosMarcaComoTexto(p.datosMarca)}`,
+        `Datos de la marca, con las palabras del dueño:\n${datosMarcaComoTexto(p.datosMarca)}\n\n` +
+        `Voz y tono de marca:\n\n${vozTonoMarcaComoTexto(p.vozTonoMarca)}`,
     },
     mensajes: [
       {

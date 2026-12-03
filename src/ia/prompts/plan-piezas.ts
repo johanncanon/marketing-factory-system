@@ -18,10 +18,11 @@ import {
 // ficha, las personas completas, la muestra aprobada y los datos originales
 // de la marca con sus citas (RN-54 y RN-55). Todo eso es igual en cada mes y
 // va en la parte estable, para el caché. Lo que cambia (las filas del mes y
-// los ganchos ya usados) va al final. Sube `version` cada vez que cambie el
-// texto.
+// los ganchos ya usados) va al final. Versión 2 (rebanada 8, RN-58): el
+// gancho de reglasRedaccion habla de la buyer persona y de quien lee. Sube
+// `version` cada vez que cambie el texto.
 export const id = "plan.piezas";
-export const version = "1";
+export const version = "2";
 
 const instrucciones = `Eres un redactor publicitario. Escribes las piezas de un mes del calendario de contenidos de un pequeño negocio.
 

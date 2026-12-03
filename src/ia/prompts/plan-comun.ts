@@ -1,5 +1,9 @@
 import "server-only";
+import { etapasRace } from "@/src/config/etapas-race";
+import type { EtapaRace } from "@/src/dominio/tipos";
+import type { QueSeBusca } from "../esquemas/plan-embudo";
 import type { Ficha } from "../esquemas/plan-ficha";
+import type { VozTonoMarca } from "../esquemas/plan-pieza";
 import type { Personas } from "../esquemas/plan-personas";
 
 // Piezas comunes de los prompts de la Fase 2 (rebanada 4).
@@ -15,6 +19,19 @@ export const reglasComunes = `Reglas comunes:
 - Usa solo la información que te da el sistema. No inventes cifras, nombres, clientes ni resultados.
 - Escribe en español neutro y en lenguaje llano, para el dueño de un pequeño negocio.
 - Sé concreto: frases claras y sin relleno. Nunca sacrifiques lo específico por ser breve.`;
+
+// RN-59: cómo se escriben las capas de planeación (ficha, buyer personas,
+// embudo y esqueleto). No lo usan la muestra ni las piezas: su tono lo manda
+// la voz y tono de marca.
+export const reglasEstiloPlan = `Cómo se escribe:
+- Directo: sujeto y verbo primero, en presente o en infinitivo, como se lo explicarías en persona al dueño.
+- Nunca abras una frase con "Que…" ni encadenes deseos ("que…, que…, que…"): suena a guion.
+- Directo no es seco: conserva la calidez y la empatía. Nombra lo que sienten y lo que les preocupa a los grupos, con sus palabras.
+- No sacrifiques profundidad: conserva nombres, cifras, productos y matices. Si una idea es larga, pártela en dos frases cortas antes que recortarla.
+Ejemplos de otro negocio (una cafetería):
+- Bien: "Vecinos del barrio descubren que el café se tuesta cada martes y pasan a probarlo camino al trabajo."
+- Mal, tono de guion: "Que los vecinos del barrio descubran el café y que pasen a probarlo."
+- Mal, seco: "Objetivo: visitas. Público: vecinos."`;
 
 // RN-44: con instrucción, la IA corrige la versión anterior; sin ella,
 // genera desde cero.
@@ -48,13 +65,25 @@ export function fichaComoTexto(f: Ficha): string {
   ].join("\n\n");
 }
 
-// Así llegan las personas aprobadas a las capas 3 y 4.
+// RN-45: "qué se busca" de una etapa, con su función fija de RACE, como texto
+// para los prompts que reciben el embudo.
+export function queSeBuscaComoTexto(etapa: EtapaRace, q: QueSeBusca): string {
+  return (
+    `${etapasRace[etapa].funcion}. ${q.titulo}.\n` +
+    `    A quién: ${q.aQuien}\n    Al terminar piensan: ${q.piensan}\n` +
+    `    Al terminar hacen: ${q.hacen}\n    Mensaje central: ${q.mensajeCentral}`
+  );
+}
+
+// Así llegan las buyer personas aprobadas a las capas 3 en adelante (RN-57 y
+// RN-58): cada una como grupo, con su decisión de compra completa.
 export function personasComoTexto(p: Personas): string {
   return p.personas
     .map(
       (x) =>
-        `- ${x.nombre}: ${x.descripcion}\n  Necesidades: ${x.necesidades.join("; ")}\n` +
-        `  Dolores: ${x.dolores.join("; ")}\n  Objeciones: ${x.objeciones.join("; ")}\n` +
+        `- ${x.nombre}\n  Perfil: ${x.perfil}\n  Disparador: ${x.disparador}\n` +
+        `  Necesidades: ${x.necesidades.join("; ")}\n  Dolores: ${x.dolores.join("; ")}\n` +
+        `  Objeciones: ${x.objeciones.join("; ")}\n  Criterios de decisión: ${x.criteriosDecision.join("; ")}\n` +
         `  Canales: ${x.canales.join(", ")}\n  Tono: ${x.tono}`,
     )
     .join("\n");
@@ -104,7 +133,7 @@ export type FilaPedido = {
 
 export function filaComoTexto(f: FilaPedido): string {
   return (
-    `Fila ${f.numero} · semana ${f.semana} · ${f.etapa} · pilar: ${f.pilar} · persona: ${f.persona} · ` +
+    `Fila ${f.numero} · semana ${f.semana} · ${f.etapa} · pilar: ${f.pilar} · buyer persona: ${f.persona} · ` +
     `${f.canal} / ${f.formato}\n  Tema: ${f.tema}\n  Objetivo: ${f.objetivo}\n  Llamado a la acción: ${f.llamadoAccion}`
   );
 }
@@ -112,7 +141,7 @@ export function filaComoTexto(f: FilaPedido): string {
 // RN-51 y RN-55: reglas de redacción comunes a la muestra y a los lotes.
 export const reglasRedaccion = `## Partes de cada pieza
 - ideaCentral: lo que la pieza afirma o enseña, en una frase. Sale del tema de la fila.
-- gancho: la primera línea. Nombra una situación, un dolor o una pregunta concreta de la persona. Nada de "¿Sabías que…?" ni frases que sirvan para cualquier negocio.
+- gancho: la primera línea. Nombra una situación, un dolor o una pregunta concreta de la buyer persona de la fila, tal como la vive quien lee. Nada de "¿Sabías que…?" ni frases que sirvan para cualquier negocio.
 - cuerpo: desarrolla la idea central con detalles propios del negocio (productos, procesos, situaciones reales de sus clientes) y lleva al llamado a la acción.
 - cta: el llamado a la acción de la fila, escrito tal como se publica.
 - hashtags: pocos y relevantes, solo si el canal los usa.
@@ -132,3 +161,27 @@ Parte del tono y del trato (tú o usted) de la marca, tal como los dio el dueño
 ## Lo que no puedes hacer
 - Inventar cifras, precios, promociones, testimonios, clientes, premios ni resultados que no estén en la información del sistema.
 - Prometer algo que el negocio no ofrece.`;
+
+// RN-49 y RN-55: la voz y tono de marca como texto, para la llamada que
+// escribe las piezas de la muestra (y, desde las rebanadas 10 y 11, para el
+// redactor y el revisor).
+export function vozTonoMarcaComoTexto(v: VozTonoMarca): string {
+  const ejes = [
+    ["formal (1) a casual (5)", v.ejesTono.formalCasual],
+    ["serio (1) a divertido (5)", v.ejesTono.serioDivertido],
+    ["respetuoso (1) a irreverente (5)", v.ejesTono.respetuosoIrreverente],
+    ["sobrio (1) a entusiasta (5)", v.ejesTono.sobrioEntusiasta],
+  ] as const;
+  return [
+    `Personalidad:\n${v.personalidad.map((p) => `- Es ${p.es}; no es ${p.noEs}.`).join("\n")}`,
+    `Ejes de tono:\n${ejes.map(([nombre, e]) => `- ${nombre}: ${e.posicion}. ${e.explicacion}`).join("\n")}`,
+    `Persona gramatical: ${v.personaGramatical.valor === "YO" ? "yo" : "nosotros"}`,
+    `Ritmo: ${v.ritmo.texto}`,
+    `Tecnicismos: ${v.tecnicismos.texto}`,
+    `Metáforas: ${v.metaforas.texto}`,
+    `Posturas:\n${v.posturas.map((p) => `- ${p.texto}`).join("\n")}`,
+    `Qué es premium: ${v.premium.texto}`,
+    `Ajuste por buyer persona:\n${v.ajustePorPersona.map((a) => `- ${a.persona}: ${a.ajuste}`).join("\n")}`,
+    `Prohibido:\n${v.prohibido.map((f) => `- "${f}"`).join("\n")}`,
+  ].join("\n\n");
+}

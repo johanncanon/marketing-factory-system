@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bloquesDeTexto, partesConCitas } from "./bloques-texto";
+import { bloquesDeTexto, frasesDeTexto, partesConCitas } from "./bloques-texto";
 
 // Rebanada 7: textos reales de Software Factory (fila 33 y muestra fila 53).
 const fila33 =
@@ -71,5 +71,38 @@ describe("partesConCitas", () => {
       { texto: "hay que revisar todo", cita: true },
       { texto: ".", cita: false },
     ]);
+  });
+});
+
+// Rebanada 8: textos reales de la voz y tono de marca de Software Factory.
+const tecnicismos =
+  'Se nombra el término del oficio y en la misma frase se dice qué significa. Ejemplo: "Su sistema es un monolito: todo está en una sola pieza. Por eso cambiar una parte afecta a las demás." Con startups se usa el término preciso (microservicios, escalar).';
+
+describe("frasesDeTexto", () => {
+  it("rebanada 8: separa cada frase sin cortar dentro de una cita", () => {
+    expect(frasesDeTexto(tecnicismos)).toEqual([
+      { tipo: "frase", texto: "Se nombra el término del oficio y en la misma frase se dice qué significa." },
+      {
+        tipo: "frase",
+        etiqueta: "Ejemplo",
+        texto: '"Su sistema es un monolito: todo está en una sola pieza. Por eso cambiar una parte afecta a las demás."',
+      },
+      { tipo: "frase", texto: "Con startups se usa el término preciso (microservicios, escalar)." },
+    ]);
+  });
+
+  it("rebanada 8: respeta los numerales en línea como lista", () => {
+    expect(frasesDeTexto("Tres reglas: 1. Frases cortas. 2. Un párrafo por idea. 3. Sin jerga.")).toEqual([
+      { tipo: "lista", etiqueta: "Tres reglas", items: ["Frases cortas.", "Un párrafo por idea.", "Sin jerga."] },
+    ]);
+  });
+
+  it("rebanada 8: no toma como etiqueta un texto largo antes de los dos puntos", () => {
+    const frase = "Salen de la operación diaria de un negocio que crece: más clientes y más uso.";
+    expect(frasesDeTexto(frase)).toEqual([{ tipo: "frase", texto: frase }]);
+  });
+
+  it("rebanada 8: un texto vacío no da frases", () => {
+    expect(frasesDeTexto("   ")).toEqual([]);
   });
 });

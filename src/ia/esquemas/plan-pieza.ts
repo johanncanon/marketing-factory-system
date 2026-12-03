@@ -44,7 +44,7 @@ export const esquemaFormatoPieza = z
 
 export const esquemaPieza = z.object({
   ideaCentral: texto("La idea central de la pieza, en una frase."),
-  gancho: texto("La primera línea: lo que hace que la persona se detenga."),
+  gancho: texto("La primera línea: lo que hace que quien lee se detenga."),
   cuerpo: texto(
     "El texto persuasivo de la pieza (en un blog, el brief: qué debe decir cada parte del artículo).",
   ),
@@ -55,12 +55,85 @@ export const esquemaPieza = z.object({
 
 const fila = z.number().int().describe("El número de la fila, tal como aparece en el pedido.");
 
-// RN-49: una pieza por cada fila del pedido (una por canal y formato).
-export const esquemaMuestra = z.object({
-  piezas: z
-    .array(z.object({ fila, ...esquemaPieza.shape }))
+// RN-49 y RN-55: voz y tono de marca del proyecto. Cada campo dice de qué dato sale;
+// si no hay dato que lo respalde, el texto es "sin dato" y el origen va vacío.
+const origen = z
+  .array(z.string().min(1))
+  .describe(
+    'Claves exactas de los datos de la marca en que se apoya (ej.: estrategia.tonoMarca), o "ficha". Vacío solo si el texto es "sin dato".',
+  );
+
+const conOrigen = (que: string) => z.object({ texto: texto(que), origen });
+
+const eje = (polos: string) =>
+  z
+    .object({
+      posicion: z.number().int().min(1).max(5).describe(`Posición entre ${polos}.`),
+      explicacion: texto("Por qué la marca está en esa posición, con las palabras del dueño."),
+      origen,
+    })
+    .describe(`Eje ${polos}.`);
+
+export const esquemaVozTonoMarca = z.object({
+  personalidad: z
+    .array(
+      z.object({
+        es: texto("Lo que la marca es (ej.: experta)."),
+        noEs: texto("El exceso que evita (ej.: académica)."),
+        origen,
+      }),
+    )
+    .min(3)
+    .max(4)
+    .describe('De 3 a 4 pares "es / no es".'),
+  ejesTono: z.object({
+    formalCasual: eje("1 = formal y 5 = casual"),
+    serioDivertido: eje("1 = serio y 5 = divertido"),
+    respetuosoIrreverente: eje("1 = respetuoso y 5 = irreverente"),
+    sobrioEntusiasta: eje("1 = sobrio y 5 = entusiasta"),
+  }),
+  personaGramatical: z
+    .object({
+      valor: z.enum(["YO", "NOSOTROS"]).describe("Si la marca habla como una persona o como un equipo."),
+      origen,
+    })
+    .describe('"yo" o "nosotros", según quién es el negocio.'),
+  ritmo: conOrigen("Largo de frases y párrafos."),
+  tecnicismos: conOrigen("Cómo se explica un término del oficio."),
+  metaforas: conOrigen("De qué mundo salen las metáforas."),
+  posturas: z
+    .array(conOrigen("Algo que la marca defiende (ej.: criterio, no moda)."))
     .min(1)
-    .describe("Una pieza por cada fila del pedido."),
+    .describe("Lo que la marca defiende. Al menos una; si no hay datos, una sola con \"sin dato\"."),
+  premium: conOrigen("Qué significa calidad para esta marca y su público."),
+  ajustePorPersona: z
+    .array(
+      z.object({
+        persona: texto("Nombre exacto de la buyer persona."),
+        ajuste: texto("Cómo cambia el tono para esta buyer persona."),
+        origen,
+      }),
+    )
+    .min(1)
+    .describe("Un ajuste por cada buyer persona."),
+  prohibido: textos("Frases de relleno de marketing y frases donde la marca habla de sí misma"),
+});
+
+const piezasMuestra = z
+  .array(z.object({ fila, ...esquemaPieza.shape }))
+  .min(1)
+  .describe("Una pieza por cada fila del pedido.");
+
+// RN-49: salida de la segunda llamada de la muestra (plan.muestras). La voz y
+// tono de marca sale antes, en su propia llamada (plan.vozTonoMarca): juntas,
+// el esquema era demasiado grande para la API.
+export const esquemaPiezasMuestra = z.object({ piezas: piezasMuestra });
+
+// RN-49: la muestra que se guarda: la voz y tono de marca y una pieza por cada
+// fila del pedido (una por canal y formato).
+export const esquemaMuestra = z.object({
+  vozTonoMarca: esquemaVozTonoMarca,
+  piezas: piezasMuestra,
 });
 
 // RN-50 y RN-54: una pieza por cada fila del lote, con su origen.
@@ -80,7 +153,9 @@ export const esquemaLote = z.object({
     .describe("Una pieza por cada fila del pedido."),
 });
 
+export type VozTonoMarca = z.infer<typeof esquemaVozTonoMarca>;
 export type FormatoPieza = z.infer<typeof esquemaFormatoPieza>;
 export type Pieza = z.infer<typeof esquemaPieza>;
 export type Muestra = z.infer<typeof esquemaMuestra>;
+export type PiezasMuestra = z.infer<typeof esquemaPiezasMuestra>;
 export type Lote = z.infer<typeof esquemaLote>;
