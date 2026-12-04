@@ -62,6 +62,8 @@ export function fichaComoTexto(f: Ficha): string {
     seccion("Pilares", f.pilares),
     seccion("Canales", f.canales),
     seccion("Formatos", f.formatos),
+    // RN-64: los dolores de los clientes, base de las buyer personas.
+    seccion("Dolores de los clientes", f.dolores),
   ].join("\n\n");
 }
 
@@ -76,13 +78,15 @@ export function queSeBuscaComoTexto(etapa: EtapaRace, q: QueSeBusca): string {
 }
 
 // Así llegan las buyer personas aprobadas a las capas 3 en adelante (RN-57 y
-// RN-58): cada una como grupo, con su decisión de compra completa.
+// RN-58): cada una como grupo, con su decisión de compra completa. RN-64: cada
+// dolor va entre «», tal como se copia.
 export function personasComoTexto(p: Personas): string {
   return p.personas
     .map(
       (x) =>
         `- ${x.nombre}\n  Perfil: ${x.perfil}\n  Disparador: ${x.disparador}\n` +
-        `  Necesidades: ${x.necesidades.join("; ")}\n  Dolores: ${x.dolores.join("; ")}\n` +
+        `  Necesidades: ${x.necesidades.join("; ")}\n` +
+        `  Dolores: ${x.dolores.map((d) => `«${d}»`).join("; ")}\n` +
         `  Objeciones: ${x.objeciones.join("; ")}\n  Criterios de decisión: ${x.criteriosDecision.join("; ")}\n` +
         `  Canales: ${x.canales.join(", ")}\n  Tono: ${x.tono}`,
     )

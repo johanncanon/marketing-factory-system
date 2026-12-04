@@ -56,6 +56,7 @@ const ETAPA = (etapa: string) => ({
   semanaFin: 26,
   peso: 25,
   queSeBusca: queSeBuscaEjemplo(),
+  dolores: ["b"],
   pilares: ["Procesos"],
   indicador: { nombre: "Mensajes", meta: "10", herramienta: "LinkedIn", frecuenciaRevision: "Mensual" },
 });
@@ -74,6 +75,7 @@ const CONTENIDOS = {
     pilares: ["Procesos"],
     canales: ["LinkedIn"],
     formatos: ["Carrusel"],
+    dolores: ["b", "d", "e", "f"],
   },
   PERSONAS: {
     personas: [

@@ -168,6 +168,8 @@ describe("estadoClaves y clavesPermitidas", () => {
     expect(clavesPermitidas(catalogo, "SITUACION", estados)).toEqual([
       "situacion.ticketPromedio",
       "situacion.clienteDeseado",
+      "situacion.problemaClientes",
+      "situacion.preocupacionesCompra",
       "situacion.competidores",
       "situacion.canalesActuales",
       "situacion.interaccionesMes",
@@ -220,13 +222,13 @@ describe("debeCerrarFase", () => {
     });
   });
 
-  it("RN-16: cierra al llegar al tope de 15 turnos, no antes", () => {
+  it("RN-16: cierra al llegar al tope de 17 turnos, no antes", () => {
     const estados = { ...todasResueltas(), "situacion.seguidores": "PENDIENTE" as const };
-    expect(debeCerrarFase({ ...base, estados, turnos: 15 })).toEqual({
+    expect(debeCerrarFase({ ...base, estados, turnos: 17 })).toEqual({
       cierra: true,
       motivo: "TOPE_TURNOS",
     });
-    expect(debeCerrarFase({ ...base, estados, turnos: 14 })).toEqual({
+    expect(debeCerrarFase({ ...base, estados, turnos: 16 })).toEqual({
       cierra: false,
       motivo: null,
     });

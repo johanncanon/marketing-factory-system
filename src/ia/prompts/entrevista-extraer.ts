@@ -4,10 +4,11 @@ import type { MensajeIa, SistemaIa } from "../puerta";
 
 // Prompt de la tarea entrevista.extraer (RN-15 paso 2, RN-22). Fuente de las
 // reglas: docs/guiones/situacion.md, sección 5. Versión 3: mismas
-// instrucciones, con el catálogo de las 6 fases. Sube `version` cada vez que
-// cambie el texto.
+// instrucciones, con el catálogo de las 6 fases. Versión 4 (rebanada 9,
+// RN-64): mismas instrucciones; el catálogo suma los problemas y las
+// preocupaciones de los clientes. Sube `version` cada vez que cambie el texto.
 export const id = "entrevista.extraer";
-export const version = "3";
+export const version = "4";
 
 const instrucciones = `Eres el extractor de datos de una entrevista de marketing a dueños de pequeños negocios.
 Recibes una pregunta del entrevistador, las claves que esa pregunta pide y la respuesta del dueño.

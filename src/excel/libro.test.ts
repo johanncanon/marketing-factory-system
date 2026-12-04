@@ -33,6 +33,7 @@ const etapa = {
   semanaFin: 26,
   peso: 40,
   queSeBusca: queSeBuscaEjemplo(),
+  dolores: ["Retrasos en cada entrega"],
   pilares: ["Procesos"],
   indicador: { nombre: "Alcance", meta: "1000", herramienta: "LinkedIn", frecuenciaRevision: "Mensual" },
 };
@@ -52,6 +53,7 @@ const datos: DatosExcel = {
     pilares: ["Procesos"],
     canales: ["LinkedIn"],
     formatos: ["Carrusel"],
+    dolores: ["Retrasos en cada entrega", "Sobrecostos", "Proveedores que no responden", "Miedo a perder datos"],
   },
   propositos: [{ fase: "Situación", texto: "Entender el negocio" }],
   personas: [
@@ -60,7 +62,7 @@ const datos: DatosExcel = {
       perfil: "Pyme",
       disparador: "Cuando empiezan los exámenes",
       necesidades: ["Software"],
-      dolores: ["Retrasos"],
+      dolores: ["Retrasos en cada entrega"],
       objeciones: ["Precio"],
       criteriosDecision: ["Cercanía"],
       canales: ["LinkedIn"],
@@ -107,6 +109,16 @@ describe("armarLibro", () => {
     const textos = libro.getWorksheet("Ficha")!.getSheetValues().flat().map(String);
     expect(textos).toContain("Propósitos refinados");
     expect(textos).toContain("Entender el negocio");
+  });
+
+  it("RN-64: la ficha, las buyer personas y el embudo traen los dolores", async () => {
+    const libro = await releer(await armarLibro(datos, ["FICHA", "PERSONAS", "EMBUDO"]));
+    const textos = (nombre: string) => libro.getWorksheet(nombre)!.getSheetValues().flat().map(String);
+    expect(textos("Ficha")).toContain("Retrasos en cada entrega\nSobrecostos\nProveedores que no responden\nMiedo a perder datos");
+    expect(textos("Buyer personas")).toContain("Retrasos en cada entrega");
+    const embudo = libro.getWorksheet("Embudo")!;
+    expect(valores(embudo, 1)[5]).toBe("Dolores que ataca");
+    expect(valores(embudo, 2)[5]).toBe("Retrasos en cada entrega");
   });
 
   it("RN-47 y RN-62: el calendario trae la fecha de inicio de la semana si se dio", async () => {

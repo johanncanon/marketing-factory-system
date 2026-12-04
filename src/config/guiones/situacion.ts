@@ -2,7 +2,7 @@ import type { GuionFase } from "@/src/dominio/tipos";
 import { jergaBase } from "./jerga";
 
 // GuionFase de Situación (RN-14). Fuente: docs/guiones/situacion.md
-// (versión 1), secciones 1, 2, 3 y 5. Si el guion cambia, se transcribe de
+// (versión 3), secciones 1, 2, 3 y 5. Si el guion cambia, se transcribe de
 // nuevo aquí y se sube la versión de los prompts afectados.
 
 export const guionSituacion: GuionFase = {
@@ -10,8 +10,8 @@ export const guionSituacion: GuionFase = {
   propositoGuion:
     "Entender dónde está hoy el negocio: qué vende, a quién, frente a quién, por dónde y con " +
     "qué números, en cada etapa del cliente",
-  // 15 preguntas, contando la primera.
-  maxTurnos: 15,
+  // 17 preguntas, contando la primera (RN-16).
+  maxTurnos: 17,
   // Una clave se pregunta como máximo 3 veces (1 + 2) (RN-16).
   maxRepreguntas: 2,
   primeraPregunta: {
@@ -42,7 +42,9 @@ export const guionSituacion: GuionFase = {
     {
       id: "publico",
       nombreVisible: "Quién compra",
-      guia: "Primero quién le compra hoy, si aplica. Después, a quién le gustaría venderle",
+      guia:
+        "Primero quién le compra hoy, si aplica. Después, a quién le gustaría venderle. Después, " +
+        "qué problema tienen sus clientes cuando llegan y qué les preocupa antes de comprar, con sus palabras",
     },
     {
       id: "competencia",

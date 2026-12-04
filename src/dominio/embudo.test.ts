@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { avisosQueSeBusca, etapasActivas, puedeEditarQueSeBusca, validarEmbudo, type EtapaEmbudoMinima } from "./embudo";
+import {
+  avisosQueSeBusca,
+  etapasActivas,
+  motivosDePersona,
+  problemasDoloresEmbudo,
+  puedeEditarQueSeBusca,
+  validarEmbudo,
+  type EtapaEmbudoMinima,
+} from "./embudo";
 import type { EtapaRace } from "./tipos";
 
 const indicador = { nombre: "Seguidores", meta: "+500", herramienta: "Instagram", frecuenciaRevision: "MENSUAL" };
@@ -147,5 +155,40 @@ describe("puedeEditarQueSeBusca", () => {
     expect(puedeEditarQueSeBusca("APROBADA")).toBe(false);
     expect(puedeEditarQueSeBusca("DESACTUALIZADA")).toBe(false);
     expect(puedeEditarQueSeBusca(null)).toBe(false);
+  });
+});
+
+describe("problemasDoloresEmbudo", () => {
+  const personas = [
+    { motivos: ["Un sistema estable", "Se les cae el sistema", "¿Y si sale caro?"], dolores: ["Se les cae el sistema"] },
+    { motivos: ["Pagar lo justo", "Temen pagar de más"], dolores: ["Temen pagar de más"] },
+  ];
+  const conDolores = (dolores: string[][]) =>
+    (["ALCANCE", "INTERACCION", "CONVERSION", "FIDELIZACION"] as const).map((e, i) => ({ etapa: e, dolores: dolores[i] }));
+
+  it("RN-64: acepta etapas que atacan motivos de las buyer personas y cubren todos sus dolores", () => {
+    const etapas = conDolores([["Se les cae el sistema"], ["temen pagar  de más"], ["¿Y si sale caro?"], ["Un sistema estable"]]);
+    expect(problemasDoloresEmbudo(etapas, personas)).toEqual([]);
+  });
+
+  it("RN-64: rechaza una etapa sin dolores o con un dolor que no está en las buyer personas", () => {
+    const etapas = conDolores([["Se les cae el sistema"], ["Temen pagar de más"], [], ["No tienen equipo"]]);
+    const r = problemasDoloresEmbudo(etapas, personas);
+    expect(r).toEqual([
+      "La etapa CONVERSION no ataca ningún dolor.",
+      "La etapa FIDELIZACION ataca «No tienen equipo», que no está en las buyer personas.",
+    ]);
+  });
+
+  it("RN-64: rechaza si un dolor de las buyer personas no lo ataca ninguna etapa", () => {
+    const etapas = conDolores([["Se les cae el sistema"], ["Un sistema estable"], ["¿Y si sale caro?"], ["Pagar lo justo"]]);
+    expect(problemasDoloresEmbudo(etapas, personas)).toEqual(["Ninguna etapa ataca el dolor «Temen pagar de más»."]);
+  });
+});
+
+describe("motivosDePersona", () => {
+  it("RN-64: junta necesidades, dolores y objeciones de la buyer persona", () => {
+    const p = { necesidades: ["Un sistema estable"], dolores: ["Se les cae el sistema"], objeciones: ["¿Y si sale caro?"] };
+    expect(motivosDePersona(p)).toEqual(["Un sistema estable", "Se les cae el sistema", "¿Y si sale caro?"]);
   });
 });

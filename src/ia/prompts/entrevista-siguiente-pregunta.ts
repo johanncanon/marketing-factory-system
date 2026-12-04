@@ -6,9 +6,11 @@ import { describirClave } from "./entrevista-extraer";
 // Prompt de la tarea entrevista.siguientePregunta (RN-04, RN-12, RN-15).
 // Fuente: docs/guiones/situacion.md, secciones 3 y 5. Versión 2: principios
 // en lugar de reglas sueltas, con ejemplos para respuestas inciertas o
-// negativas. Sube `version` cada vez que cambie el texto.
+// negativas. Versión 3 (rebanada 9, RN-64): mismas instrucciones; el guion
+// de Situación pregunta por los problemas y las preocupaciones de los
+// clientes. Sube `version` cada vez que cambie el texto.
 export const id = "entrevista.siguientePregunta";
-export const version = "2";
+export const version = "3";
 
 function instrucciones(guion: GuionFase): string {
   const temas = guion.temas

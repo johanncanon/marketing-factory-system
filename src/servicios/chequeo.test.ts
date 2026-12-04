@@ -66,6 +66,7 @@ const FICHA = {
   pilares: ["Café de origen"],
   canales: ["Instagram"],
   formatos: ["Reel"],
+  dolores: ["Ruido al estudiar", "Wifi lento", "Mesas ocupadas", "Café caro"],
 };
 const PERSONAS = {
   personas: [
@@ -74,7 +75,7 @@ const PERSONAS = {
       perfil: "Estudiante",
       disparador: "Cuando empiezan los exámenes",
       necesidades: ["Estudiar"],
-      dolores: ["Ruido"],
+      dolores: ["Ruido al estudiar"],
       objeciones: ["Precio"],
       criteriosDecision: ["Cercanía"],
       canales: ["Instagram"],
@@ -90,6 +91,7 @@ const EMBUDO = {
     semanaFin: 8,
     peso: 25,
     queSeBusca: queSeBuscaEjemplo({ titulo: `Lo que se busca en ${etapa}` }),
+    dolores: ["Ruido al estudiar"],
     pilares: ["Café de origen"],
     indicador,
   })),
@@ -185,7 +187,7 @@ describe("revisarMes", () => {
     expect(llamada.sistema.estable).toContain("Cafetería de barrio");
     expect(llamada.sistema.estable).toContain('Cita del dueño: "como amigos"');
     expect(llamada.sistema.variable).toContain("Lo que se busca en ALCANCE");
-    expect(llamada.sistema.variable).toContain("Dolores: Ruido");
+    expect(llamada.sistema.variable).toContain("Dolores: «Ruido al estudiar»");
     expect(llamada.mensajes[0].texto).toContain("Gancho 0");
   });
 

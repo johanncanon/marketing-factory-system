@@ -13,6 +13,13 @@ export type EstadoEntregable = "BORRADOR" | "APROBADA" | "DESACTUALIZADA";
 // Estado de cada capa que ya existe; la que falta no se ha generado nunca.
 export type EstadosCapas = Partial<Record<CapaEntregable, EstadoEntregable>>;
 
+// RN-43 y RN-64: una capa guardada con un esquema anterior que ya no se puede
+// leer cuenta como desactualizada: se ve así y se regenera a mano. No se
+// escribe nada en la base de datos.
+export function estadoVigente(estado: EstadoEntregable, legible: boolean): EstadoEntregable {
+  return legible ? estado : "DESACTUALIZADA";
+}
+
 export function capaAnterior(capa: CapaEntregable): CapaEntregable | null {
   return capasPlan[capasPlan.indexOf(capa) - 1] ?? null;
 }

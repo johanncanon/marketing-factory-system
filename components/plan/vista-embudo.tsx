@@ -7,6 +7,7 @@ import { QueSeBusca } from "./que-se-busca";
 // Vista legible del embudo con sus indicadores (RN-45 y RN-48). Acepta
 // contenido parcial mientras llega. Rebanada 8: "qué se busca" va por partes,
 // con avisos de tono de guion (RN-59) y edición en borrador (RN-44).
+// Rebanada 9 (RN-64): los dolores que ataca cada etapa, antes de sus pilares.
 
 export function VistaEmbudo({
   embudo,
@@ -25,6 +26,7 @@ export function VistaEmbudo({
           <TableHead>Semanas</TableHead>
           <TableHead>Peso</TableHead>
           <TableHead>Qué se busca</TableHead>
+          <TableHead>Dolores que ataca</TableHead>
           <TableHead>Pilares</TableHead>
           <TableHead>Indicador</TableHead>
         </TableRow>
@@ -50,6 +52,13 @@ export function VistaEmbudo({
                 avisos={avisos.filter((a) => a.etapa === e?.etapa).map((a) => a.campo)}
                 edicion={edicion}
               />
+            </TableCell>
+            <TableCell className="min-w-56 py-3 align-top whitespace-normal">
+              <ul className="flex list-disc flex-col gap-1 pl-4 marker:text-muted-foreground">
+                {(e?.dolores ?? []).filter(Boolean).map((d, j) => (
+                  <li key={j}>{d}</li>
+                ))}
+              </ul>
             </TableCell>
             <TableCell className="min-w-36 py-3 align-top whitespace-normal">
               {(e?.pilares ?? []).filter(Boolean).join(", ")}

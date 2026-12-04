@@ -3,6 +3,7 @@ import {
   capasADesactualizarAlEditarProposito,
   capasADesactualizarAlRegenerar,
   datosFaltantes,
+  estadoVigente,
   parametrosPlan,
   puedeAprobarCapa,
   puedeGenerarCapa,
@@ -172,5 +173,17 @@ describe("datosFaltantes", () => {
     expect(
       datosFaltantes("ESQUELETO", { tieneClientes: "ESTABLES", semanasPlan: 13, publicacionesPorSemana: 3 }),
     ).toEqual([]);
+  });
+});
+
+describe("estadoVigente", () => {
+  it("RN-43: una capa legible conserva su estado", () => {
+    expect(estadoVigente("APROBADA", true)).toBe("APROBADA");
+    expect(estadoVigente("BORRADOR", true)).toBe("BORRADOR");
+  });
+
+  it("RN-43: una capa que ya no se puede leer cuenta como desactualizada", () => {
+    expect(estadoVigente("APROBADA", false)).toBe("DESACTUALIZADA");
+    expect(estadoVigente("DESACTUALIZADA", false)).toBe("DESACTUALIZADA");
   });
 });

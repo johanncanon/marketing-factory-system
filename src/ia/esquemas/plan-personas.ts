@@ -17,7 +17,8 @@ export const esquemaPersona = z.object({
   perfil: texto("Generalidades del grupo en 2 o 3 frases: quiénes lo forman, su rol o tamaño, su sector o lugar y su situación."),
   disparador: texto('Qué hace que el grupo busque una solución ahora, como una situación concreta ("cuando…"), o "sin dato".'),
   necesidades: textos("El resultado que el grupo quiere lograr"),
-  dolores: textos("Lo que hoy les molesta o les preocupa a los del grupo"),
+  // RN-64: los dolores de la ficha que vive el grupo, con su redacción.
+  dolores: textos("Los dolores de la ficha que vive este grupo, ajustados a su forma de vivirlos"),
   objeciones: textos("Lo que frena al grupo para comprarle a este negocio, como lo pensarían"),
   criteriosDecision: textos('Cómo comparan opciones y eligen (qué miran primero y contra qué alternativas), o "sin dato"'),
   canales: textos("Canales de la ficha donde está este grupo"),

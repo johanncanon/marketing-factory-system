@@ -18,6 +18,8 @@ import {
   avisosQueSeBusca,
   esSecuencial,
   etapasActivas,
+  motivosDePersona,
+  problemasDoloresEmbudo,
   puedeEditarQueSeBusca,
   validarEmbudo,
   type AvisoQueSeBusca,
@@ -40,6 +42,7 @@ import {
   capasADesactualizarAlRegenerar,
   capasPlan,
   datosFaltantes,
+  estadoVigente,
   parametrosPlan,
   puedeAprobarCapa,
   puedeGenerarCapa,
@@ -144,8 +147,14 @@ function mensajeDe(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+// RN-43 y RN-64: una capa guardada que ya no cumple el esquema de su capa
+// (por ejemplo, de antes de los dolores) cuenta como desactualizada.
+function estadoDe(g: EntregableGuardado): EstadoEntregable {
+  return estadoVigente(g.estado, esquemas[g.capa].safeParse(g.contenido).success);
+}
+
 export function estadosDe(guardados: EntregableGuardado[]): EstadosCapas {
-  return Object.fromEntries(guardados.map((g) => [g.capa, g.estado]));
+  return Object.fromEntries(guardados.map((g) => [g.capa, estadoDe(g)]));
 }
 
 // Lee el contenido guardado con el esquema de su capa; si no cumple, null.
@@ -317,10 +326,10 @@ export async function estadoPlan(proyectoId: string): Promise<EstadoPlan> {
       return {
         capa,
         nombre: nombresCapa[capa],
-        estado: guardado?.estado ?? null,
+        estado: guardado ? estadoDe(guardado) : null,
         contenido,
         avisos: embudo ? avisosQueSeBusca(embudo.etapas) : [],
-        puedeEditar: embudo !== null && puedeEditarQueSeBusca(guardado?.estado ?? null),
+        puedeEditar: embudo !== null && puedeEditarQueSeBusca(guardado ? estadoDe(guardado) : null),
         instruccion: guardado?.instruccion ?? null,
         puedeGenerar:
           faltan.length === 0 && puedeGenerarCapa({ capa, entrevistaCompleta: completa, estados }),
@@ -333,6 +342,8 @@ export async function estadoPlan(proyectoId: string): Promise<EstadoPlan> {
 
 // --- Generar ------------------------------------------------------------------
 
+const sinValidacion = (): string[] => [];
+
 type Llamada = {
   tarea: IdTarea;
   versionPrompt: string;
@@ -341,8 +352,6 @@ type Llamada = {
   // Reglas de dominio de la capa (RN-45, RN-47); vacío si cumple.
   validar: (valor: object) => string[];
 };
-
-const sinValidacion = (): string[] => [];
 
 // Los parámetros ya se revisaron con datosFaltantes antes de llegar aquí.
 function requerido<T>(valor: T | null): T {
@@ -358,9 +367,10 @@ async function llamadaFicha(proyectoId: string, regeneracion: Regeneracion): Pro
     listarPropositos(proyectoId),
   ]);
   const vigentes = Object.values(vigentesDe(datos));
+  const confirmados = propositos.filter((p) => p.estado === "CONFIRMADO");
   const fases = fasesSostac.map((fase) => ({
     nombre: nombresFase[fase],
-    proposito: propositos.find((p) => p.fase === fase && p.estado === "CONFIRMADO")?.texto ?? "(sin propósito)",
+    proposito: confirmados.find((p) => p.fase === fase)?.texto ?? "(sin propósito)",
     // En el orden del catálogo.
     datos: catalogo
       .filter((c) => c.fase === fase)
@@ -371,6 +381,7 @@ async function llamadaFicha(proyectoId: string, regeneracion: Regeneracion): Pro
     versionPrompt: `${promptFicha.id}@${promptFicha.version}`,
     esquema: esquemaFicha,
     prompt: promptFicha.armarPrompt({ catalogo, fases, regeneracion }),
+    // RN-64: de 4 a 8 dolores lo valida el esquema.
     validar: sinValidacion,
   };
 }
@@ -383,21 +394,29 @@ function llamadaEmbudo(
   regeneracion: Regeneracion,
 ): Llamada {
   const ficha = aprobada("FICHA", guardados, esquemaFicha);
+  const personas = aprobada("PERSONAS", guardados, esquemaPersonas);
   const semanasPlan = requerido(parametros.semanasPlan);
   const tieneClientes = requerido(parametros.tieneClientes);
+  // RN-64: lo que cada buyer persona permite atacar y sus dolores.
+  const doloresPersonas = personas.personas.map((p) => ({
+    motivos: motivosDePersona(p),
+    dolores: p.dolores,
+  }));
   return {
     tarea: "plan.embudo",
     versionPrompt: `${promptEmbudo.id}@${promptEmbudo.version}`,
     esquema: esquemaEmbudo,
     prompt: promptEmbudo.armarPrompt({
       ficha,
-      personas: aprobada("PERSONAS", guardados, esquemaPersonas),
+      personas,
       semanasPlan,
       secuencial: esSecuencial(tieneClientes),
       regeneracion,
     }),
-    validar: (valor) =>
-      validarEmbudo((valor as Embudo).etapas, { semanasPlan, tieneClientes, pilares: ficha.pilares }),
+    validar: (valor) => [
+      ...validarEmbudo((valor as Embudo).etapas, { semanasPlan, tieneClientes, pilares: ficha.pilares }),
+      ...problemasDoloresEmbudo((valor as Embudo).etapas, doloresPersonas),
+    ],
   };
 }
 
@@ -648,6 +667,8 @@ async function prepararLlamada(
           ficha: aprobada("FICHA", guardados, esquemaFicha),
           regeneracion,
         }),
+        // RN-64: la relación con la ficha la cuida el prompt y la valida el
+        // consultor al aprobar.
         validar: sinValidacion,
       };
     case "EMBUDO":

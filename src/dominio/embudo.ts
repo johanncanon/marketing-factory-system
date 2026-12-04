@@ -120,6 +120,40 @@ export function validarEmbudo(
   return problemas;
 }
 
+// --- Dolores de cada etapa (rebanada 9) ----------------------------------------
+
+// RN-64: lo que una pieza puede atacar de una buyer persona: sus necesidades,
+// sus dolores y sus objeciones, escritos igual.
+export function motivosDePersona(p: { necesidades: string[]; dolores: string[]; objeciones: string[] }): string[] {
+  return [...p.necesidades, ...p.dolores, ...p.objeciones];
+}
+
+// RN-64: devuelve los problemas de los dolores del embudo; vacío si cumplen.
+// Cada etapa ataca al menos un dolor, copiado igual de una necesidad, un dolor
+// o una objeción de alguna buyer persona (`motivos`), y cada dolor de las
+// buyer personas lo ataca al menos una etapa: si no, el calendario no podría
+// cubrirlo.
+export function problemasDoloresEmbudo(
+  etapas: { etapa: EtapaRace; dolores: string[] }[],
+  personas: { motivos: string[]; dolores: string[] }[],
+): string[] {
+  const problemas: string[] = [];
+  const motivos = personas.flatMap((p) => p.motivos);
+  for (const e of etapas) {
+    if (e.dolores.length === 0) problemas.push(`La etapa ${e.etapa} no ataca ningún dolor.`);
+    for (const dolor of e.dolores) {
+      if (!estaEnLista(dolor, motivos)) {
+        problemas.push(`La etapa ${e.etapa} ataca «${dolor.trim()}», que no está en las buyer personas.`);
+      }
+    }
+  }
+  const atacados = etapas.flatMap((e) => e.dolores);
+  for (const dolor of personas.flatMap((p) => p.dolores)) {
+    if (!estaEnLista(dolor, atacados)) problemas.push(`Ninguna etapa ataca el dolor «${dolor.trim()}».`);
+  }
+  return problemas;
+}
+
 // --- Redacción de "qué se busca" (rebanada 8) ---------------------------------
 
 export const partesQueSeBusca = ["titulo", "aQuien", "piensan", "hacen", "mensajeCentral"] as const;

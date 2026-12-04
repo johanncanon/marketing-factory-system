@@ -12,10 +12,13 @@ import { fichaComoTexto, pedido, reglasComunes, reglasEstiloPlan, type Regenerac
 // 8, RN-57 y RN-58): la buyer persona sirve para entender la decisión de
 // compra del grupo; el perfil reemplaza a la descripción y entran el
 // disparador y los criterios de decisión. Versión 7 (rebanada 8, RN-59):
-// redacción directa y cálida, sin tono de guion. Sube `version` cada vez que
+// redacción directa y cálida, sin tono de guion. Versión 8 (rebanada 9,
+// RN-64): los dolores salen de la lista de la ficha, cada uno con su origen.
+// Versión 9 (rebanada 9, RN-64): cada grupo toma de la ficha los dolores que
+// vive y puede ajustar su redacción, sin origen. Sube `version` cada vez que
 // cambie el texto.
 export const id = "plan.personas";
-export const version = "7";
+export const version = "9";
 
 const instrucciones = `Eres un estratega de marketing senior que define las buyer personas de un pequeño negocio. Guiarán el embudo, el calendario y cada pieza de contenido.
 
@@ -27,7 +30,7 @@ const instrucciones = `Eres un estratega de marketing senior que define las buye
 - Escribe siempre sobre el grupo, en plural ("buscan", "les preocupa"), nunca sobre una persona en singular.
 
 ## De dónde salen
-- Cada buyer persona sale de evidencia de la ficha: el público al que se dirige el plan, los clientes actuales, el cliente deseado, la oferta, la competencia y los precios.
+- Cada buyer persona sale de evidencia de la ficha: el público al que se dirige el plan, los clientes actuales, el cliente deseado, los dolores de los clientes, la oferta, la competencia y los precios.
 - Entre 1 y 3, una por cada grupo distinto que la ficha muestre. Si la ficha muestra un solo grupo, haz una sola. No inventes grupos para completar.
 
 ## Cómo se escribe cada campo
@@ -35,7 +38,10 @@ const instrucciones = `Eres un estratega de marketing senior que define las buye
 - perfil: las generalidades del grupo en 2 o 3 frases: quiénes lo forman, su rol o el tamaño de su negocio u hogar, su sector o lugar cuando la ficha lo diga, y la situación que comparten.
 - disparador: el momento o el hecho que hace que el grupo empiece a buscar lo que vende este negocio ahora y no después. Escríbelo como una situación concreta ("cuando…").
 - necesidades: el resultado que el grupo quiere lograr, específico de la oferta de este negocio y nombrando sus productos o servicios cuando aplique. "Quieren ahorrar tiempo" es genérico; di en qué tarea y por qué les importa.
-- dolores: lo que hoy les molesta o les preocupa, con la variedad del grupo, no la historia de un individuo.
+- dolores: lo que hoy les molesta o les preocupa, tomado de la lista "Dolores de los clientes" de la ficha.
+  - Cada grupo toma los que de verdad vive, normalmente de 2 a 4. Entre todas las buyer personas, procura cubrir los dolores de la ficha.
+  - Puedes ajustar la redacción a cómo lo vive ese grupo (cuándo y en qué situación), sin cambiarlo por otro problema.
+  - No agregues dolores que la ficha no trae.
 - objeciones: lo que frena al grupo para comprarle a este negocio, escrito como lo pensarían (por ejemplo: "¿y si no se adapta a nuestra forma de trabajar?"). Usa la competencia y los precios de la ficha.
 - criteriosDecision: cómo comparan opciones y eligen: qué miran primero (precio, confianza, rapidez, cercanía, pruebas de que funciona) y contra qué alternativas de la ficha comparan.
 - canales: solo canales de la lista de la ficha, escritos igual, donde de verdad está este grupo.

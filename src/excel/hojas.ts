@@ -179,6 +179,8 @@ export function hojaFicha(libro: ExcelJS.Workbook, ficha: Ficha, propositos: Pro
         ["Pilares", lineas(ficha.pilares)],
         ["Canales", lineas(ficha.canales)],
         ["Formatos", lineas(ficha.formatos)],
+        // RN-64: los dolores de los clientes.
+        ["Dolores", lineas(ficha.dolores)],
       ],
     },
     {
@@ -236,9 +238,18 @@ export function hojaEmbudo(libro: ExcelJS.Workbook, etapas: EtapaEmbudo[]): void
       { titulo: "Semana de fin", ancho: 10 },
       { titulo: "Peso (%)", ancho: 10 },
       { titulo: "Qué se busca", ancho: 60 },
+      { titulo: "Dolores que ataca", ancho: 40 },
       { titulo: "Pilares", ancho: 30 },
     ],
-    etapas.map((e) => [nombresEtapa(e.etapa), e.semanaInicio, e.semanaFin, e.peso, queSeBuscaExcel(e), lineas(e.pilares)]),
+    etapas.map((e) => [
+      nombresEtapa(e.etapa),
+      e.semanaInicio,
+      e.semanaFin,
+      e.peso,
+      queSeBuscaExcel(e),
+      lineas(e.dolores),
+      lineas(e.pilares),
+    ]),
     { columna: "Etapa", valores: etapas.map((e) => e.etapa) },
   );
 }

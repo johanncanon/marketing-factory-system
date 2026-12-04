@@ -1,6 +1,6 @@
 # Guion y catálogo de Situación
 
-*Versión 2 · Respuestas inciertas y negativas (prompts del extractor y del entrevistador en versión 2) · Negocio de ejemplo: una cafetería de barrio ficticia*
+*Versión 3 · Problemas y preocupaciones de los clientes, la fuente de los dolores (rebanada 9, RN-64; extractor en versión 4 y entrevistador en versión 3) · Negocio de ejemplo: una cafetería de barrio ficticia*
 
 Este documento es la fuente de dos archivos de datos, y Claude Code los transcribe tal cual:
 
@@ -15,7 +15,7 @@ Si algo de aquí cambia, se sube la versión de este documento y la del prompt a
 | --- | --- |
 | `fase` | `SITUACION` |
 | `propositoGuion` | Entender dónde está hoy el negocio: qué vende, a quién, frente a quién, por dónde y con qué números, en cada etapa del cliente |
-| `maxTurnos` | 15 preguntas, contando la primera |
+| `maxTurnos` | 17 preguntas, contando la primera |
 | `maxRepreguntas` | 2 por clave. Una clave se puede preguntar como máximo 3 veces (1 + 2). Si sigue sin respuesta, queda **agotada** (RN-16) |
 
 ## 2. Primera pregunta (fija, sin IA)
@@ -41,7 +41,7 @@ El nombre visible es el que aparece en la barra de avance que ve el cliente. Por
 | --- | --- | --- | --- |
 | 1 | `clientes` | Clientes actuales | La cubre la primera pregunta. Si la respuesta es ambigua, pregunta si hoy ya vende |
 | 2 | `oferta` | Lo que vende | Primero qué vende. Después, cuánto gasta en promedio un cliente por compra, con sugerencias en rangos de dinero |
-| 3 | `publico` | Quién compra | Primero quién le compra hoy, si aplica. Después, a quién le gustaría venderle |
+| 3 | `publico` | Quién compra | Primero quién le compra hoy, si aplica. Después, a quién le gustaría venderle. Después, qué problema tienen sus clientes cuando llegan y qué les preocupa antes de comprar, con sus palabras |
 | 4 | `competencia` | Competencia | A dónde va el cliente si no le compra a él |
 | 5 | `canales` | Dónde está presente | Dónde lo encuentran hoy (redes, mapas, local, web). Después, por dónde le llega la mayoría de las ventas |
 | 6 | `numeros` | Números del negocio | Un número por pregunta, en este orden: seguidores, mensajes al mes, ventas al mes y clientes que vuelven. Sugerencias en rangos. Si no lo sabe, no insistas |
@@ -71,6 +71,8 @@ El orden es una sugerencia. El entrevistador puede adelantar un tema si el dueñ
 | `situacion.ticketPromedio` | oferta | cantidad | moneda local por compra | Sí | Siempre | Conversión | ficha, embudo | Lo que gasta (o espera que gaste) un cliente en una compra |
 | `situacion.clientesActuales` | publico | texto | — | Sí | `tieneClientes` ≠ `AUN_NO` | General | ficha, personas | Quién le compra hoy |
 | `situacion.clienteDeseado` | publico | texto | — | Sí | Siempre | Alcance | ficha, personas | A quién le gustaría venderle |
+| `situacion.problemaClientes` | publico | lista | — | Sí | Siempre | General | ficha, personas | Problema que tienen sus clientes (o quienes buscan lo que vende) cuando llegan a él, con sus palabras |
+| `situacion.preocupacionesCompra` | publico | lista | — | Sí | Siempre | General | ficha, personas | Lo que les preocupa a sus clientes antes de comprarle, con sus palabras |
 | `situacion.competidores` | competencia | lista | — | Sí | Siempre | General | ficha, personas | Negocios o alternativas a los que va el cliente si no le compra a él |
 | `situacion.comparacionCompetencia` | competencia | texto | — | No | Siempre | General | ficha | En qué le gana o le ganan a la competencia, solo si lo dice |
 | `situacion.canalesActuales` | canales | lista | — | Sí | Siempre | Alcance, Interacción | ficha, calendario | Dónde tiene presencia hoy: redes, mapas, local, web, etc. |

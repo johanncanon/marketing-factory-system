@@ -1,6 +1,6 @@
 # Plan de construcción por rebanadas
 
-*Versión 1.4 · 3 de diciembre de 2026 · Rebanadas 8 a 11 (calidad del copy) reemplazan a la antigua 8*
+*Versión 1.5 · 4 de diciembre de 2026 · La rebanada 9 se parte en 9a y 9b*
 
 **Principio:** primero los cimientos técnicos (rebanadas 0a, 0b y 0c), sin lógica de negocio. Después, una rebanada de negocio a la vez. Antes de cada rebanada de negocio se cierran sus reglas en `docs/reglas-de-negocio.md`.
 
@@ -96,8 +96,9 @@ Las carpetas `.claude/skills/` y `.claude/settings.json` se guardan en git. Así
 | 5 | Muestras, lotes, chequeo y reescritura. Prompt en `docs/prompts/rebanada-5.md` | Cerradas: RN-49 a RN-53 y RN-55 | Hecha |
 | 6 | Excel por módulos. Prompt en `docs/prompts/rebanada-6.md` | Cerradas: RN-60 a RN-62 | Hecha |
 | 7 | Pulido visual con `frontend-design`, `shadcn` y `web-design-guidelines`. Prompt en `docs/prompts/rebanada-7.md` | Cerradas: RN-06 (sin cambios) | Hecha |
-| 8 | Voz de marca. Prompt en `docs/prompts/rebanada-8.md` | Cerradas: RN-49, RN-55, RN-57 y RN-58 | Construida, por verificar |
-| 9 | Del dolor a la pieza: el dolor del cliente como fundamento. Prompt en `docs/prompts/rebanada-9.md` | Por cerrar: RN-45, RN-47, RN-51, RN-57, RN-61, RN-63 (ya decidida), la regla nueva de cobertura de dolores y las claves nuevas del guion de Situación | Por construir |
+| 8 | Voz de marca. Prompt en `docs/prompts/rebanada-8.md` | Cerradas: RN-49, RN-55, RN-57 y RN-58 | Hecha |
+| 9a | Del dolor a la pieza (I): entrevista, ficha, buyer personas y embudo. Prompt en `docs/prompts/rebanada-9.md` | Cerradas: RN-16 (17 turnos), RN-42, RN-45, RN-57 y RN-64 (nueva: de 4 a 8 dolores en la ficha, como hipótesis coherentes), más `docs/guiones/situacion.md` versión 3 | Hecha |
+| 9b | Del dolor a la pieza (II): calendario, formatos y Excel. Prompt en `docs/prompts/rebanada-9.md` | Por cerrar: RN-47, RN-51, RN-61, RN-63 (ya decidida) y la regla nueva de cobertura de dolores (tope decidido: 15 % de las filas) | Por construir |
 | 10 | Redactor por pieza y API de lotes. Prompt en `docs/prompts/rebanada-10.md` | Por cerrar: RN-50, RN-70 y la frase "más capaz que el modelo que redacta" de RN-52 | Por construir |
 | 11 | Chequeo con estándar. Prompt en `docs/prompts/rebanada-11.md` | Por cerrar: RN-52, RN-53 y RN-63 (decidida: extensión por formato) | Por construir |
 

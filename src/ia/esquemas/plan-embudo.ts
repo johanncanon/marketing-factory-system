@@ -25,10 +25,18 @@ export const esquemaEtapaEmbudo = z.object({
   semanaFin: z.number().int().describe("Última semana de la etapa."),
   peso: z.number().int().describe("Porcentaje del esfuerzo del plan; los 4 pesos suman 100."),
   queSeBusca: esquemaQueSeBusca,
+  // RN-64: los dolores que ataca la etapa. Los pilares son el ángulo desde el
+  // que se habla de ellos.
+  dolores: z
+    .array(z.string().min(1))
+    .min(1)
+    .describe(
+      "Dolores que ataca la etapa: necesidades, dolores u objeciones de las buyer personas, copiados exactamente igual. Al menos uno.",
+    ),
   pilares: z
     .array(z.string().min(1))
     .min(1)
-    .describe("Pilares de la ficha que usa la etapa, escritos igual que en la ficha."),
+    .describe("Pilares de la ficha que usa la etapa, escritos igual que en la ficha: el ángulo desde el que habla de sus dolores."),
   indicador: z.object({
     nombre: z.string().min(1).describe("Qué se mide (ej.: mensajes recibidos)."),
     meta: z.string().min(1).describe("Meta de la etapa, tomada de Objetivos."),

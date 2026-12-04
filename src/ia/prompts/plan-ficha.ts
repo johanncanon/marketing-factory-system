@@ -8,9 +8,12 @@ import { pedido, reglasComunes, reglasEstiloPlan, type Regeneracion } from "./pl
 // de las 6 fases. Nunca recibe la conversación (RN-40). Versión 2: viñetas
 // precisas que conservan lo específico, porque la ficha es la única entrada
 // de las capas 2 a 4. Versión 3 (rebanada 8, RN-59): redacción directa y
-// cálida, sin tono de guion. Sube `version` cada vez que cambie el texto.
+// cálida, sin tono de guion. Versión 4 (rebanada 9, RN-64): la lista de
+// dolores de los clientes, cada uno con su fuente. Versión 5 (rebanada 9,
+// RN-64): de 4 a 8 dolores, hipótesis coherentes que parten de lo que dijo el
+// dueño, sin fuente ni cita. Sube `version` cada vez que cambie el texto.
 export const id = "plan.ficha";
-export const version = "3";
+export const version = "5";
 
 const instrucciones = `Eres un consultor de marketing senior que prepara la ficha de un plan de marketing para un pequeño negocio.
 La entrevista con el dueño ya terminó. La ficha es lo único que leerán las capas siguientes del plan (buyer personas, embudo y calendario): lo que no quede escrito aquí se pierde. Por eso la ficha no resume a costa de lo específico: lo conserva ordenado.
@@ -38,6 +41,11 @@ Recibes los datos de la entrevista, cada uno con la frase literal del dueño de 
    - Pilares: los temas de contenido que decidió el dueño (o el supuesto, si lo hay).
    - Canales: donde quiere estar, sin los que descarta.
    - Formatos: los que puede producir de verdad.
+5. "dolores": de 4 a 8 problemas y preocupaciones de los clientes, los más reales de este negocio. Son el fundamento de la estrategia: el plan existe para resolverlos, y de esta lista saldrán las buyer personas, el embudo y cada pieza.
+   - Parte de lo que dijo el dueño sobre el problema que tienen sus clientes cuando llegan y sobre lo que les preocupa antes de comprar. No lo copies al pie de la letra: mejóralo con tu criterio de estratega y lo que sabes de este tipo de negocio.
+   - Busca lo que hay detrás de cada síntoma: la consecuencia que sufren (ventas perdidas, tiempo, dinero), el miedo que les frena y la causa probable. Usa también la oferta, el público, la competencia y los precios de la entrevista.
+   - Cada dolor es una hipótesis coherente y razonable: algo que los clientes de este negocio de verdad viven. Prueba: si el dolor serviría igual para cualquier negocio ("falta de tiempo", "presupuesto limitado"), es genérico y debes reescribirlo con lo propio de este.
+   - Cada dolor es una frase corta, escrita desde el lado del cliente ("Se les cae el sistema en plena venta"), sin nombrar la solución del negocio. Un problema por elemento, sin repetir.
 
 ${reglasEstiloPlan}
 

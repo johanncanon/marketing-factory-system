@@ -95,6 +95,26 @@ export const catalogo: CatalogoDatos = [
     capas: ["ficha", "personas"],
     descripcion: "A quién le gustaría venderle",
   }),
+  // RN-64: la fuente de los dolores del cliente, con las palabras del dueño.
+  situacion({
+    clave: "situacion.problemaClientes",
+    tema: "publico",
+    tipo: "lista",
+    obligatoria: true,
+    casillas: ["GENERAL"],
+    capas: ["ficha", "personas"],
+    descripcion:
+      "Problema que tienen sus clientes (o quienes buscan lo que vende) cuando llegan a él, con sus palabras",
+  }),
+  situacion({
+    clave: "situacion.preocupacionesCompra",
+    tema: "publico",
+    tipo: "lista",
+    obligatoria: true,
+    casillas: ["GENERAL"],
+    capas: ["ficha", "personas"],
+    descripcion: "Lo que les preocupa a sus clientes antes de comprarle, con sus palabras",
+  }),
   situacion({
     clave: "situacion.competidores",
     tema: "competencia",

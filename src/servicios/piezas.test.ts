@@ -77,6 +77,7 @@ const FICHA = {
   pilares: ["Café de origen"],
   canales: ["Instagram"],
   formatos: ["Reel", "Carrusel"],
+  dolores: ["Ruido al estudiar", "Wifi lento", "Mesas ocupadas", "Café caro"],
 };
 const PERSONAS = {
   personas: [
@@ -85,7 +86,7 @@ const PERSONAS = {
       perfil: "Estudiante",
       disparador: "Cuando empiezan los exámenes",
       necesidades: ["Estudiar"],
-      dolores: ["Ruido"],
+      dolores: ["Ruido al estudiar"],
       objeciones: ["Precio"],
       criteriosDecision: ["Cercanía"],
       canales: ["Instagram"],
@@ -175,7 +176,7 @@ describe("redactarMes", () => {
     expect(llamada.tarea).toBe("plan.piezas");
     expect(llamada.marcarCache).toBe(true);
     // Nota 8: persona completa, muestra y datos de la marca con su cita.
-    expect(llamada.sistema.estable).toContain("Dolores: Ruido");
+    expect(llamada.sistema.estable).toContain("Dolores: «Ruido al estudiar»");
     expect(llamada.sistema.estable).toContain("### Instagram / Carrusel");
     expect(llamada.sistema.estable).toContain('Cita del dueño: "tuteamos a todos"');
     expect(llamada.mensajes[0].texto).toContain("Fila 3 ");

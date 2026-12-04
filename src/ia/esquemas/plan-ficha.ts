@@ -30,6 +30,13 @@ export const esquemaFicha = z.object({
   pilares: lista("Pilares de contenido: temas de los que el negocio puede hablar siempre"),
   canales: lista("Canales o redes donde publicará el plan"),
   formatos: lista("Formatos de contenido que puede producir"),
+  // RN-64: de 4 a 8 dolores, hipótesis coherentes que parten de lo que dijo
+  // el dueño. Anthropic no acepta minItems/maxItems: Zod valida aquí.
+  dolores: z
+    .array(z.string().trim().min(1).describe("Un dolor en una frase corta, desde el lado del cliente."))
+    .min(4)
+    .max(8)
+    .describe("De 4 a 8 dolores de los clientes, los más reales del negocio."),
 });
 
 export type Ficha = z.infer<typeof esquemaFicha>;

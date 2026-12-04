@@ -111,6 +111,8 @@ const FICHA = {
   pilares: ["Café de origen"],
   canales: ["Instagram"],
   formatos: ["Reel"],
+  // RN-64: de 4 a 8 dolores.
+  dolores: ["El ruido no los deja estudiar", "No encuentran enchufes", "El wifi se cae", "Las mesas siempre están ocupadas"],
 };
 
 const PERSONAS = {
@@ -120,7 +122,7 @@ const PERSONAS = {
       perfil: "Estudiante",
       disparador: "Cuando empiezan los exámenes",
       necesidades: ["Un lugar para estudiar"],
-      dolores: ["Ruido"],
+      dolores: ["El ruido no los deja estudiar"],
       objeciones: ["Precio"],
       criteriosDecision: ["Cercanía"],
       canales: ["Instagram"],
@@ -163,7 +165,7 @@ describe("generarCapa", () => {
     expect(eventos.at(0)).toEqual({ tipo: "parcial", contenido: FICHA });
     expect(eventos.at(-1)).toEqual({ tipo: "fin" });
     expect(simulado.entregables).toEqual([entregable("FICHA", "BORRADOR", FICHA)]);
-    expect(simulado.llamadas[0]).toMatchObject({ tarea: "plan.ficha", versionPrompt: "plan.ficha@3" });
+    expect(simulado.llamadas[0]).toMatchObject({ tarea: "plan.ficha", versionPrompt: "plan.ficha@5" });
   });
 
   it("RN-40 y RN-42: el prompt de la ficha recibe los propósitos con sus supuestos y pendientes", async () => {
@@ -202,7 +204,7 @@ describe("generarCapa", () => {
     await (await generarCapa(P, "PERSONAS", null)).resultado;
     const llamada = simulado.llamadas[0] as { tarea: string; sistema: { variable: string } };
     expect(llamada.tarea).toBe("plan.personas");
-    expect(simulado.llamadas[0].versionPrompt).toBe("plan.personas@7");
+    expect(simulado.llamadas[0].versionPrompt).toBe("plan.personas@9");
     expect(llamada.sistema.variable).toContain("Café de origen");
     expect(llamada.sistema.variable).not.toContain("Pendiente: ventas al mes");
   });
@@ -249,6 +251,36 @@ describe("generarCapa", () => {
   });
 });
 
+describe("dolores (RN-64)", () => {
+  it("RN-64: el prompt de las buyer personas recibe los dolores de la ficha", async () => {
+    simulado.entregables = [entregable("FICHA", "APROBADA", FICHA)];
+    simulado.respuesta = { valor: PERSONAS };
+    await (await generarCapa(P, "PERSONAS", null)).resultado;
+    const llamada = simulado.llamadas[0] as { sistema: { variable: string } };
+    expect(llamada.sistema.variable).toContain("Dolores de los clientes:\n- El ruido no los deja estudiar");
+  });
+
+  it("RN-64: las buyer personas pueden ajustar la redacción de los dolores de la ficha", async () => {
+    simulado.entregables = [entregable("FICHA", "APROBADA", FICHA)];
+    const persona = { ...PERSONAS.personas[0], dolores: ["En época de exámenes, el ruido no los deja concentrarse"] };
+    simulado.respuesta = { valor: { personas: [persona] } };
+    await (await generarCapa(P, "PERSONAS", null)).resultado;
+    expect(simulado.entregables.find((e) => e.capa === "PERSONAS")?.estado).toBe("BORRADOR");
+  });
+
+  it("RN-43: una capa guardada con un esquema anterior se ve desactualizada y bloquea la siguiente", async () => {
+    // Una ficha de antes de la rebanada 9: sin la lista de dolores.
+    const fichaVieja = { ...FICHA, dolores: undefined };
+    simulado.entregables = [entregable("FICHA", "APROBADA", fichaVieja)];
+    const estado = await estadoPlan(P);
+    expect(estado.capas[0]).toMatchObject({ capa: "FICHA", estado: "DESACTUALIZADA", contenido: null });
+    expect(estado.capas[1].puedeGenerar).toBe(false);
+    simulado.respuesta = { valor: PERSONAS };
+    await expect(generarCapa(P, "PERSONAS", null)).rejects.toThrow("aprobar la capa anterior");
+    expect(simulado.llamadas).toHaveLength(0);
+  });
+});
+
 function dato(clave: string, valor: DatoGuardado["valor"], cita = "x"): DatoGuardado {
   return { id: clave, clave, estado: "RESPONDIDO", valor, cita, tentativo: false, mensajeOrigenId: "m1", creadoEn: new Date() };
 }
@@ -260,6 +292,7 @@ const etapaEmbudo = (etapa: EtapaRace, semana: number, peso: number) => ({
   semanaFin: semana,
   peso,
   queSeBusca: queSeBuscaEjemplo(),
+  dolores: ["El ruido no los deja estudiar"],
   pilares: ["Café de origen"],
   indicador,
 });
@@ -321,7 +354,7 @@ describe("embudo y esqueleto", () => {
     simulado.respuesta = { valor: EMBUDO };
     await (await generarCapa(P, "EMBUDO", null)).resultado;
     const llamada = simulado.llamadas[0] as { versionPrompt: string; sistema: { estable: string } };
-    expect(llamada.versionPrompt).toBe("plan.embudo@4");
+    expect(llamada.versionPrompt).toBe("plan.embudo@5");
     expect(llamada.sistema.estable).toContain('Nunca abras una frase con "Que…"');
     expect(llamada.sistema.estable).toContain("Directo no es seco");
   });
@@ -548,7 +581,9 @@ describe("muestra (capa 5)", () => {
   });
 
   it("RN-50: el estado agrupa las filas por mes y cuenta las que faltan por redactar", async () => {
-    simulado.entregables.push(entregable("MUESTRA", "APROBADA", { piezas: [] }));
+    simulado.entregables.push(
+      entregable("MUESTRA", "APROBADA", { vozTonoMarca: vozTonoMarcaEjemplo(), piezas: [piezaMuestra(1, "A")] }),
+    );
     simulado.piezas = [
       { id: `p0`, indiceFila: 0, mes: 1, contenido: piezaMuestra(1, "A"), origen: ["estrategia.tonoMarca"], estado: "REDACTADA", intentosReescritura: 0, ultimoChequeo: null },
       { id: `p1`, indiceFila: 1, mes: 1, contenido: piezaMuestra(2, "B"), origen: [], estado: "DESACTUALIZADA", intentosReescritura: 0, ultimoChequeo: null },
@@ -563,7 +598,9 @@ describe("muestra (capa 5)", () => {
   });
 
   it("RN-52: el estado cuenta las piezas por revisar y muestra el último chequeo", async () => {
-    simulado.entregables.push(entregable("MUESTRA", "APROBADA", { piezas: [] }));
+    simulado.entregables.push(
+      entregable("MUESTRA", "APROBADA", { vozTonoMarca: vozTonoMarcaEjemplo(), piezas: [piezaMuestra(1, "A")] }),
+    );
     const chequeo = { intento: 1, aprobado: false, problemas: ["No corresponde a su etapa."] };
     simulado.piezas = [
       { id: "p0", indiceFila: 0, mes: 1, contenido: piezaMuestra(1, "A"), origen: [], estado: "REDACTADA", intentosReescritura: 0, ultimoChequeo: null },
