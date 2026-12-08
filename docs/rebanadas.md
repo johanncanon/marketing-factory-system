@@ -98,8 +98,8 @@ Las carpetas `.claude/skills/` y `.claude/settings.json` se guardan en git. Así
 | 7 | Pulido visual con `frontend-design`, `shadcn` y `web-design-guidelines`. Prompt en `docs/prompts/rebanada-7.md` | Cerradas: RN-06 (sin cambios) | Hecha |
 | 8 | Voz de marca. Prompt en `docs/prompts/rebanada-8.md` | Cerradas: RN-49, RN-55, RN-57 y RN-58 | Hecha |
 | 9a | Del dolor a la pieza (I): entrevista, ficha, buyer personas y embudo. Prompt en `docs/prompts/rebanada-9.md` | Cerradas: RN-16 (17 turnos), RN-42, RN-45, RN-57 y RN-64 (nueva: de 4 a 8 dolores en la ficha, como hipótesis coherentes), más `docs/guiones/situacion.md` versión 3 | Hecha |
-| 9b | Del dolor a la pieza (II): calendario, formatos y Excel. Prompt en `docs/prompts/rebanada-9.md` | Cerradas: RN-47, RN-51, RN-61, RN-63 (avisos en la muestra) y RN-65 (nueva: cobertura de dolores, tope del 15 % de las filas) | Construida, por verificar |
-| 9c | Calendario por tramos: un tramo por etapa, generado y aprobado por separado. El código reparte la grilla y la IA llena las filas | Cerradas: RN-41, RN-43, RN-47, RN-49, RN-56 (reemplazada), RN-62, RN-65 y RN-66 (nueva) | Construida, por verificar |
+| 9b | Del dolor a la pieza (II): calendario, formatos y Excel. Prompt en `docs/prompts/rebanada-9.md` | Cerradas: RN-47, RN-51, RN-61, RN-63 (avisos en la muestra) y RN-65 (nueva: cobertura de dolores, tope del 15 % de las filas) | Hecha |
+| 9c | Calendario por tramos: un tramo por etapa, generado y aprobado por separado. El código reparte la grilla y la IA llena las filas | Cerradas: RN-41, RN-43, RN-47, RN-49, RN-56 (reemplazada), RN-62, RN-65 y RN-66 (nueva) | Hecha |
 | 10 | Redactor por pieza y API de lotes. Prompt en `docs/prompts/rebanada-10.md` | Por cerrar: RN-50, RN-70 y la frase "más capaz que el modelo que redacta" de RN-52 | Por construir |
 | 11 | Chequeo con estándar. Prompt en `docs/prompts/rebanada-11.md` | Por cerrar: RN-52, RN-53 y RN-63 (decidida: extensión por formato) | Por construir |
 
