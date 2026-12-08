@@ -3,9 +3,11 @@ import {
   capasADesactualizarAlEditarProposito,
   capasADesactualizarAlRegenerar,
   datosFaltantes,
+  estadoCalendario,
   estadoVigente,
   parametrosPlan,
   puedeAprobarCapa,
+  puedeAprobarTramo,
   puedeGenerarCapa,
   semanasDeMeses,
 } from "./plan";
@@ -185,5 +187,33 @@ describe("estadoVigente", () => {
   it("RN-43: una capa que ya no se puede leer cuenta como desactualizada", () => {
     expect(estadoVigente("APROBADA", false)).toBe("DESACTUALIZADA");
     expect(estadoVigente("DESACTUALIZADA", false)).toBe("DESACTUALIZADA");
+  });
+});
+
+describe("estadoCalendario", () => {
+  it("RN-66: sin tramos, el calendario no existe todavía", () => {
+    expect(estadoCalendario([])).toBeUndefined();
+  });
+
+  it("RN-66: con un tramo aprobado, el calendario cuenta como aprobado", () => {
+    expect(estadoCalendario([{ estado: "BORRADOR" }, { estado: "APROBADA" }])).toBe("APROBADA");
+  });
+
+  it("RN-43 y RN-66: sin tramos aprobados, es borrador si alguno lo es; si no, desactualizado", () => {
+    expect(estadoCalendario([{ estado: "DESACTUALIZADA" }, { estado: "BORRADOR" }])).toBe("BORRADOR");
+    expect(estadoCalendario([{ estado: "DESACTUALIZADA" }])).toBe("DESACTUALIZADA");
+  });
+});
+
+describe("puedeAprobarTramo", () => {
+  it("RN-66: se aprueba un tramo en borrador con el embudo aprobado", () => {
+    expect(puedeAprobarTramo("BORRADOR", { EMBUDO: "APROBADA" })).toBe(true);
+  });
+
+  it("RN-43: no se aprueba un tramo desactualizado, ya aprobado o sin el embudo aprobado", () => {
+    expect(puedeAprobarTramo("DESACTUALIZADA", { EMBUDO: "APROBADA" })).toBe(false);
+    expect(puedeAprobarTramo("APROBADA", { EMBUDO: "APROBADA" })).toBe(false);
+    expect(puedeAprobarTramo("BORRADOR", { EMBUDO: "BORRADOR" })).toBe(false);
+    expect(puedeAprobarTramo(null, { EMBUDO: "APROBADA" })).toBe(false);
   });
 });

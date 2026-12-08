@@ -2,6 +2,7 @@ import "server-only";
 import type { CapaEntregable, EstadoEntregable } from "@/src/dominio/plan";
 import { prisma } from "./cliente";
 import { consultaDesactualizarPiezas } from "./piezas";
+import { consultaDesactualizarTramos } from "./tramos";
 import type { Prisma } from "./generado/client";
 
 // Capas de la Fase 2 (rebanada 4, RN-41 a RN-44). Una por proyecto y capa.
@@ -29,7 +30,8 @@ export async function listarEntregables(proyectoId: string): Promise<EntregableG
 
 // RN-43: el contenido nuevo queda como BORRADOR y, en la misma transacción,
 // las capas indicadas y todas las piezas quedan DESACTUALIZADA: las piezas
-// vienen después de todas las capas.
+// vienen después de todas las capas. RN-66: si entre ellas está el
+// calendario (ESQUELETO), quedan desactualizados todos sus tramos.
 export async function guardarBorrador(p: {
   proyectoId: string;
   capa: CapaEntregable;
@@ -54,6 +56,7 @@ export async function guardarBorrador(p: {
       where: { proyectoId: p.proyectoId, capa: { in: p.desactualizar } },
       data: { estado: "DESACTUALIZADA" },
     }),
+    ...(p.desactualizar.includes("ESQUELETO") ? [consultaDesactualizarTramos(p.proyectoId)] : []),
     consultaDesactualizarPiezas(p.proyectoId),
   ]);
 }
@@ -84,7 +87,7 @@ export async function aprobarEntregable(
 }
 
 // RN-19 y RN-43: deja desactualizadas las capas indicadas y, con ellas,
-// todas las piezas.
+// todas las piezas. RN-66: con el calendario, también sus tramos.
 export async function desactualizarEntregables(
   proyectoId: string,
   capas: CapaEntregable[],
@@ -95,6 +98,7 @@ export async function desactualizarEntregables(
       where: { proyectoId, capa: { in: capas } },
       data: { estado: "DESACTUALIZADA" },
     }),
+    ...(capas.includes("ESQUELETO") ? [consultaDesactualizarTramos(proyectoId)] : []),
     consultaDesactualizarPiezas(proyectoId),
   ]);
 }

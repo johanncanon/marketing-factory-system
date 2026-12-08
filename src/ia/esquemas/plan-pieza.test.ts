@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { esquemaMuestra } from "./plan-pieza";
+import { esquemaMuestra, esquemaPieza } from "./plan-pieza";
 import { vozTonoMarcaEjemplo } from "./plan-pieza.ejemplo";
 
 // RN-49: la muestra trae la voz y tono de marca y una pieza por fila pedida.
@@ -45,5 +45,24 @@ describe("esquemaMuestra", () => {
     expect(esquemaMuestra.safeParse(con(0)).success).toBe(false);
     expect(esquemaMuestra.safeParse(con(5)).success).toBe(true);
     expect(esquemaMuestra.safeParse(con(6)).success).toBe(false);
+  });
+});
+
+describe("esquemaPieza", () => {
+  // Zod ignora la clave "fila", que no es de la pieza.
+  const comun = pieza;
+
+  it("RN-51 y RN-63: IMAGEN lleva titular, apoyo y descripción visual; entra PAGINA", () => {
+    const imagen = { tipo: "IMAGEN", titular: "T", apoyo: "A", descripcionVisual: "Una taza. Luz cálida." };
+    const pagina = { tipo: "PAGINA", titular: "T", subtitulo: "S", secciones: ["Uno", "Dos", "Tres"] };
+    expect(esquemaPieza.safeParse({ ...comun, formato: imagen }).success).toBe(true);
+    expect(esquemaPieza.safeParse({ ...comun, formato: pagina }).success).toBe(true);
+  });
+
+  it("RN-43 y RN-63: una pieza con el formato de antes ya no se lee", () => {
+    const imagenVieja = { tipo: "IMAGEN", textoEnImagen: "Texto" };
+    const videoViejo = { tipo: "VIDEO", escenas: ["Se ve la taza y se dice hola"], duracionSegundos: 30 };
+    expect(esquemaPieza.safeParse({ ...comun, formato: imagenVieja }).success).toBe(false);
+    expect(esquemaPieza.safeParse({ ...comun, formato: videoViejo }).success).toBe(false);
   });
 });

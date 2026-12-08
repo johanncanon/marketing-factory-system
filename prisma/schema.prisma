@@ -36,6 +36,7 @@ model Proyecto {
   datos           DatoEstructurado[]
   propositos      PropositoRefinado[]
   entregables     Entregable[]
+  tramos          TramoCalendario[]
   piezas          Pieza[]
   creadoEn        DateTime            @default(now())
   actualizadoEn   DateTime            @updatedAt
@@ -191,6 +192,30 @@ enum EstadoEntregable {
   BORRADOR
   APROBADA
   DESACTUALIZADA
+}
+
+// RN-66 (rebanada 9c): el calendario se genera por tramos. Cada tramo es un
+// conjunto de ranuras de una etapa (por ahora, la etapa completa), con sus
+// filas, y se aprueba o se regenera por separado.
+model TramoCalendario {
+  id            String           @id @default(uuid()) @db.Uuid
+  proyectoId    String           @db.Uuid
+  proyecto      Proyecto         @relation(fields: [proyectoId], references: [id])
+  // Valor de EtapaRace: ALCANCE, INTERACCION, CONVERSION o FIDELIZACION.
+  etapa         String
+  semanaInicio  Int
+  semanaFin     Int
+  // Las filas del tramo, cada una con su índice fijo en la grilla.
+  contenido     Json
+  estado        EstadoEntregable
+  // RN-44: instrucción del consultor usada en la última generación.
+  instruccion   String?
+  aprobadoEn    DateTime?
+  creadoEn      DateTime         @default(now())
+  actualizadoEn DateTime         @updatedAt
+
+  @@unique([proyectoId, etapa, semanaInicio])
+  @@map("tramos_calendario")
 }
 
 model Entregable {

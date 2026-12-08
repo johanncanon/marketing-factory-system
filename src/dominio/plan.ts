@@ -44,6 +44,22 @@ export function puedeAprobarCapa(p: { capa: CapaEntregable; estados: EstadosCapa
   return anterior === null || p.estados[anterior] === "APROBADA";
 }
 
+// RN-41, RN-43 y RN-66: el calendario se genera por tramos. Su estado sale de
+// sus tramos: aprobado si al menos uno está aprobado (así se puede hacer la
+// muestra y redactar sus piezas); si no, borrador si alguno lo es; si no,
+// desactualizado. Sin tramos, el calendario no existe todavía.
+export function estadoCalendario(tramos: { estado: EstadoEntregable }[]): EstadoEntregable | undefined {
+  if (tramos.length === 0) return undefined;
+  if (tramos.some((t) => t.estado === "APROBADA")) return "APROBADA";
+  if (tramos.some((t) => t.estado === "BORRADOR")) return "BORRADOR";
+  return "DESACTUALIZADA";
+}
+
+// RN-44 y RN-66: un tramo se aprueba si es borrador y el embudo está aprobado.
+export function puedeAprobarTramo(estadoTramo: EstadoEntregable | null, estados: EstadosCapas): boolean {
+  return estadoTramo === "BORRADOR" && estados.EMBUDO === "APROBADA";
+}
+
 // RN-43: regenerar una capa deja desactualizadas las siguientes que existen.
 export function capasADesactualizarAlRegenerar(
   capa: CapaEntregable,

@@ -24,9 +24,11 @@ import {
 // 8, RN-58): "buyer persona" nombra al grupo y "quien lee" a la persona real
 // que ve la pieza. Versión 4 (rebanada 8): la voz y tono de marca sale antes,
 // en su propia llamada, y aquí llega hecha; este prompt escribe solo las
-// piezas. Sube `version` cada vez que cambie el texto.
+// piezas. Versión 5 (rebanada 9, RN-51, RN-63 y RN-65): reglasRedaccion
+// parte del dolor de la fila y trae los contenedores y largos por formato.
+// Sube `version` cada vez que cambie el texto.
 export const id = "plan.muestras";
-export const version = "4";
+export const version = "5";
 
 // RN-55: regla de voz exclusiva de la muestra. reglasRedaccion no cambia
 // porque también la usan plan.piezas y plan.reescritura, que reciben la voz y

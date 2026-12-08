@@ -15,7 +15,7 @@ import { etapasRace } from "@/src/config/etapas-race";
 import type { EtapaRace } from "@/src/dominio/tipos";
 // Solo tipos: no se incluye código del servidor en el navegador.
 import type { EstadoEntregable, EstadoPieza, FilaCalendario, FormatoPieza } from "@/src/servicios/plan";
-import { tiposPieza } from "./formato-pieza";
+import { esTipoPieza, tiposPieza } from "./formato-pieza";
 import { RedSocial } from "./red-social";
 
 // Rebanada 7: el estado se distingue de un vistazo por ícono, color y texto
@@ -95,7 +95,8 @@ export function EtapaEtiqueta(p: { etapa: string | undefined }) {
 // que producir (con el ícono de su tipo, si la pieza ya lo tiene) y la etapa.
 // En la muestra también la semana; por mes, la semana va como subtítulo.
 export function DondePieza(p: { fila: FilaCalendario; tipo?: FormatoPieza["tipo"]; conSemana?: boolean }) {
-  const Icono = p.tipo ? tiposPieza[p.tipo].Icono : LayoutTemplateIcon;
+  // El tipo puede llegar a medias mientras se genera: entonces, el ícono genérico.
+  const Icono = esTipoPieza(p.tipo) ? tiposPieza[p.tipo].Icono : LayoutTemplateIcon;
   return (
     <>
       {p.conSemana ? (

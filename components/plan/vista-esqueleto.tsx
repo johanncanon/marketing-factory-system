@@ -4,7 +4,8 @@ import type { Esqueleto, Parcial } from "@/src/servicios/plan";
 import { EtapaEtiqueta } from "./etiquetas";
 
 // Vista legible del esqueleto del calendario (RN-47): una fila por pieza,
-// sin fechas exactas. Acepta contenido parcial mientras llega.
+// sin fechas exactas. Acepta contenido parcial mientras llega. Rebanada 9
+// (RN-47): el dolor que ataca cada pieza y su escena.
 
 export function VistaEsqueleto(p: { esqueleto: Parcial<Esqueleto>; fechaInicio: string | null }) {
   const filas = (p.esqueleto.filas ?? []).filter((f) => f !== undefined);
@@ -23,6 +24,8 @@ export function VistaEsqueleto(p: { esqueleto: Parcial<Esqueleto>; fechaInicio: 
               <TableHead>Etapa</TableHead>
               <TableHead>Pilar</TableHead>
               <TableHead>Buyer persona</TableHead>
+              <TableHead>Dolor</TableHead>
+              <TableHead>Escena</TableHead>
               <TableHead>Canal</TableHead>
               <TableHead>Formato</TableHead>
               <TableHead>Tema</TableHead>
@@ -46,6 +49,8 @@ export function VistaEsqueleto(p: { esqueleto: Parcial<Esqueleto>; fechaInicio: 
                 </TableCell>
                 <TableCell className="min-w-28 align-top whitespace-normal">{f.pilar}</TableCell>
                 <TableCell className="min-w-32 align-top whitespace-normal">{f.persona}</TableCell>
+                <TableCell className="min-w-48 align-top whitespace-normal">{f.dolor}</TableCell>
+                <TableCell className="min-w-48 align-top whitespace-normal">{f.escena}</TableCell>
                 <TableCell className="align-top">{f.canal}</TableCell>
                 <TableCell className="align-top">{f.formato}</TableCell>
                 <TableCell className="min-w-56 align-top whitespace-normal">{f.tema}</TableCell>

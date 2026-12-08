@@ -55,6 +55,8 @@ src/
   bd/llamadas-ia.ts                     0b
   bd/mensajes.ts                        0c
   bd/<entidad>.ts                       1+  una consulta por archivo de entidad
+  bd/tramos.ts                          9c  tramos del calendario (RN-66)
+  api/plan/tramo/route.ts               9c  streaming de un tramo del calendario
   servicios/proyectos.ts                0a
   servicios/entrevista.ts               1a  iniciar, procesar respuesta, No sé, siguiente pregunta, reprocesar
   servicios/plan.ts                     4   generar, aprobar y corregir capas
@@ -91,7 +93,8 @@ Proyecto
  ├── CasillaMatriz        (24: fase × etapa RACE)                        3
  ├── EtapaEmbudo          (4: una por etapa RACE)                        4
  ├── Entregable           (uno por capa de la Fase 2, con estado)        4
- ├── FilaCalendario       (muchas)                                       4
+ ├── TramoCalendario      (uno por etapa; RN-66)                         9c
+ │     └── FilaCalendario (en el JSON del tramo, con su índice fijo)      4 y 9c
  │     └── Pieza          (una por fila; propuesta RN-47)                5
  │           └── ChequeoPieza (uno o más)                                5
  └── LlamadaIa            (muchas; consumo y costo)                      0b

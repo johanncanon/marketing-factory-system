@@ -4,6 +4,7 @@ import type { HojaExcel } from "@/src/dominio/excel";
 import type { EtapaEmbudo } from "@/src/ia/esquemas/plan-embudo";
 import type { Ficha } from "@/src/ia/esquemas/plan-ficha";
 import type { Persona } from "@/src/ia/esquemas/plan-personas";
+import type { VozTonoMarca } from "@/src/ia/esquemas/plan-pieza";
 import {
   hojaCalendario,
   hojaControl,
@@ -12,13 +13,15 @@ import {
   hojaMuestra,
   hojaPersonas,
   hojaPiezas,
+  hojaVozTonoMarca,
+  type EtapasCalendarioExcel,
   type FilaExcel,
   type MuestraExcel,
   type PiezaExcel,
   type PropositoExcel,
 } from "./hojas";
 
-export type { FilaExcel, MuestraExcel, PiezaExcel, PropositoExcel };
+export type { EtapasCalendarioExcel, FilaExcel, MuestraExcel, PiezaExcel, PropositoExcel };
 
 // RN-60: lo aprobado, ya leído y calculado por el servicio. Las listas de
 // los módulos que no van pueden llegar vacías.
@@ -26,8 +29,12 @@ export type DatosExcel = {
   ficha: Ficha;
   propositos: PropositoExcel[];
   personas: Persona[];
+  // RN-62: la voz y tono de marca, si la muestra está aprobada.
+  vozTonoMarca: VozTonoMarca | null;
   etapas: EtapaEmbudo[];
   calendario: FilaExcel[];
+  // RN-62 y RN-66: qué etapas ya están en el calendario y cuáles faltan.
+  etapasCalendario: EtapasCalendarioExcel;
   conFecha: boolean;
   muestra: MuestraExcel[];
   piezas: PiezaExcel[];
@@ -44,11 +51,14 @@ export async function armarLibro(datos: DatosExcel, hojas: HojaExcel[]): Promise
       case "PERSONAS":
         hojaPersonas(libro, datos.personas);
         break;
+      case "VOZ_TONO_MARCA":
+        if (datos.vozTonoMarca) hojaVozTonoMarca(libro, datos.vozTonoMarca);
+        break;
       case "EMBUDO":
         hojaEmbudo(libro, datos.etapas);
         break;
       case "CALENDARIO":
-        hojaCalendario(libro, datos.calendario, datos.conFecha);
+        hojaCalendario(libro, datos.calendario, datos.conFecha, datos.etapasCalendario);
         break;
       case "PIEZAS":
         hojaPiezas(libro, datos.piezas);

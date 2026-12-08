@@ -2,6 +2,7 @@ import "server-only";
 import { listarDatosProyecto } from "@/src/bd/datos-estructurados";
 import { listarEntregables } from "@/src/bd/entregables";
 import { actualizarPieza, guardarChequeo, listarPiezas, type PiezaGuardada } from "@/src/bd/piezas";
+import { listarTramos } from "@/src/bd/tramos";
 import {
   chequearEstructura,
   estadoTrasChequeo,
@@ -12,7 +13,7 @@ import { normalizar } from "@/src/dominio/embudo";
 import { puedeRedactar, validarLote, type EstadoPieza } from "@/src/dominio/piezas";
 import { esquemaChequeo } from "@/src/ia/esquemas/plan-chequeo";
 import { esquemaEmbudo, type Embudo } from "@/src/ia/esquemas/plan-embudo";
-import { esquemaEsqueleto, type FilaCalendario } from "@/src/ia/esquemas/plan-esqueleto";
+import type { FilaCalendario, FilaIndexada } from "@/src/ia/esquemas/plan-esqueleto";
 import { esquemaFicha, type Ficha } from "@/src/ia/esquemas/plan-ficha";
 import { esquemaPersonas, type Personas } from "@/src/ia/esquemas/plan-personas";
 import { esquemaMuestra, esquemaPieza, type Muestra, type Pieza } from "@/src/ia/esquemas/plan-pieza";
@@ -26,6 +27,7 @@ import {
   datosMarcaDe,
   estadosDe,
   filaPedidoDe,
+  filasDelCalendario,
   registrarError,
   vigentesDe,
 } from "./plan";
@@ -53,7 +55,8 @@ type Contexto = {
   ficha: Ficha;
   personas: Personas;
   embudo: Embudo;
-  filas: FilaCalendario[];
+  // RN-66: las filas de los tramos aprobados, por su índice fijo.
+  filas: Map<number, FilaIndexada>;
   muestra: Muestra;
   datosMarca: DatoMarca[];
   piezas: PiezaGuardada[];
@@ -73,8 +76,15 @@ function queSeBuscaDe(embudo: Embudo, etapa: FilaCalendario["etapa"]): string {
   return e ? queSeBuscaComoTexto(e.etapa, e.queSeBusca) : "(sin definir)";
 }
 
+// RN-66: la fila de una pieza, por su índice fijo.
+function filaDe(c: Contexto, indiceFila: number): FilaIndexada {
+  const fila = c.filas.get(indiceFila);
+  if (!fila) throw new Error(`La fila ${indiceFila + 1} no está en un tramo aprobado del calendario.`);
+  return fila;
+}
+
 async function chequear(c: Contexto, p: PiezaGuardada, pieza: Pieza, intento: number) {
-  const fila = c.filas[p.indiceFila];
+  const fila = filaDe(c, p.indiceFila);
   const persona = c.personas.personas.find((x) => normalizar(x.nombre) === normalizar(fila.persona));
   if (!persona) throw new Error(`La persona "${fila.persona}" no está entre las aprobadas.`);
   const r = await generarEstructurado({
@@ -101,11 +111,11 @@ async function chequear(c: Contexto, p: PiezaGuardada, pieza: Pieza, intento: nu
 // RN-53: reescribe una vez, con los problemas encontrados. El origen debe
 // salir de los datos de la marca (RN-54).
 async function reescribir(c: Contexto, p: PiezaGuardada, pieza: Pieza, problemas: string[]) {
-  const fila = c.filas[p.indiceFila];
+  const fila = filaDe(c, p.indiceFila);
   const persona = c.personas.personas.find((x) => normalizar(x.nombre) === normalizar(fila.persona));
   if (!persona) throw new Error(`La persona "${fila.persona}" no está entre las aprobadas.`);
   const muestra = c.muestra.piezas.find((m) => {
-    const f = c.filas[m.fila - 1];
+    const f = c.filas.get(m.fila - 1);
     return f && claveCombinacion(f.canal, f.formato) === claveCombinacion(fila.canal, fila.formato);
   });
   const ganchosUsados = [
@@ -214,13 +224,14 @@ export async function revisarMes(
   mes: number,
   alTerminar: (evento: Extract<EventoRevision, { tipo: "pieza" }>) => void = () => {},
 ): Promise<ResumenRevision> {
-  const [guardados, datos, piezas] = await Promise.all([
+  const [guardados, datos, piezas, tramos] = await Promise.all([
     listarEntregables(proyectoId),
     listarDatosProyecto(proyectoId),
     listarPiezas(proyectoId),
+    listarTramos(proyectoId),
   ]);
-  if (!puedeRedactar(estadosDe(guardados))) {
-    throw new Error("Primero hay que aprobar el esqueleto y la muestra.");
+  if (!puedeRedactar(estadosDe(guardados, tramos))) {
+    throw new Error("Primero hay que aprobar un tramo del calendario y la muestra.");
   }
   const indices = piezasPorRevisar(piezas, mes);
   if (indices.length === 0) throw new Error(`El mes ${mes} no tiene piezas por revisar.`);
@@ -230,7 +241,7 @@ export async function revisarMes(
     ficha: aprobada("FICHA", guardados, esquemaFicha),
     personas: aprobada("PERSONAS", guardados, esquemaPersonas),
     embudo: aprobada("EMBUDO", guardados, esquemaEmbudo),
-    filas: aprobada("ESQUELETO", guardados, esquemaEsqueleto).filas,
+    filas: new Map(filasDelCalendario(tramos, true).map((f) => [f.indice, f])),
     muestra: aprobada("MUESTRA", guardados, esquemaMuestra),
     datosMarca: datosMarcaDe(vigentesDe(datos)),
     piezas,

@@ -1,6 +1,7 @@
 import type { EstadoPieza } from "./piezas";
+import { ordenRace } from "./embudo";
 import type { EstadosCapas } from "./plan";
-import type { EstadoDato, ValorDato } from "./tipos";
+import type { EstadoDato, EtapaRace, ValorDato } from "./tipos";
 
 // Reglas del Excel por módulos (rebanada 6, RN-47 y RN-62) como funciones
 // puras. RN-60: el archivo lo arma src/excel/ con ExcelJS, sin IA.
@@ -10,7 +11,17 @@ export const modulosExcel = ["ESENCIAL", "CALENDARIO", "PIEZAS"] as const;
 export type ModuloExcel = (typeof modulosExcel)[number];
 
 // Hojas posibles, en el orden del libro (docs/producto.md, sección 6).
-export const hojasExcel = ["FICHA", "PERSONAS", "EMBUDO", "CALENDARIO", "PIEZAS", "CONTROL", "MUESTRA"] as const;
+// RN-62 (rebanada 9c): la voz y tono de marca va después de las buyer personas.
+export const hojasExcel = [
+  "FICHA",
+  "PERSONAS",
+  "VOZ_TONO_MARCA",
+  "EMBUDO",
+  "CALENDARIO",
+  "PIEZAS",
+  "CONTROL",
+  "MUESTRA",
+] as const;
 export type HojaExcel = (typeof hojasExcel)[number];
 
 export const nombresModulo: Record<ModuloExcel, string> = {
@@ -39,16 +50,32 @@ export function modulosNoDisponibles(pedidos: ModuloExcel[], disponibles: Modulo
 }
 
 // RN-62: las hojas de una combinación de módulos. Esencial va siempre. La
-// muestra aprobada va solo si va el calendario sin las piezas.
+// muestra aprobada va solo si va el calendario sin las piezas. Con la muestra
+// aprobada, la voz y tono de marca va en cualquier descarga.
 export function hojasDe(modulos: ModuloExcel[], muestraAprobada: boolean): HojaExcel[] {
   const calendario = modulos.includes("CALENDARIO");
   const piezas = modulos.includes("PIEZAS");
   return hojasExcel.filter((h) => {
+    if (h === "VOZ_TONO_MARCA") return muestraAprobada;
     if (h === "CALENDARIO") return calendario;
     if (h === "PIEZAS") return piezas;
     if (h === "MUESTRA") return calendario && !piezas && muestraAprobada;
     return true;
   });
+}
+
+// RN-62 y RN-66: qué etapas del embudo ya están en el calendario (su tramo está
+// aprobado) y cuáles faltan, en el orden de RACE. El Excel y el panel de
+// descarga avisan las pendientes.
+export function etapasDelCalendario(
+  etapasEmbudo: EtapaRace[],
+  aprobadas: EtapaRace[],
+): { incluidas: EtapaRace[]; pendientes: EtapaRace[] } {
+  const delEmbudo = ordenRace.filter((e) => etapasEmbudo.includes(e));
+  return {
+    incluidas: delEmbudo.filter((e) => aprobadas.includes(e)),
+    pendientes: delEmbudo.filter((e) => !aprobadas.includes(e)),
+  };
 }
 
 // --- Fechas -------------------------------------------------------------------

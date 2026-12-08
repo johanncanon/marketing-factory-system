@@ -1,12 +1,15 @@
 import "server-only";
 import { listarDatosProyecto } from "@/src/bd/datos-estructurados";
-import { listarEntregables, type EntregableGuardado } from "@/src/bd/entregables";
+import { listarEntregables } from "@/src/bd/entregables";
 import { listarPiezas, type PiezaGuardada } from "@/src/bd/piezas";
 import { listarPropositos } from "@/src/bd/propositos";
 import { obtenerProyecto } from "@/src/bd/proyectos";
+import { listarTramos } from "@/src/bd/tramos";
+import { etapasRace } from "@/src/config/etapas-race";
 import { nombresFase } from "@/src/config/guiones";
 import {
   CLAVE_FECHA_INICIO,
+  etapasDelCalendario,
   fechaDeSemana,
   hojasDe,
   leerFechaInicio,
@@ -20,11 +23,14 @@ import {
 import { fasesSostac } from "@/src/dominio/fases";
 import { armarLibro, type MuestraExcel, type PiezaExcel } from "@/src/excel/libro";
 import { esquemaEmbudo } from "@/src/ia/esquemas/plan-embudo";
-import { esquemaEsqueleto, type FilaCalendario } from "@/src/ia/esquemas/plan-esqueleto";
+import type { FilaIndexada } from "@/src/ia/esquemas/plan-esqueleto";
+import type { EtapaRace } from "@/src/dominio/tipos";
 import { esquemaFicha } from "@/src/ia/esquemas/plan-ficha";
 import { esquemaPersonas } from "@/src/ia/esquemas/plan-personas";
 import { esquemaMuestra, esquemaPieza } from "@/src/ia/esquemas/plan-pieza";
-import { aprobada, esquemaOrigen, estadosDe, vigentesDe } from "./plan";
+import { aprobada, esquemaOrigen, estadosDe, filasDelCalendario, vigentesDe } from "./plan";
+import type { EntregableGuardado } from "@/src/bd/entregables";
+import type { TramoGuardado } from "@/src/bd/tramos";
 
 // Descarga del plan en Excel por módulos (rebanada 6, RN-60 a RN-62). Solo
 // lee lo que ya existe: no cambia capas ni piezas.
@@ -39,31 +45,47 @@ export type OpcionesExcel = {
   disponibles: ModuloExcel[];
   // RN-62: fecha para prellenar el campo (AAAA-MM-DD), si se pudo leer.
   fechaInicio: string | null;
+  // RN-62 y RN-66: etapas que ya están en el calendario y las pendientes, por
+  // su nombre visible.
+  etapasCalendario: { incluidas: string[]; pendientes: string[] };
+  // RN-62: con la muestra aprobada, toda descarga trae la voz y tono de marca.
+  conVozTonoMarca: boolean;
 };
 
+// RN-62 y RN-66: las etapas del embudo aprobado con su tramo aprobado y las
+// que faltan. Sin el embudo aprobado, ninguna.
+function etapasDe(guardados: EntregableGuardado[], tramos: TramoGuardado[]) {
+  const embudo = guardados.find((g) => g.capa === "EMBUDO");
+  const etapas = embudo?.estado === "APROBADA" ? esquemaEmbudo.safeParse(embudo.contenido) : null;
+  const aprobadas = [...new Set(filasDelCalendario(tramos, true).map((f) => f.etapa))];
+  return etapasDelCalendario(etapas?.success ? etapas.data.etapas.map((e) => e.etapa) : [], aprobadas);
+}
+
+const nombres = (etapas: EtapaRace[]) => etapas.map((e) => etapasRace[e].nombre);
+
 export async function opcionesExcel(proyectoId: string): Promise<OpcionesExcel> {
-  const [guardados, piezas, datos] = await Promise.all([
+  const [guardados, piezas, datos, tramos] = await Promise.all([
     listarEntregables(proyectoId),
     listarPiezas(proyectoId),
     listarDatosProyecto(proyectoId),
+    listarTramos(proyectoId),
   ]);
+  const estados = estadosDe(guardados, tramos);
+  const etapas = etapasDe(guardados, tramos);
   return {
-    disponibles: modulosDisponibles({ estados: estadosDe(guardados), piezas }),
+    disponibles: modulosDisponibles({ estados, piezas }),
     fechaInicio: leerFechaInicio(vigentesDe(datos)[CLAVE_FECHA_INICIO]),
+    etapasCalendario: { incluidas: nombres(etapas.incluidas), pendientes: nombres(etapas.pendientes) },
+    conVozTonoMarca: estados.MUESTRA === "APROBADA",
   };
 }
 
-// Filas del esqueleto guardado, cualquiera sea su estado. Las piezas
-// vigentes siempre son de este esqueleto: regenerarlo las desactualiza (RN-43).
-function filasEsqueleto(guardados: EntregableGuardado[]): FilaCalendario[] {
-  const r = esquemaEsqueleto.safeParse(guardados.find((g) => g.capa === "ESQUELETO")?.contenido);
-  return r.success ? r.data.filas : [];
-}
-
-// RN-61: todas las piezas vigentes, aunque no estén revisadas.
-function piezasExcel(piezas: PiezaGuardada[], filas: FilaCalendario[]): PiezaExcel[] {
+// RN-61: todas las piezas vigentes, aunque no estén revisadas. RN-66: cada
+// pieza encuentra su fila por su índice fijo; regenerar un tramo desactualiza
+// las piezas de sus filas (RN-43).
+function piezasExcel(piezas: PiezaGuardada[], filas: Map<number, FilaIndexada>): PiezaExcel[] {
   return piezas.flatMap((p) => {
-    const fila = filas[p.indiceFila];
+    const fila = filas.get(p.indiceFila);
     if (p.estado === "DESACTUALIZADA" || !fila) return [];
     const contenido = esquemaPieza.safeParse(p.contenido);
     const origen = esquemaOrigen.safeParse(p.origen);
@@ -91,12 +113,13 @@ export async function generarExcel(
 ): Promise<{ nombre: string; contenido: Uint8Array }> {
   const proyecto = await obtenerProyecto(proyectoId);
   if (!proyecto) throw new ErrorExcel(`No existe el proyecto ${proyectoId}.`);
-  const [guardados, piezas, propositos] = await Promise.all([
+  const [guardados, piezas, propositos, tramos] = await Promise.all([
     listarEntregables(proyectoId),
     listarPiezas(proyectoId),
     listarPropositos(proyectoId),
+    listarTramos(proyectoId),
   ]);
-  const estados = estadosDe(guardados);
+  const estados = estadosDe(guardados, tramos);
 
   const disponibles = modulosDisponibles({ estados, piezas });
   if (!disponibles.includes("ESENCIAL")) {
@@ -111,18 +134,23 @@ export async function generarExcel(
   if (fecha !== null && fechaDeSemana(fecha, 1) === null) throw new ErrorExcel("La fecha no es válida.");
 
   const hojas = hojasDe(modulos, estados.MUESTRA === "APROBADA");
-  const filas = filasEsqueleto(guardados);
+  // RN-62 y RN-66: el calendario son las filas de los tramos aprobados.
+  const aprobadas = filasDelCalendario(tramos, true);
+  const filas = new Map(aprobadas.map((f) => [f.indice, f]));
 
+  const etapas = aprobada("EMBUDO", guardados, esquemaEmbudo).etapas;
+  // RN-47: el indicador de cada fila sale del embudo, según su etapa.
   const calendario = hojas.includes("CALENDARIO")
-    ? aprobada("ESQUELETO", guardados, esquemaEsqueleto).filas.map((f) => ({
+    ? aprobadas.map((f) => ({
         ...f,
         inicioSemana: fecha ? fechaDeSemana(fecha, f.semana) : null,
+        indicador: etapas.find((e) => e.etapa === f.etapa)?.indicador.nombre ?? "",
       }))
     : [];
 
   const muestra: MuestraExcel[] = hojas.includes("MUESTRA")
     ? aprobada("MUESTRA", guardados, esquemaMuestra).piezas.flatMap(({ fila: numero, ...pieza }) => {
-        const fila = filas[numero - 1];
+        const fila = filas.get(numero - 1);
         return fila ? [{ numero, fila, pieza }] : [];
       })
     : [];
@@ -136,8 +164,11 @@ export async function generarExcel(
         return p ? [{ fase: nombresFase[fase], texto: p.texto }] : [];
       }),
       personas: aprobada("PERSONAS", guardados, esquemaPersonas).personas,
-      etapas: aprobada("EMBUDO", guardados, esquemaEmbudo).etapas,
+      // RN-62: con la muestra aprobada, su voz y tono de marca.
+      vozTonoMarca: hojas.includes("VOZ_TONO_MARCA") ? aprobada("MUESTRA", guardados, esquemaMuestra).vozTonoMarca : null,
+      etapas,
       calendario,
+      etapasCalendario: etapasDe(guardados, tramos),
       conFecha: fecha !== null,
       muestra,
       piezas: hojas.includes("PIEZAS") ? piezasExcel(piezas, filas) : [],

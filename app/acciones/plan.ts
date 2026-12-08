@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { capasPlan } from "@/src/dominio/plan";
 import { esquemaEtapaRace } from "@/src/dominio/tipos";
-import { aprobarCapa, editarQueSeBusca } from "@/src/servicios/plan";
+import { aprobarCapa, aprobarTramo, editarQueSeBusca } from "@/src/servicios/plan";
 
 export type ResultadoAccion = { ok: true } | { ok: false; error: string };
 
@@ -19,6 +19,24 @@ export async function aprobarCapaAccion(entrada: {
   if (!datos.success) return { ok: false, error: "Entrada inválida" };
   try {
     await aprobarCapa(datos.data.proyectoId, datos.data.capa);
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) };
+  }
+  revalidatePath(`/proyectos/${datos.data.proyectoId}/plan`);
+  return { ok: true };
+}
+
+const esquemaAprobarTramo = z.object({ proyectoId: z.uuid(), etapa: esquemaEtapaRace });
+
+// RN-66: aprueba un tramo del calendario (una etapa).
+export async function aprobarTramoAccion(entrada: {
+  proyectoId: string;
+  etapa: string;
+}): Promise<ResultadoAccion> {
+  const datos = esquemaAprobarTramo.safeParse(entrada);
+  if (!datos.success) return { ok: false, error: "Entrada inválida" };
+  try {
+    await aprobarTramo(datos.data.proyectoId, datos.data.etapa);
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : String(error) };
   }

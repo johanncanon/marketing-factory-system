@@ -3,6 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { EntregableGuardado } from "@/src/bd/entregables";
 import type { PiezaGuardada } from "@/src/bd/piezas";
+import type { TramoGuardado } from "@/src/bd/tramos";
 import type { DatoGuardado, EtapaRace } from "@/src/dominio/tipos";
 import { vozTonoMarcaEjemplo } from "@/src/ia/esquemas/plan-pieza.ejemplo";
 import { queSeBuscaEjemplo } from "@/src/ia/esquemas/plan-embudo.ejemplo";
@@ -12,6 +13,8 @@ type Respuesta = { valor: object } | { error: Error };
 const simulado = vi.hoisted(() => ({
   completa: true,
   entregables: [] as EntregableGuardado[],
+  // RN-66: el calendario son sus tramos.
+  tramos: [] as TramoGuardado[],
   datos: [] as DatoGuardado[],
   piezas: [] as PiezaGuardada[],
   // Una respuesta para todas las llamadas, o una fila: una por llamada.
@@ -56,6 +59,10 @@ vi.mock("@/src/bd/entregables", () => ({
     simulado.entregables = simulado.entregables
       .filter((e) => e.capa !== p.capa)
       .map((e) => (p.desactualizar.includes(e.capa) ? { ...e, estado: "DESACTUALIZADA" as const } : e));
+    // RN-66: con el calendario se desactualizan sus tramos.
+    if (p.desactualizar.includes("ESQUELETO")) {
+      simulado.tramos = simulado.tramos.map((t) => ({ ...t, estado: "DESACTUALIZADA" as const }));
+    }
     simulado.entregables.push({
       capa: p.capa,
       contenido: p.contenido,
@@ -70,6 +77,42 @@ vi.mock("@/src/bd/entregables", () => ({
   aprobarEntregable: async (_p: string, capa: string, ahora: Date) => {
     simulado.entregables = simulado.entregables.map((e) =>
       e.capa === capa ? { ...e, estado: "APROBADA" as const, aprobadoEn: ahora } : e,
+    );
+  },
+}));
+
+vi.mock("@/src/bd/tramos", () => ({
+  listarTramos: async () => simulado.tramos.map((t) => ({ ...t })),
+  guardarTramoBorrador: async (p: {
+    etapa: TramoGuardado["etapa"];
+    semanaInicio: number;
+    semanaFin: number;
+    contenido: object;
+    instruccion: string | null;
+    indices: number[];
+    desactualizarMuestra: boolean;
+    todasLasPiezas: boolean;
+  }) => {
+    simulado.guardados.push(p);
+    simulado.tramos = simulado.tramos.filter((t) => !(t.etapa === p.etapa && t.semanaInicio === p.semanaInicio));
+    simulado.tramos.push({
+      etapa: p.etapa,
+      semanaInicio: p.semanaInicio,
+      semanaFin: p.semanaFin,
+      contenido: p.contenido,
+      estado: "BORRADOR",
+      instruccion: p.instruccion,
+      aprobadoEn: null,
+    });
+    if (p.desactualizarMuestra) {
+      simulado.entregables = simulado.entregables.map((e) =>
+        e.capa === "MUESTRA" ? { ...e, estado: "DESACTUALIZADA" as const } : e,
+      );
+    }
+  },
+  aprobarTramo: async (_p: string, etapa: string, semanaInicio: number, ahora: Date) => {
+    simulado.tramos = simulado.tramos.map((t) =>
+      t.etapa === etapa && t.semanaInicio === semanaInicio ? { ...t, estado: "APROBADA" as const, aprobadoEn: ahora } : t,
     );
   },
 }));
@@ -91,7 +134,8 @@ vi.mock("@/src/ia/puerta", () => ({
   },
 }));
 
-const { aprobarCapa, editarQueSeBusca, estadoPlan, generarCapa, transmitirCapa } = await import("./plan");
+const { aprobarCapa, aprobarTramo, editarQueSeBusca, estadoPlan, generarCapa, generarTramo, transmitirCapa } =
+  await import("./plan");
 const { ErrorRechazoIa, ErrorRespuestaTruncada } = await import("@/src/ia/errores");
 type EventoPlan = import("./plan").EventoPlan;
 
@@ -150,6 +194,7 @@ async function leerEventos(flujo: ReadableStream<Uint8Array>): Promise<EventoPla
 beforeEach(() => {
   simulado.completa = true;
   simulado.entregables = [];
+  simulado.tramos = [];
   simulado.datos = [];
   simulado.piezas = [];
   simulado.respuesta = null;
@@ -310,17 +355,15 @@ const fila = (semana: number, etapa: string) => ({
   etapa,
   pilar: "Café de origen",
   persona: "Laura",
+  dolor: "El ruido no los deja estudiar",
+  escena: "En época de exámenes, en la mesa del fondo",
   canal: "Instagram",
   formato: "Reel",
   tema: "Origen del café",
   objetivo: "Que lo conozcan",
   llamadoAccion: "Síguenos",
 });
-const ESQUELETO = {
-  filas: [fila(1, "ALCANCE"), fila(2, "INTERACCION"), fila(3, "CONVERSION"), fila(4, "FIDELIZACION")],
-};
-
-describe("embudo y esqueleto", () => {
+describe("embudo", () => {
   beforeEach(() => {
     simulado.datos = [
       dato("situacion.tieneClientes", "AUN_NO"),
@@ -405,33 +448,114 @@ describe("embudo y esqueleto", () => {
     await expect(generarCapa(P, "EMBUDO", null)).rejects.toThrow("Faltan datos de la entrevista");
     expect(simulado.llamadas).toHaveLength(0);
   });
+});
 
-  it("RN-47: el esqueleto recibe la tabla de semanas y se guarda si cumple", async () => {
-    simulado.entregables.push(entregable("EMBUDO", "APROBADA", EMBUDO));
-    simulado.respuesta = { valor: ESQUELETO };
-    await (await generarCapa(P, "ESQUELETO", null)).resultado;
-    const llamada = simulado.llamadas[0] as { tarea: string; sistema: { variable: string } };
-    expect(llamada.tarea).toBe("plan.esqueleto");
-    expect(llamada.sistema.variable).toContain("Semana 2: 1 piezas; etapas activas: INTERACCION (peso 30)");
-    expect(llamada.sistema.variable).toContain("La semana 1 empieza en: el 15 de enero.");
-    expect(llamada.sistema.variable).toContain("El negocio todavía no tiene clientes.");
-    expect(llamada.sistema.variable).toContain("Meta: 20 al mes");
-    expect(simulado.entregables.find((e) => e.capa === "ESQUELETO")?.estado).toBe("BORRADOR");
+// AUN_NO, 1 mes (4 semanas) y 1 pieza por semana: una ranura por etapa, en
+// orden (ALCANCE es la semana 1, índice 0; INTERACCION la 2, índice 1…).
+const tramoDe = (etapa: TramoGuardado["etapa"], filas: object[], estado: TramoGuardado["estado"] = "APROBADA") => ({
+  etapa,
+  semanaInicio: 1,
+  semanaFin: 1,
+  contenido: { filas: filas.map((f, indice) => ({ ...f, indice })) },
+  estado,
+  instruccion: null,
+  aprobadoEn: null,
+});
+
+describe("tramos del calendario (RN-66)", () => {
+  beforeEach(() => {
+    simulado.datos = [
+      dato("situacion.tieneClientes", "AUN_NO"),
+      dato("objetivos.plazoPlan", { min: 1, max: 1 }),
+      dato("accion.frecuencia", { min: 1, max: 2 }),
+      dato("accion.fechaInicio", "el 15 de enero"),
+    ];
+    simulado.entregables = [
+      entregable("FICHA", "APROBADA", FICHA),
+      entregable("PERSONAS", "APROBADA", PERSONAS),
+      entregable("EMBUDO", "APROBADA", EMBUDO),
+    ];
   });
 
-  it("RN-47: un esqueleto que no respeta la frecuencia no se guarda", async () => {
-    simulado.entregables.push(entregable("EMBUDO", "APROBADA", EMBUDO));
-    simulado.respuesta = { valor: { filas: ESQUELETO.filas.slice(0, 3) } };
-    const g = await generarCapa(P, "ESQUELETO", null);
-    await expect(g.resultado).rejects.toThrow("La semana 4 tiene 0 piezas y debe tener 1.");
+  type LlamadaTramo = { versionPrompt: string; sistema: { estable: string; variable: string } };
+
+  it("RN-66: el tramo de una etapa recibe solo sus semanas y se guarda en borrador con el índice fijo", async () => {
+    simulado.respuesta = { valor: { filas: [fila(1, "ALCANCE")] } };
+    await (await generarTramo(P, "ALCANCE", null)).resultado;
+    const llamada = simulado.llamadas[0] as LlamadaTramo;
+    expect(llamada.versionPrompt).toBe("plan.esqueleto@8");
+    expect(llamada.sistema.variable).toContain("Tramo: etapa ALCANCE.");
+    expect(llamada.sistema.variable).toContain("Semana 1: 1 piezas de ALCANCE");
+    expect(llamada.sistema.variable).not.toContain("Semana 2:");
+    expect(llamada.sistema.variable).toContain("Dolores que debe cubrir: «El ruido no los deja estudiar»");
+    expect(llamada.sistema.estable).not.toContain("suma a");
+    expect(simulado.tramos).toHaveLength(1);
+    expect(simulado.tramos[0]).toMatchObject({
+      etapa: "ALCANCE",
+      estado: "BORRADOR",
+      contenido: { filas: [{ semana: 1, indice: 0 }] },
+    });
+    expect(simulado.guardados[0]).toMatchObject({ indices: [0], desactualizarMuestra: false, todasLasPiezas: false });
+  });
+
+  it("RN-66: un tramo con piezas de otra etapa o de otras semanas no se guarda", async () => {
+    simulado.respuesta = { valor: { filas: [fila(2, "INTERACCION")] } };
+    const g = await generarTramo(P, "ALCANCE", null);
+    await expect(g.resultado).rejects.toThrow("no es de este tramo");
     expect(simulado.guardados).toHaveLength(0);
   });
 
-  it("RN-47: sin la frecuencia, el esqueleto no se genera ni gasta", async () => {
+  it("RN-65: un tramo con un dolor que no es de su buyer persona se guarda y lo avisa", async () => {
+    simulado.respuesta = { valor: { filas: [{ ...fila(1, "ALCANCE"), dolor: "El café es caro" }] } };
+    await (await generarTramo(P, "ALCANCE", null)).resultado;
+    const estado = await estadoPlan(P);
+    const alcance = estado.tramos.find((t) => t.etapa === "ALCANCE");
+    expect(alcance?.estado).toBe("BORRADOR");
+    expect(alcance?.avisosDolores).toContain(
+      "Fila 1 (semana 1): el dolor «El café es caro» no es de la buyer persona «Laura».",
+    );
+  });
+
+  it("RN-66: cada tramo recibe los temas de los demás para no repetirlos", async () => {
+    simulado.tramos = [tramoDe("INTERACCION", [{ ...fila(2, "INTERACCION"), tema: "Cómo tostamos" }])];
+    simulado.respuesta = { valor: { filas: [fila(1, "ALCANCE")] } };
+    await (await generarTramo(P, "ALCANCE", null)).resultado;
+    expect((simulado.llamadas[0] as LlamadaTramo).sistema.variable).toContain("- Cómo tostamos");
+  });
+
+  it("RN-44 y RN-66: un tramo se aprueba por separado y el calendario cuenta como aprobado", async () => {
+    simulado.respuesta = { valor: { filas: [fila(1, "ALCANCE")] } };
+    await (await generarTramo(P, "ALCANCE", null)).resultado;
+    await aprobarTramo(P, "ALCANCE", new Date(2026, 11, 7));
+    const estado = await estadoPlan(P);
+    expect(estado.tramos.map((t) => [t.etapa, t.estado])).toEqual([
+      ["ALCANCE", "APROBADA"],
+      ["INTERACCION", null],
+      ["CONVERSION", null],
+      ["FIDELIZACION", null],
+    ]);
+    expect(estado.capas.find((c) => c.capa === "ESQUELETO")?.estado).toBe("APROBADA");
+    expect(estado.filas.map((f) => f.indice)).toEqual([0]);
+    await expect(aprobarTramo(P, "ALCANCE")).rejects.toThrow("Solo se aprueba un tramo en borrador");
+  });
+
+  it("RN-43 y RN-66: regenerar el embudo deja desactualizados todos los tramos", async () => {
+    simulado.tramos = [tramoDe("ALCANCE", [fila(1, "ALCANCE")])];
+    simulado.respuesta = { valor: EMBUDO };
+    await (await generarCapa(P, "EMBUDO", null)).resultado;
+    expect(simulado.tramos.map((t) => t.estado)).toEqual(["DESACTUALIZADA"]);
+  });
+
+  it("RN-66: el calendario no se genera ni se aprueba como una sola capa", async () => {
+    await expect(generarCapa(P, "ESQUELETO", null)).rejects.toThrow("por etapa");
+    await expect(aprobarCapa(P, "ESQUELETO")).rejects.toThrow("por tramos");
+    expect(simulado.llamadas).toHaveLength(0);
+  });
+
+  it("RN-47: sin la frecuencia, el tramo no se genera ni gasta", async () => {
     simulado.datos = simulado.datos.filter((d) => d.clave !== "accion.frecuencia");
-    simulado.entregables.push(entregable("EMBUDO", "APROBADA", EMBUDO));
-    simulado.respuesta = { valor: ESQUELETO };
-    await expect(generarCapa(P, "ESQUELETO", null)).rejects.toThrow("Faltan datos de la entrevista");
+    simulado.respuesta = { valor: { filas: [fila(1, "ALCANCE")] } };
+    await expect(generarTramo(P, "ALCANCE", null)).rejects.toThrow("Faltan datos de la entrevista");
     expect(simulado.llamadas).toHaveLength(0);
   });
 });
@@ -498,8 +622,9 @@ describe("muestra (capa 5)", () => {
       entregable("FICHA", "APROBADA", FICHA),
       entregable("PERSONAS", "APROBADA", PERSONAS),
       entregable("EMBUDO", "APROBADA", EMBUDO),
-      entregable("ESQUELETO", "APROBADA", ESQUELETO_MIXTO),
     ];
+    // RN-66: un tramo aprobado con las filas del calendario (índice = posición).
+    simulado.tramos = [tramoDe("ALCANCE", ESQUELETO_MIXTO.filas)];
   });
 
   // RN-49: la muestra son dos llamadas: la voz y tono de marca y, con ella,
@@ -515,13 +640,20 @@ describe("muestra (capa 5)", () => {
     type Llamada = { tarea: string; versionPrompt: string; sistema: { variable: string }; mensajes: { texto: string }[] };
     const [voz, piezas] = simulado.llamadas as Llamada[];
     expect(simulado.llamadas).toHaveLength(2);
-    expect([voz.versionPrompt, piezas.versionPrompt]).toEqual(["plan.vozTonoMarca@1", "plan.muestras@4"]);
+    expect([voz.versionPrompt, piezas.versionPrompt]).toEqual(["plan.vozTonoMarca@1", "plan.muestras@5"]);
     expect(voz.sistema.variable).toContain('Cita del dueño: "hablamos como amigos"');
     expect(piezas.sistema.variable).toContain("Voz y tono de marca:");
     expect(piezas.sistema.variable).toContain("- Es Experta; no es Académica.");
     expect(piezas.mensajes[0].texto).toContain("Fila 1 ");
     expect(piezas.mensajes[0].texto).toContain("Fila 2 ");
     expect(piezas.mensajes[0].texto).not.toContain("Fila 3 ");
+    // Rebanada 9 (RN-47 y RN-63): cada fila llega con su dolor y su escena, y
+    // las reglas piden campos que se publican tal cual.
+    expect(piezas.mensajes[0].texto).toContain("Dolor: El ruido no los deja estudiar");
+    expect(piezas.mensajes[0].texto).toContain("Escena: En época de exámenes, en la mesa del fondo");
+    expect((simulado.llamadas[1] as { sistema: { estable: string } }).sistema.estable).toContain(
+      "Cada campo se publica tal cual",
+    );
     const guardada = simulado.entregables.find((e) => e.capa === "MUESTRA");
     expect(guardada?.estado).toBe("BORRADOR");
     expect(guardada?.contenido).toEqual({
@@ -568,16 +700,41 @@ describe("muestra (capa 5)", () => {
     expect(simulado.guardados).toHaveLength(0);
   });
 
-  it("RN-43: regenerar el esqueleto deja desactualizada la muestra", async () => {
+  // Datos para regenerar tramos: 4 semanas de 1 pieza, una etapa por semana.
+  const conCalendario = () =>
     simulado.datos.push(
       dato("situacion.tieneClientes", "AUN_NO"),
       dato("objetivos.plazoPlan", { min: 1, max: 1 }),
       dato("accion.frecuencia", { min: 1, max: 2 }),
     );
-    simulado.entregables.push(entregable("MUESTRA", "APROBADA", { piezas: [piezaMuestra(1, "A")] }));
-    simulado.respuesta = { valor: ESQUELETO };
-    await (await generarCapa(P, "ESQUELETO", null)).resultado;
+  const muestraAprobada = () =>
+    entregable("MUESTRA", "APROBADA", { vozTonoMarca: vozTonoMarcaEjemplo(), piezas: [piezaMuestra(1, "A")] });
+
+  it("RN-43 y RN-66: regenerar un tramo cuya fila usa la muestra la deja desactualizada", async () => {
+    conCalendario();
+    simulado.entregables.push(muestraAprobada());
+    simulado.respuesta = { valor: { filas: [fila(1, "ALCANCE")] } };
+    await (await generarTramo(P, "ALCANCE", null)).resultado;
     expect(simulado.entregables.find((e) => e.capa === "MUESTRA")?.estado).toBe("DESACTUALIZADA");
+    expect(simulado.guardados[0]).toMatchObject({ indices: [0], desactualizarMuestra: true, todasLasPiezas: false });
+  });
+
+  it("RN-66: regenerar un tramo que la muestra no usa solo desactualiza sus piezas", async () => {
+    conCalendario();
+    simulado.entregables.push(muestraAprobada());
+    simulado.respuesta = { valor: { filas: [fila(2, "INTERACCION")] } };
+    await (await generarTramo(P, "INTERACCION", null)).resultado;
+    expect(simulado.entregables.find((e) => e.capa === "MUESTRA")?.estado).toBe("APROBADA");
+    expect(simulado.guardados[0]).toMatchObject({ indices: [1], desactualizarMuestra: false, todasLasPiezas: false });
+  });
+
+  it("RN-66: el primer tramo de un proyecto con esqueleto de antes desactualiza la muestra y todas las piezas", async () => {
+    conCalendario();
+    simulado.tramos = [];
+    simulado.entregables.push(muestraAprobada(), entregable("ESQUELETO", "APROBADA", { filas: [] }));
+    simulado.respuesta = { valor: { filas: [fila(2, "INTERACCION")] } };
+    await (await generarTramo(P, "INTERACCION", null)).resultado;
+    expect(simulado.guardados[0]).toMatchObject({ desactualizarMuestra: true, todasLasPiezas: true });
   });
 
   it("RN-50: el estado agrupa las filas por mes y cuenta las que faltan por redactar", async () => {

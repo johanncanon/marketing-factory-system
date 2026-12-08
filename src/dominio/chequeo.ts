@@ -12,14 +12,17 @@ type PiezaMinima = {
   formato: { tipo: string } & Record<string, unknown>;
 };
 
-// RN-51: campos propios de cada tipo de formato.
+// RN-51: campos propios de cada tipo de formato. Rebanada 9 (RN-63): IMAGEN
+// lleva titular, apoyo y descripción visual; el blog, meta descripción; entra
+// PAGINA, y cada escena del video separa lo que se ve y lo que se dice.
 const camposPorTipo: Record<string, string[]> = {
   CARRUSEL: ["diapositivas"],
   VIDEO: ["escenas", "duracionSegundos"],
-  IMAGEN: ["textoEnImagen"],
+  IMAGEN: ["titular", "apoyo", "descripcionVisual"],
   TEXTO: [],
   CORREO: ["asunto", "preencabezado"],
-  BLOG: ["titulo", "palabrasClave", "subtitulos"],
+  BLOG: ["titulo", "metaDescripcion", "palabrasClave", "subtitulos"],
+  PAGINA: ["titular", "subtitulo", "secciones"],
 };
 
 const partesComunes = [
@@ -31,12 +34,22 @@ const partesComunes = [
 
 const vacio = (texto: string) => texto.trim() === "";
 
+// Un elemento de una lista: un texto, o un objeto de textos (una escena).
+function elementoVacio(x: unknown): boolean {
+  if (typeof x === "string") return vacio(x);
+  if (x !== null && typeof x === "object") {
+    const valores = Object.values(x);
+    return valores.length === 0 || valores.some((v) => typeof v !== "string" || vacio(v));
+  }
+  return true;
+}
+
 function revisarCampo(tipo: string, campo: string, valor: unknown): string[] {
   if (valor === undefined || valor === null) return [`Falta el campo ${campo} del formato ${tipo}.`];
   if (typeof valor === "string") return vacio(valor) ? [`El campo ${campo} del formato ${tipo} está vacío.`] : [];
   if (Array.isArray(valor)) {
     if (valor.length === 0) return [`El campo ${campo} del formato ${tipo} está vacío.`];
-    return valor.some((x) => typeof x !== "string" || vacio(x))
+    return valor.some(elementoVacio)
       ? [`El campo ${campo} del formato ${tipo} tiene elementos vacíos.`]
       : [];
   }

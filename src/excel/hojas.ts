@@ -7,7 +7,7 @@ import type { EtapaEmbudo } from "@/src/ia/esquemas/plan-embudo";
 import type { FilaCalendario } from "@/src/ia/esquemas/plan-esqueleto";
 import type { Ficha } from "@/src/ia/esquemas/plan-ficha";
 import type { Persona } from "@/src/ia/esquemas/plan-personas";
-import type { FormatoPieza, Pieza } from "@/src/ia/esquemas/plan-pieza";
+import type { FormatoPieza, Pieza, VozTonoMarca } from "@/src/ia/esquemas/plan-pieza";
 
 // RN-60: una función por hoja. Solo escribe lo que recibe; no decide qué
 // hojas van ni calcula fechas (eso es de src/dominio/excel.ts).
@@ -18,8 +18,8 @@ import type { FormatoPieza, Pieza } from "@/src/ia/esquemas/plan-pieza";
 export type PropositoExcel = { fase: string; texto: string };
 
 // RN-47 y RN-62: la fila del esqueleto con la fecha de inicio de su semana,
-// si el consultor dio una.
-export type FilaExcel = FilaCalendario & { inicioSemana: string | null };
+// si el consultor dio una, y el indicador de su etapa, tomado del embudo.
+export type FilaExcel = FilaCalendario & { inicioSemana: string | null; indicador: string };
 
 // RN-49: pieza de la muestra, sobre su fila del esqueleto (numerada desde 1).
 export type MuestraExcel = { numero: number; fila: FilaCalendario; pieza: Pieza };
@@ -96,45 +96,59 @@ const lineas = (items: string[]) => items.join("\n");
 
 // Hoja en forma de tabla: encabezado con color y congelado, una fila por
 // elemento, filas alternadas y bordes. Si se indica, la columna de la etapa
-// lleva el color de cada etapa (`etapas[i]` es la etapa de la fila i).
+// lleva el color de cada etapa (`etapas[i]` es la etapa de la fila i). Con
+// `nota` (rebanada 9c), la primera fila es un aviso y el encabezado pasa a la
+// segunda.
 function tabla(
   libro: ExcelJS.Workbook,
   nombre: string,
   columnas: Columna[],
   filas: Celda[][],
   etapas?: { columna: string; valores: EtapaRace[] },
+  nota?: string,
 ) {
   const hoja = libro.addWorksheet(nombre);
+  const filaTitulos = nota ? 2 : 1;
   hoja.columns = columnas.map((c) => ({
-    header: c.titulo,
     key: c.titulo,
     width: c.ancho,
     ...(c.fecha ? { style: { numFmt: "dd/mm/yyyy" } } : {}),
   }));
-  hoja.views = [{ state: "frozen", ySplit: 1 }];
+  if (nota) {
+    hoja.addRow([nota]);
+    hoja.mergeCells(1, 1, 1, columnas.length);
+    const celda = hoja.getCell(1, 1);
+    celda.font = { italic: true, bold: true, color: { argb: COLOR.texto } };
+    celda.fill = relleno(COLOR.banda);
+    celda.alignment = { vertical: "middle", wrapText: true };
+    hoja.getRow(1).height = 30;
+  }
+  hoja.addRow(columnas.map((c) => c.titulo));
+  hoja.views = [{ state: "frozen", ySplit: filaTitulos }];
   hoja.addRows(filas);
 
   hoja.eachRow((fila, n) => {
+    if (n < filaTitulos) return;
     fila.alignment = { vertical: "top", wrapText: true };
     for (let c = 1; c <= columnas.length; c++) {
       const celda = fila.getCell(c);
       celda.border = bordes;
-      if (n === 1) {
+      if (n === filaTitulos) {
         celda.fill = relleno(COLOR.principal);
         celda.font = { bold: true, color: { argb: COLOR.textoClaro } };
         celda.alignment = { vertical: "middle", wrapText: true };
-      } else if (n % 2 === 1) {
+      } else if ((n - filaTitulos) % 2 === 0) {
         celda.fill = relleno(COLOR.alterna);
       }
     }
   });
-  hoja.getRow(1).height = 32;
+  hoja.getRow(filaTitulos).height = 32;
 
   if (etapas) {
-    const columna = hoja.getColumn(etapas.columna).number;
-    etapas.valores.forEach((etapa, i) => pintarEtapa(hoja.getRow(i + 2).getCell(columna), etapa));
+    const columna = columnas.findIndex((c) => c.titulo === etapas.columna) + 1;
+    etapas.valores.forEach((etapa, i) => pintarEtapa(hoja.getRow(i + filaTitulos + 1).getCell(columna), etapa));
   }
-  paraImprimir(hoja, 1);
+  paraImprimir(hoja, filaTitulos);
   return hoja;
 }
 
@@ -214,6 +228,43 @@ export function hojaPersonas(libro: ExcelJS.Workbook, personas: Persona[]): void
   );
 }
 
+// RN-49 y RN-62: la voz y tono de marca aprobada con la muestra.
+const ejesTono: [keyof VozTonoMarca["ejesTono"], string][] = [
+  ["formalCasual", "Formal (1) a casual (5)"],
+  ["serioDivertido", "Serio (1) a divertido (5)"],
+  ["respetuosoIrreverente", "Respetuoso (1) a irreverente (5)"],
+  ["sobrioEntusiasta", "Sobrio (1) a entusiasta (5)"],
+];
+
+export function hojaVozTonoMarca(libro: ExcelJS.Workbook, v: VozTonoMarca): void {
+  bloques(libro, "Voz y tono de marca", [
+    {
+      titulo: "Voz y tono de marca",
+      campos: [
+        ["Personalidad", lineas(v.personalidad.map((p) => `Es ${p.es}; no es ${p.noEs}.`))],
+        ["Persona gramatical", v.personaGramatical.valor === "YO" ? "Yo" : "Nosotros"],
+        ["Ritmo", v.ritmo.texto],
+        ["Tecnicismos", v.tecnicismos.texto],
+        ["Metáforas", v.metaforas.texto],
+        ["Posturas", lineas(v.posturas.map((p) => p.texto))],
+        ["Qué es premium", v.premium.texto],
+        ["Frases prohibidas", lineas(v.prohibido.map((f) => `"${f}"`))],
+      ],
+    },
+    {
+      titulo: "Ejes de tono",
+      campos: ejesTono.map(([clave, nombre]): [string, string] => [
+        nombre,
+        `${v.ejesTono[clave].posicion} de 5. ${v.ejesTono[clave].explicacion}`,
+      ]),
+    },
+    {
+      titulo: "Ajuste por buyer persona",
+      campos: v.ajustePorPersona.map((a): [string, string] => [a.persona, a.ajuste]),
+    },
+  ]);
+}
+
 // RN-45: la función fija de la etapa, su título propio y las 4 partes.
 function queSeBuscaExcel(e: EtapaEmbudo): string {
   const q = e.queSeBusca;
@@ -285,18 +336,42 @@ function comoFecha(iso: string | null): Date | string {
   return iso ? new Date(`${iso}T00:00:00Z`) : "";
 }
 
-// RN-47: una fila por pieza. RN-62: con fecha, la de inicio de cada semana.
-export function hojaCalendario(libro: ExcelJS.Workbook, filas: FilaExcel[], conFecha: boolean): void {
+// RN-62 y RN-66: las etapas del calendario, por su nombre visible.
+export type EtapasCalendarioExcel = { incluidas: EtapaRace[]; pendientes: EtapaRace[] };
+
+const listaNombres = (etapas: EtapaRace[]) => {
+  const nombres = etapas.map(nombresEtapa);
+  return nombres.length > 1 ? `${nombres.slice(0, -1).join(", ")} y ${nombres.at(-1)}` : (nombres[0] ?? "");
+};
+
+// RN-62 y RN-66: el aviso de las etapas que aún no están en el calendario.
+function notaEtapas(e: EtapasCalendarioExcel): string | undefined {
+  if (e.pendientes.length === 0) return undefined;
+  const incluye = e.incluidas.length ? `Incluye: ${listaNombres(e.incluidas)}. ` : "";
+  return `${incluye}Pendientes: ${listaNombres(e.pendientes)} (se agregan al aprobar su tramo).`;
+}
+
+// RN-47: una fila por pieza. RN-62: con fecha, la de inicio de cada semana, y
+// un aviso si faltan etapas por aprobar (RN-66).
+export function hojaCalendario(
+  libro: ExcelJS.Workbook,
+  filas: FilaExcel[],
+  conFecha: boolean,
+  etapasCalendario: EtapasCalendarioExcel,
+): void {
   const columnas: Columna[] = [
     { titulo: "Semana", ancho: 8 },
     ...(conFecha ? [{ titulo: "Inicio de semana", ancho: 14, fecha: true }] : []),
     { titulo: "Etapa", ancho: 14 },
     { titulo: "Pilar", ancho: 20 },
     { titulo: "Buyer persona", ancho: 25 },
+    { titulo: "Dolor", ancho: 35 },
+    { titulo: "Escena", ancho: 40 },
     { titulo: "Canal", ancho: 14 },
     { titulo: "Formato", ancho: 14 },
     { titulo: "Tema", ancho: 45 },
-    { titulo: "Objetivo", ancho: 45 },
+    { titulo: "Objetivo", ancho: 40 },
+    { titulo: "Indicador", ancho: 25 },
     { titulo: "Llamado a la acción", ancho: 35 },
   ];
   tabla(
@@ -309,33 +384,63 @@ export function hojaCalendario(libro: ExcelJS.Workbook, filas: FilaExcel[], conF
       nombresEtapa(f.etapa),
       f.pilar,
       f.persona,
+      f.dolor,
+      f.escena,
       f.canal,
       f.formato,
       f.tema,
       f.objetivo,
+      f.indicador,
       f.llamadoAccion,
     ]),
     { columna: "Etapa", valores: filas.map((f) => f.etapa) },
+    notaEtapas(etapasCalendario),
   );
 }
 
 // --- Piezas y muestra ---------------------------------------------------------
 
-// RN-51: los campos propios del tipo de formato, como texto.
-function camposFormato(f: FormatoPieza): string {
+// RN-51 y RN-61: los campos propios del tipo de formato, cada uno en su
+// columna: titular, apoyo, descripción visual, partes, duración y palabras
+// clave. Lo que el tipo no tiene queda vacío.
+type CamposFormato = {
+  titular: string;
+  apoyo: string;
+  descripcionVisual: string;
+  partes: string;
+  duracion: number | string;
+  palabrasClave: string;
+};
+
+const numeradas = (items: string[]) => items.map((x, i) => `${i + 1}. ${x}`).join("\n");
+
+function camposFormato(f: FormatoPieza): CamposFormato {
+  const vacio: CamposFormato = { titular: "", apoyo: "", descripcionVisual: "", partes: "", duracion: "", palabrasClave: "" };
   switch (f.tipo) {
     case "CARRUSEL":
-      return `Diapositivas:\n${lineas(f.diapositivas)}`;
+      return { ...vacio, partes: numeradas(f.diapositivas) };
     case "VIDEO":
-      return `Escenas:\n${lineas(f.escenas)}\nDuración: ${f.duracionSegundos} s`;
+      return {
+        ...vacio,
+        partes: numeradas(f.escenas.map((e) => `Se ve: ${e.seVe}\nSe dice: ${e.seDice}`)),
+        duracion: f.duracionSegundos,
+      };
     case "IMAGEN":
-      return `Texto en la imagen: ${f.textoEnImagen}`;
+      return { ...vacio, titular: f.titular, apoyo: f.apoyo, descripcionVisual: f.descripcionVisual };
     case "TEXTO":
-      return "";
+      return vacio;
     case "CORREO":
-      return `Asunto: ${f.asunto}\nPreencabezado: ${f.preencabezado}`;
+      return { ...vacio, titular: f.asunto, apoyo: f.preencabezado };
     case "BLOG":
-      return `Título: ${f.titulo}\nPalabras clave: ${f.palabrasClave.join(", ")}\nSubtítulos:\n${lineas(f.subtitulos)}`;
+      return {
+        ...vacio,
+        titular: f.titulo,
+        apoyo: f.metaDescripcion,
+        partes: numeradas(f.subtitulos),
+        palabrasClave: f.palabrasClave.join(", "),
+      };
+    case "PAGINA":
+      return { ...vacio, titular: f.titular, apoyo: f.subtitulo, partes: numeradas(f.secciones) };
   }
 }
 
@@ -351,10 +456,16 @@ const columnasPieza: Columna[] = [
   { titulo: "Cuerpo", ancho: 70 },
   { titulo: "CTA", ancho: 30 },
   { titulo: "Hashtags", ancho: 25 },
-  { titulo: "Campos del formato", ancho: 45 },
+  { titulo: "Titular, título o asunto", ancho: 30 },
+  { titulo: "Apoyo, subtítulo o meta descripción", ancho: 35 },
+  { titulo: "Descripción visual", ancho: 40 },
+  { titulo: "Diapositivas, escenas o secciones", ancho: 50 },
+  { titulo: "Duración (s)", ancho: 10 },
+  { titulo: "Palabras clave", ancho: 25 },
 ];
 
 function celdasPieza(numero: number, fila: FilaCalendario, pieza: Pieza | null): Celda[] {
+  const f = pieza ? camposFormato(pieza.formato) : null;
   return [
     numero,
     fila.semana,
@@ -367,7 +478,12 @@ function celdasPieza(numero: number, fila: FilaCalendario, pieza: Pieza | null):
     pieza?.cuerpo ?? "",
     pieza?.cta ?? "",
     pieza ? pieza.hashtags.join(" ") : "",
-    pieza ? camposFormato(pieza.formato) : "",
+    f?.titular ?? "",
+    f?.apoyo ?? "",
+    f?.descripcionVisual ?? "",
+    f?.partes ?? "",
+    f?.duracion ?? "",
+    f?.palabrasClave ?? "",
   ];
 }
 

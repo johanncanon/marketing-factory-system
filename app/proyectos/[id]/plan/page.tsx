@@ -7,6 +7,7 @@ import { Capa } from "@/components/plan/capa";
 import { DescargarExcel } from "@/components/plan/descargar-excel";
 import { EstadoCapa } from "@/components/plan/etiquetas";
 import { Piezas } from "@/components/plan/piezas";
+import { TramosCalendario } from "@/components/plan/tramos-calendario";
 import { Card } from "@/components/ui/card";
 import { opcionesExcel } from "@/src/servicios/excel";
 import { estadoPlan } from "@/src/servicios/plan";
@@ -68,16 +69,28 @@ async function Plan({ params }: { params: Promise<{ id: string }> }) {
           ))}
         </ol>
       </Card>
-      {estado.capas.map((capa, i) => (
-        <Capa
-          key={capa.capa}
-          proyectoId={id}
-          numero={i + 1}
-          capa={capa}
-          fechaInicio={estado.fechaInicio}
-          filas={estado.filas}
-        />
-      ))}
+      {estado.capas.map((capa, i) =>
+        // RN-66: el calendario se genera y se aprueba por tramos (una etapa cada uno).
+        capa.capa === "ESQUELETO" ? (
+          <TramosCalendario
+            key={capa.capa}
+            proyectoId={id}
+            numero={i + 1}
+            capa={capa}
+            tramos={estado.tramos}
+            fechaInicio={estado.fechaInicio}
+          />
+        ) : (
+          <Capa
+            key={capa.capa}
+            proyectoId={id}
+            numero={i + 1}
+            capa={capa}
+            fechaInicio={estado.fechaInicio}
+            filas={estado.filas}
+          />
+        ),
+      )}
       <Piezas proyectoId={id} meses={estado.meses} puedeRedactar={estado.puedeRedactar} />
       {/* Rebanada 6, RN-62: descarga del plan en Excel por módulos. */}
       <DescargarExcel proyectoId={id} opciones={opciones} />

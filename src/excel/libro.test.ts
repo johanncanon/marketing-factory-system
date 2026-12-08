@@ -3,6 +3,7 @@
 import ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
 import { queSeBuscaEjemplo } from "@/src/ia/esquemas/plan-embudo.ejemplo";
+import { vozTonoMarcaEjemplo } from "@/src/ia/esquemas/plan-pieza.ejemplo";
 import { etapasRace } from "@/src/config/etapas-race";
 import { armarLibro, type DatosExcel } from "./libro";
 
@@ -11,6 +12,8 @@ const fila = {
   etapa: "ALCANCE" as const,
   pilar: "Procesos",
   persona: "El dueño que crece",
+  dolor: "Retrasos en cada entrega",
+  escena: "Un viernes, con el cliente esperando la versión prometida",
   canal: "LinkedIn",
   formato: "Carrusel",
   tema: "Cómo entregamos en 6 semanas",
@@ -69,8 +72,11 @@ const datos: DatosExcel = {
       tono: "Directo",
     },
   ],
+  vozTonoMarca: null,
   etapas: [etapa],
-  calendario: [{ ...fila, inicioSemana: "2027-02-08" }],
+  calendario: [{ ...fila, inicioSemana: "2027-02-08", indicador: "Alcance" }],
+  // Todas las etapas aprobadas: el calendario no lleva aviso.
+  etapasCalendario: { incluidas: ["ALCANCE"], pendientes: [] },
   conFecha: true,
   muestra: [{ numero: 1, fila, pieza }],
   piezas: [
@@ -137,6 +143,65 @@ describe("armarLibro", () => {
   it("RN-62: sin fecha, el calendario trae solo el número de semana", async () => {
     const libro = await releer(await armarLibro({ ...datos, conFecha: false }, ["CALENDARIO"]));
     expect(valores(libro.getWorksheet("Calendario")!, 1).slice(0, 2)).toEqual(["Semana", "Etapa"]);
+  });
+
+  it("RN-62 y RN-66: con etapas pendientes, la primera fila del calendario las avisa y el encabezado baja a la 2", async () => {
+    const conPendientes = {
+      ...datos,
+      etapasCalendario: { incluidas: ["ALCANCE" as const], pendientes: ["INTERACCION" as const, "CONVERSION" as const] },
+    };
+    const libro = await releer(await armarLibro(conPendientes, ["CALENDARIO"]));
+    const hoja = libro.getWorksheet("Calendario")!;
+    expect(hoja.getCell("A1").value).toBe(
+      "Incluye: Alcance. Pendientes: Interacción y Conversión (se agregan al aprobar su tramo).",
+    );
+    expect(valores(hoja, 2).slice(0, 3)).toEqual(["Semana", "Inicio de semana", "Etapa"]);
+    expect(hoja.getCell("A3").value).toBe(2);
+    expect(hoja.views[0]).toMatchObject({ state: "frozen", ySplit: 2 });
+    expect(hoja.pageSetup.printTitlesRow).toBe("2:2");
+    const fondoAlcance = `FF${etapasRace.ALCANCE.fondo.slice(1).toUpperCase()}`;
+    expect(hoja.getCell("C3").fill).toMatchObject({ fgColor: { argb: fondoAlcance } });
+  });
+
+  it("RN-62: la hoja de voz y tono de marca trae personalidad, ejes y ajuste por buyer persona", async () => {
+    const libro = await releer(
+      await armarLibro({ ...datos, vozTonoMarca: vozTonoMarcaEjemplo(["El dueño que crece"]) }, ["PERSONAS", "VOZ_TONO_MARCA"]),
+    );
+    expect(libro.worksheets.map((h) => h.name)).toEqual(["Buyer personas", "Voz y tono de marca"]);
+    const textos = libro.getWorksheet("Voz y tono de marca")!.getSheetValues().flat().map(String);
+    expect(textos).toContain("Es Experta; no es Académica.\nEs Cercana; no es Confianzuda.\nEs Sobria; no es Fría.");
+    expect(textos).toContain("2 de 5. Habla claro y sin rodeos");
+    expect(textos).toContain("El dueño que crece");
+    expect(textos).toContain('"soluciones a la medida"\n"se lo explico sencillo"');
+  });
+
+  it("RN-47: el calendario trae el dolor, la escena y el indicador de cada fila", async () => {
+    const libro = await releer(await armarLibro({ ...datos, conFecha: false }, ["CALENDARIO"]));
+    const hoja = libro.getWorksheet("Calendario")!;
+    const titulos = valores(hoja, 1);
+    const fila2 = valores(hoja, 2);
+    expect(fila2[titulos.indexOf("Dolor")]).toBe("Retrasos en cada entrega");
+    expect(fila2[titulos.indexOf("Escena")]).toBe("Un viernes, con el cliente esperando la versión prometida");
+    expect(fila2[titulos.indexOf("Indicador")]).toBe("Alcance");
+  });
+
+  it("RN-61: los campos del formato van en columnas separadas", async () => {
+    const imagen = {
+      ...pieza,
+      formato: {
+        tipo: "IMAGEN" as const,
+        titular: "Entregas sin sorpresas",
+        apoyo: "Avances cada semana",
+        descripcionVisual: "Un tablero con tareas. Estilo limpio.",
+      },
+    };
+    const libro = await releer(await armarLibro({ ...datos, muestra: [{ numero: 1, fila, pieza: imagen }] }, ["MUESTRA"]));
+    const hoja = libro.getWorksheet("Muestra")!;
+    const titulos = valores(hoja, 1);
+    const fila2 = valores(hoja, 2);
+    expect(fila2[titulos.indexOf("Titular, título o asunto")]).toBe("Entregas sin sorpresas");
+    expect(fila2[titulos.indexOf("Apoyo, subtítulo o meta descripción")]).toBe("Avances cada semana");
+    expect(fila2[titulos.indexOf("Descripción visual")]).toBe("Un tablero con tareas. Estilo limpio.");
   });
 
   it("RN-61: la hoja de piezas trae origen, estado y resultado del chequeo", async () => {

@@ -4,6 +4,7 @@ import {
   ImageIcon,
   MailIcon,
   NewspaperIcon,
+  PanelsTopLeftIcon,
   TextIcon,
   type LucideIcon,
 } from "lucide-react";
@@ -13,7 +14,9 @@ import type { FormatoPieza, Parcial } from "@/src/servicios/plan";
 
 // Rebanada 7: vista previa de los campos propios de cada formato (RN-51),
 // para verlos como se publican y no como una lista. Solo muestra lo que ya
-// llega; acepta contenido parcial mientras se redacta.
+// llega; acepta contenido parcial mientras se redacta. Rebanada 9 (RN-63):
+// IMAGEN muestra titular, apoyo y descripción visual; VIDEO, lo que se ve y
+// lo que se dice; BLOG, su ficha de buscador, y entra PAGINA.
 
 const definidos = (items?: (string | undefined)[]) => (items ?? []).filter((x): x is string => Boolean(x));
 
@@ -23,11 +26,18 @@ type TipoPieza = FormatoPieza["tipo"];
 export const tiposPieza: Record<TipoPieza, { nombre: string; Icono: LucideIcon; ayuda: string }> = {
   CARRUSEL: { nombre: "Carrusel", Icono: GalleryHorizontalIcon, ayuda: "Diapositivas en orden" },
   VIDEO: { nombre: "Video o reel", Icono: ClapperboardIcon, ayuda: "Escenas en orden" },
-  IMAGEN: { nombre: "Pieza visual", Icono: ImageIcon, ayuda: "Texto que va sobre el diseño" },
+  IMAGEN: { nombre: "Pieza visual", Icono: ImageIcon, ayuda: "Texto sobre el diseño y descripción para Canva" },
   TEXTO: { nombre: "Solo texto", Icono: TextIcon, ayuda: "" },
   CORREO: { nombre: "Correo", Icono: MailIcon, ayuda: "Así se ve en la bandeja de entrada" },
-  BLOG: { nombre: "Artículo de blog", Icono: NewspaperIcon, ayuda: "Estructura del artículo" },
+  BLOG: { nombre: "Artículo de blog", Icono: NewspaperIcon, ayuda: "Así se ve en el buscador" },
+  PAGINA: { nombre: "Página web", Icono: PanelsTopLeftIcon, ayuda: "Encabezado y secciones" },
 };
+
+// Mientras la pieza llega en streaming, el tipo puede venir a medias ("IMA"
+// antes de "IMAGEN"): solo se usa si ya es uno de los tipos conocidos.
+export function esTipoPieza(tipo: unknown): tipo is TipoPieza {
+  return typeof tipo === "string" && Object.hasOwn(tiposPieza, tipo);
+}
 
 // Dice qué es la vista previa y para qué red. El título es el formato del
 // calendario (lo que planeó el consultor), el mismo del encabezado de la
@@ -81,7 +91,7 @@ function Carrusel(p: { diapositivas: string[] }) {
   );
 }
 
-function Video(p: { escenas: string[]; duracion?: number }) {
+function Video(p: { escenas: { seVe?: string; seDice?: string }[]; duracion?: number }) {
   return (
     <div className="flex flex-col gap-3">
       {p.duracion !== undefined ? (
@@ -99,7 +109,18 @@ function Video(p: { escenas: string[]; duracion?: number }) {
             </span>
             <span className="flex flex-col gap-0.5">
               <span className="text-xs font-semibold text-muted-foreground">Escena {i + 1}</span>
-              <span className="text-sm">{escena}</span>
+              {escena.seVe ? (
+                <span className="text-sm">
+                  <span className="text-muted-foreground">Se ve: </span>
+                  {escena.seVe}
+                </span>
+              ) : null}
+              {escena.seDice ? (
+                <span className="text-sm">
+                  <span className="text-muted-foreground">Se dice: </span>
+                  {escena.seDice}
+                </span>
+              ) : null}
             </span>
           </li>
         ))}
@@ -108,12 +129,19 @@ function Video(p: { escenas: string[]; duracion?: number }) {
   );
 }
 
-function Imagen(p: { texto: string }) {
+function Imagen(p: { titular?: string; apoyo?: string; descripcionVisual?: string }) {
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex aspect-[4/5] w-full max-w-64 items-center justify-center rounded-lg bg-secondary p-6">
-        <p className="text-center text-xl font-semibold text-balance">{p.texto}</p>
+    <div className="flex flex-col gap-3">
+      <div className="flex aspect-[4/5] w-full max-w-64 flex-col items-center justify-center gap-2 rounded-lg bg-secondary p-6 text-center">
+        {p.titular ? <p className="text-xl font-semibold text-balance">{p.titular}</p> : null}
+        {p.apoyo ? <p className="text-sm text-balance text-muted-foreground">{p.apoyo}</p> : null}
       </div>
+      {p.descripcionVisual ? (
+        <div className="flex flex-col gap-0.5">
+          <span className="text-xs font-semibold text-muted-foreground">Descripción visual</span>
+          <p className="text-sm">{p.descripcionVisual}</p>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -132,10 +160,13 @@ function Correo(p: { asunto?: string; preencabezado?: string }) {
   );
 }
 
-function Blog(p: { titulo?: string; palabrasClave: string[]; subtitulos: string[] }) {
+function Blog(p: { titulo?: string; metaDescripcion?: string; palabrasClave: string[] }) {
   return (
     <div className="flex flex-col gap-3">
-      {p.titulo ? <p className="text-lg font-semibold text-balance">{p.titulo}</p> : null}
+      <div className="flex flex-col gap-0.5 rounded-lg border bg-card p-3">
+        <span className="font-semibold text-balance text-primary">{p.titulo ?? "…"}</span>
+        {p.metaDescripcion ? <span className="text-sm text-muted-foreground">{p.metaDescripcion}</span> : null}
+      </div>
       {p.palabrasClave.length > 0 ? (
         <div className="flex flex-wrap gap-1.5">
           {p.palabrasClave.map((x) => (
@@ -145,9 +176,20 @@ function Blog(p: { titulo?: string; palabrasClave: string[]; subtitulos: string[
           ))}
         </div>
       ) : null}
-      {p.subtitulos.length > 0 ? (
+    </div>
+  );
+}
+
+function Pagina(p: { titular?: string; subtitulo?: string; secciones: string[] }) {
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1 rounded-lg bg-secondary p-4">
+        {p.titular ? <p className="text-lg font-semibold text-balance">{p.titular}</p> : null}
+        {p.subtitulo ? <p className="text-sm text-muted-foreground">{p.subtitulo}</p> : null}
+      </div>
+      {p.secciones.length > 0 ? (
         <ol className="flex flex-col gap-1.5 border-l-2 pl-3">
-          {p.subtitulos.map((x, i) => (
+          {p.secciones.map((x, i) => (
             <li key={i} className="text-sm">
               <span className="mr-2 text-muted-foreground tabular-nums">{i + 1}.</span>
               {x}
@@ -170,19 +212,31 @@ function cuerpo(f: Parcial<FormatoPieza>): { vista: React.ReactNode; detalle?: s
         : null;
     }
     case "VIDEO": {
-      const escenas = definidos(f.escenas);
+      const escenas = (f.escenas ?? []).filter((e) => e !== undefined && Boolean(e.seVe || e.seDice));
       return escenas.length > 0
         ? { vista: <Video escenas={escenas} duracion={f.duracionSegundos} />, detalle: `${escenas.length} escenas` }
         : null;
     }
     case "IMAGEN":
-      return f.textoEnImagen ? { vista: <Imagen texto={f.textoEnImagen} /> } : null;
+      return f.titular || f.apoyo || f.descripcionVisual
+        ? { vista: <Imagen titular={f.titular} apoyo={f.apoyo} descripcionVisual={f.descripcionVisual} /> }
+        : null;
     case "CORREO":
       return f.asunto || f.preencabezado ? { vista: <Correo asunto={f.asunto} preencabezado={f.preencabezado} /> } : null;
-    case "BLOG":
+    case "BLOG": {
+      const subtitulos = definidos(f.subtitulos);
       return {
-        vista: <Blog titulo={f.titulo} palabrasClave={definidos(f.palabrasClave)} subtitulos={definidos(f.subtitulos)} />,
+        vista: <Blog titulo={f.titulo} metaDescripcion={f.metaDescripcion} palabrasClave={definidos(f.palabrasClave)} />,
+        detalle: subtitulos.length ? `${subtitulos.length} secciones` : undefined,
       };
+    }
+    case "PAGINA": {
+      const secciones = definidos(f.secciones);
+      return {
+        vista: <Pagina titular={f.titular} subtitulo={f.subtitulo} secciones={secciones} />,
+        detalle: secciones.length ? `${secciones.length} secciones` : undefined,
+      };
+    }
     default:
       return null;
   }

@@ -24,16 +24,21 @@ export const tareas = {
   // Rebanada 4: el tema de cada fila es la orden de trabajo del redactor, así
   // que es planeación (esfuerzo alto). Su JSON es largo (105 filas con temas
   // ricos ≈ 15.000 tokens) más el razonamiento; Sonnet 5.5 admite 128.000.
+  // Rebanada 9c (RN-66): se genera por tramos (una etapa por llamada), mucho
+  // más corto que las 105 filas de antes, que llegaron a usar 57.000.
   "plan.esqueleto": { modelo: "claude-sonnet-5-5", esfuerzo: "high", maxTokens: 48000 },
   // Rebanada 8 (RN-49): la muestra se genera en dos llamadas de Opus, porque
   // en una sola el esquema era tan grande que la API no lo compilaba. Son
   // pocas llamadas por proyecto y fijan el estándar. Primero la voz y tono de
   // marca; después una pieza completa por canal y formato, que la ejemplifica.
   "plan.vozTonoMarca": { modelo: "claude-opus-5-5", esfuerzo: "high", maxTokens: 8000 },
-  "plan.muestras": { modelo: "claude-opus-5-5", esfuerzo: "high", maxTokens: 20000 },
+  // Rebanada 9 (RN-63): el blog va como borrador completo (700 a 900
+  // palabras), así que la salida es más larga.
+  "plan.muestras": { modelo: "claude-opus-5-5", esfuerzo: "high", maxTokens: 32000 },
   // RN-50: una llamada por mes, con unas 12 a 16 piezas completas. Haiku 5.5
-  // admite 128.000 de salida.
-  "plan.piezas": { modelo: "claude-haiku-5-5", esfuerzo: "medium", maxTokens: 32000 },
+  // admite 128.000 de salida. Rebanada 9b: el blog y la página van completos
+  // (RN-63) y con 32.000 un mes de 12 piezas llegó cortado.
+  "plan.piezas": { modelo: "claude-haiku-5-5", esfuerzo: "medium", maxTokens: 64000 },
   // RN-52: el chequeo semántico pide criterio (persona, etapa, respaldo), así
   // que lo hace un modelo más capaz que el que redacta. El esfuerzo medio
   // razona más: se deja margen para que el JSON no llegue cortado.

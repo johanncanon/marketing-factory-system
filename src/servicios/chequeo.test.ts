@@ -5,10 +5,13 @@ import { vozTonoMarcaEjemplo } from "@/src/ia/esquemas/plan-pieza.ejemplo";
 import { queSeBuscaEjemplo } from "@/src/ia/esquemas/plan-embudo.ejemplo";
 import type { EntregableGuardado } from "@/src/bd/entregables";
 import type { PiezaGuardada } from "@/src/bd/piezas";
+import type { TramoGuardado } from "@/src/bd/tramos";
 import type { DatoGuardado } from "@/src/dominio/tipos";
 
 const simulado = vi.hoisted(() => ({
   entregables: [] as EntregableGuardado[],
+  // RN-66: el calendario son sus tramos.
+  tramos: [] as TramoGuardado[],
   datos: [] as DatoGuardado[],
   piezas: [] as PiezaGuardada[],
   // Respuestas en orden, por tarea. Un Error simula una falla técnica.
@@ -22,6 +25,9 @@ vi.mock("@/src/servicios/entrevista", () => ({ faseEnCurso: async () => ({ fase:
 vi.mock("@/src/bd/propositos", () => ({ obtenerProposito: async () => null, listarPropositos: async () => [] }));
 vi.mock("@/src/bd/proyectos", () => ({ obtenerProyecto: async () => null }));
 vi.mock("@/src/bd/datos-estructurados", () => ({ listarDatosProyecto: async () => simulado.datos }));
+vi.mock("@/src/bd/tramos", () => ({
+  listarTramos: async () => simulado.tramos.map((t) => ({ ...t })),
+}));
 vi.mock("@/src/bd/entregables", () => ({
   listarEntregables: async () => simulado.entregables.map((e) => ({ ...e })),
 }));
@@ -101,6 +107,8 @@ const fila = (semana: number) => ({
   etapa: "ALCANCE",
   pilar: "Café de origen",
   persona: "Laura",
+  dolor: "Ruido al estudiar",
+  escena: "En época de exámenes, en la mesa del fondo",
   canal: "Instagram",
   formato: "Reel",
   tema: `Tema ${semana}`,
@@ -108,6 +116,15 @@ const fila = (semana: number) => ({
   llamadoAccion: "Síguenos",
 });
 const ESQUELETO = { filas: [fila(1), fila(2), fila(5)] };
+const tramoAprobado = (filas: object[]): TramoGuardado => ({
+  etapa: "ALCANCE",
+  semanaInicio: 1,
+  semanaFin: 5,
+  contenido: { filas: filas.map((f, indice) => ({ ...f, indice })) },
+  estado: "APROBADA",
+  instruccion: null,
+  aprobadoEn: null,
+});
 
 const pieza = (gancho: string) => ({
   ideaCentral: "Idea",
@@ -156,9 +173,11 @@ beforeEach(() => {
     entregable("FICHA", FICHA),
     entregable("PERSONAS", PERSONAS),
     entregable("EMBUDO", EMBUDO),
-    entregable("ESQUELETO", ESQUELETO),
     entregable("MUESTRA", MUESTRA),
   ];
+  // RN-66: un tramo aprobado con las filas del calendario; el índice de cada
+  // fila es su posición.
+  simulado.tramos = [tramoAprobado(ESQUELETO.filas)];
   simulado.datos = [
     { id: "d1", clave: "estrategia.tonoMarca", estado: "RESPONDIDO", valor: "Cercano", cita: "como amigos", tentativo: false, mensajeOrigenId: "m1", creadoEn: new Date() },
   ];
@@ -267,7 +286,7 @@ describe("revisarMes", () => {
 
   it("RN-49: no revisa sin la muestra aprobada", async () => {
     simulado.entregables = simulado.entregables.filter((e) => e.capa !== "MUESTRA");
-    await expect(revisarMes(P, 1)).rejects.toThrow("aprobar el esqueleto y la muestra");
+    await expect(revisarMes(P, 1)).rejects.toThrow("aprobar un tramo del calendario y la muestra");
     expect(simulado.llamadas).toHaveLength(0);
   });
 

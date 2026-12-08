@@ -4,7 +4,8 @@ import { prisma } from "./cliente";
 import type { Prisma } from "./generado/client";
 
 // Piezas redactadas (rebanada 5, RN-50 a RN-54) y sus chequeos (RN-52 y
-// RN-53). Una pieza por proyecto y fila del esqueleto. El contenido sale sin
+// RN-53). Una pieza por proyecto y fila del calendario (su índice fijo,
+// RN-66). El contenido sale sin
 // tipo: el servicio lo valida con su esquema.
 
 export type ChequeoGuardado = { intento: number; problemas: unknown; aprobado: boolean };
@@ -97,6 +98,15 @@ export async function actualizarPieza(
       ...(cambios.origen ? { origen: cambios.origen } : {}),
       ...(cambios.intentosReescritura !== undefined ? { intentosReescritura: cambios.intentosReescritura } : {}),
     },
+  });
+}
+
+// RN-43 y RN-66: consulta que deja desactualizadas las piezas de unas filas
+// (las ranuras de un tramo regenerado). Se usa en src/bd/tramos.ts.
+export function consultaDesactualizarPiezasDeIndices(proyectoId: string, indices: number[]) {
+  return prisma.pieza.updateMany({
+    where: { proyectoId, indiceFila: { in: indices }, estado: { not: "DESACTUALIZADA" } },
+    data: { estado: "DESACTUALIZADA" },
   });
 }
 

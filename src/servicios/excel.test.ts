@@ -5,10 +5,13 @@ import { vozTonoMarcaEjemplo } from "@/src/ia/esquemas/plan-pieza.ejemplo";
 import { queSeBuscaEjemplo } from "@/src/ia/esquemas/plan-embudo.ejemplo";
 import type { EntregableGuardado } from "@/src/bd/entregables";
 import type { PiezaGuardada } from "@/src/bd/piezas";
+import type { TramoGuardado } from "@/src/bd/tramos";
 import type { DatoGuardado } from "@/src/dominio/tipos";
 
 const simulado = vi.hoisted(() => ({
   entregables: [] as EntregableGuardado[],
+  // RN-66: el calendario son sus tramos.
+  tramos: [] as TramoGuardado[],
   datos: [] as DatoGuardado[],
   piezas: [] as PiezaGuardada[],
 }));
@@ -24,6 +27,7 @@ vi.mock("@/src/bd/proyectos", () => ({
 vi.mock("@/src/bd/datos-estructurados", () => ({ listarDatosProyecto: async () => simulado.datos }));
 vi.mock("@/src/bd/entregables", () => ({ listarEntregables: async () => simulado.entregables }));
 vi.mock("@/src/bd/piezas", () => ({ listarPiezas: async () => simulado.piezas }));
+vi.mock("@/src/bd/tramos", () => ({ listarTramos: async () => simulado.tramos }));
 vi.mock("@/src/ia/puerta", () => ({}));
 
 const { generarExcel, opcionesExcel, ErrorExcel } = await import("./excel");
@@ -36,6 +40,8 @@ const FILA = {
   etapa: "ALCANCE",
   pilar: "Procesos",
   persona: "El dueño que crece",
+  dolor: "b",
+  escena: "Un viernes por la tarde",
   canal: "LinkedIn",
   formato: "Carrusel",
   tema: "Entregamos en 6 semanas",
@@ -93,8 +99,18 @@ const CONTENIDOS = {
     ],
   },
   EMBUDO: { etapas: ["ALCANCE", "INTERACCION", "CONVERSION", "FIDELIZACION"].map(ETAPA) },
-  ESQUELETO: { filas: [FILA] },
   MUESTRA: { vozTonoMarca: vozTonoMarcaEjemplo(["El dueño que crece"]), piezas: [{ fila: 1, ...PIEZA }] },
+};
+
+// RN-66: un tramo aprobado con la fila del calendario (índice 0).
+const TRAMO: TramoGuardado = {
+  etapa: "ALCANCE",
+  semanaInicio: 1,
+  semanaFin: 26,
+  contenido: { filas: [{ ...FILA, indice: 0 }] },
+  estado: "APROBADA",
+  instruccion: null,
+  aprobadoEn: null,
 };
 
 function aprobar(...capas: (keyof typeof CONTENIDOS)[]) {
@@ -126,7 +142,8 @@ async function hojas(contenido: Uint8Array): Promise<string[]> {
 }
 
 beforeEach(() => {
-  aprobar("FICHA", "PERSONAS", "EMBUDO", "ESQUELETO", "MUESTRA");
+  aprobar("FICHA", "PERSONAS", "EMBUDO", "MUESTRA");
+  simulado.tramos = [TRAMO];
   simulado.piezas = [piezaGuardada("APROBADA")];
   simulado.datos = [];
 });
@@ -145,14 +162,17 @@ describe("opcionesExcel", () => {
     expect(await opcionesExcel(P)).toEqual({
       disponibles: ["ESENCIAL", "CALENDARIO", "PIEZAS"],
       fechaInicio: "2027-02-01",
+      // RN-66: solo Alcance tiene su tramo aprobado.
+      etapasCalendario: { incluidas: ["Alcance"], pendientes: ["Interacción", "Conversión", "Fidelización"] },
+      conVozTonoMarca: true,
     });
   });
 });
 
 describe("generarExcel", () => {
-  it("RN-62: solo Esencial trae 4 hojas y el nombre con proyecto, módulos y fecha", async () => {
+  it("RN-62: solo Esencial trae sus 4 hojas, más la voz y tono de marca aprobada, y el nombre con proyecto, módulos y fecha", async () => {
     const r = await generarExcel(P, { modulos: [], fecha: null, hoy });
-    expect(await hojas(r.contenido)).toEqual(["Ficha", "Buyer personas", "Embudo", "Control"]);
+    expect(await hojas(r.contenido)).toEqual(["Ficha", "Buyer personas", "Voz y tono de marca", "Embudo", "Control"]);
     expect(r.nombre).toBe("Plan-Software-Factory-Esencial-2026-11-30.xlsx");
   });
 
@@ -161,6 +181,7 @@ describe("generarExcel", () => {
     expect(await hojas(r.contenido)).toEqual([
       "Ficha",
       "Buyer personas",
+      "Voz y tono de marca",
       "Embudo",
       "Calendario",
       "Control",
@@ -173,6 +194,7 @@ describe("generarExcel", () => {
     expect(await hojas(r.contenido)).toEqual([
       "Ficha",
       "Buyer personas",
+      "Voz y tono de marca",
       "Embudo",
       "Calendario",
       "Piezas",
@@ -186,6 +208,27 @@ describe("generarExcel", () => {
     await expect(generarExcel(P, { modulos: ["PIEZAS"], fecha: null, hoy })).rejects.toThrow(
       new ErrorExcel("No está disponible: Piezas."),
     );
+  });
+
+  it("RN-62 y RN-66: el calendario avisa en su primera fila las etapas que faltan por aprobar", async () => {
+    const r = await generarExcel(P, { modulos: ["CALENDARIO"], fecha: null, hoy });
+    const libro = new ExcelJS.Workbook();
+    await libro.xlsx.load(r.contenido.buffer as ArrayBuffer);
+    expect(libro.getWorksheet("Calendario")!.getCell("A1").value).toBe(
+      "Incluye: Alcance. Pendientes: Interacción, Conversión y Fidelización (se agregan al aprobar su tramo).",
+    );
+  });
+
+  it("RN-62: sin la muestra aprobada no va la voz y tono de marca", async () => {
+    aprobar("FICHA", "PERSONAS", "EMBUDO");
+    const r = await generarExcel(P, { modulos: [], fecha: null, hoy });
+    expect(await hojas(r.contenido)).not.toContain("Voz y tono de marca");
+    expect((await opcionesExcel(P)).conVozTonoMarca).toBe(false);
+  });
+
+  it("RN-66: sin un tramo aprobado, el calendario no está disponible", async () => {
+    simulado.tramos = [{ ...TRAMO, estado: "BORRADOR" }];
+    expect((await opcionesExcel(P)).disponibles).toEqual(["ESENCIAL", "PIEZAS"]);
   });
 
   it("RN-62: sin el embudo aprobado no se descarga", async () => {

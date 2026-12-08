@@ -18,10 +18,11 @@ import {
 // chequeo, con el paquete de la nota 8 (buyer persona, muestra del mismo canal y
 // formato, datos de la marca), los problemas encontrados y los ganchos ya
 // usados. Versión 2 (rebanada 8, RN-58): el gancho de reglasRedaccion habla
-// de la buyer persona y de quien lee. Sube `version` cada vez que cambie el
-// texto.
+// de la buyer persona y de quien lee. Versión 3 (rebanada 9): reglasRedaccion
+// parte del dolor de la fila y trae los contenedores y largos por formato
+// (RN-63). Sube `version` cada vez que cambie el texto.
 export const id = "plan.reescritura";
-export const version = "2";
+export const version = "3";
 
 const instrucciones = `Eres un redactor publicitario senior. Corriges una pieza del calendario de contenidos de un pequeño negocio que no pasó la revisión del editor.
 

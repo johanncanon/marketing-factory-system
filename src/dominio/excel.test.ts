@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   fechaDeSemana,
+  etapasDelCalendario,
   hojasDe,
   leerFecha,
   leerFechaInicio,
@@ -50,13 +51,19 @@ describe("modulosNoDisponibles", () => {
 
 describe("hojasDe", () => {
   it("RN-62: Esencial lleva ficha, personas, embudo y control", () => {
-    expect(hojasDe(["ESENCIAL"], true)).toEqual(["FICHA", "PERSONAS", "EMBUDO", "CONTROL"]);
+    expect(hojasDe(["ESENCIAL"], false)).toEqual(["FICHA", "PERSONAS", "EMBUDO", "CONTROL"]);
+  });
+
+  it("RN-62: con la muestra aprobada, toda descarga trae la voz y tono de marca después de las buyer personas", () => {
+    expect(hojasDe(["ESENCIAL"], true)).toEqual(["FICHA", "PERSONAS", "VOZ_TONO_MARCA", "EMBUDO", "CONTROL"]);
+    expect(hojasDe(["ESENCIAL", "PIEZAS"], true)).toContain("VOZ_TONO_MARCA");
   });
 
   it("RN-62: el calendario sin las piezas agrega la muestra aprobada", () => {
     expect(hojasDe(["ESENCIAL", "CALENDARIO"], true)).toEqual([
       "FICHA",
       "PERSONAS",
+      "VOZ_TONO_MARCA",
       "EMBUDO",
       "CALENDARIO",
       "CONTROL",
@@ -72,6 +79,7 @@ describe("hojasDe", () => {
     expect(hojasDe(["ESENCIAL", "CALENDARIO", "PIEZAS"], true)).toEqual([
       "FICHA",
       "PERSONAS",
+      "VOZ_TONO_MARCA",
       "EMBUDO",
       "CALENDARIO",
       "PIEZAS",
@@ -80,7 +88,22 @@ describe("hojasDe", () => {
   });
 
   it("RN-62: Esencial va siempre, aunque no se pida", () => {
-    expect(hojasDe(["PIEZAS"], true)).toEqual(["FICHA", "PERSONAS", "EMBUDO", "PIEZAS", "CONTROL"]);
+    expect(hojasDe(["PIEZAS"], false)).toEqual(["FICHA", "PERSONAS", "EMBUDO", "PIEZAS", "CONTROL"]);
+  });
+});
+
+describe("etapasDelCalendario", () => {
+  it("RN-62 y RN-66: separa las etapas con tramo aprobado de las pendientes, en el orden de RACE", () => {
+    const embudo = ["ALCANCE", "INTERACCION", "CONVERSION", "FIDELIZACION"] as const;
+    expect(etapasDelCalendario([...embudo], ["CONVERSION", "ALCANCE"])).toEqual({
+      incluidas: ["ALCANCE", "CONVERSION"],
+      pendientes: ["INTERACCION", "FIDELIZACION"],
+    });
+  });
+
+  it("RN-62: con todas aprobadas no hay pendientes", () => {
+    const todas = ["ALCANCE", "INTERACCION", "CONVERSION", "FIDELIZACION"] as const;
+    expect(etapasDelCalendario([...todas], [...todas]).pendientes).toEqual([]);
   });
 });
 

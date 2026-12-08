@@ -15,7 +15,7 @@ import type {
   Esqueleto,
   EventoPlan,
   Ficha,
-  FilaCalendario,
+  FilaIndexada,
   Muestra,
   Parcial,
   Personas,
@@ -35,7 +35,7 @@ function Vista(p: {
   puedeEditar: boolean;
   contenido: unknown;
   fechaInicio: string | null;
-  filas: FilaCalendario[];
+  filas: FilaIndexada[];
   enVivo: boolean;
 }) {
   if (!p.contenido) return null;
@@ -53,6 +53,7 @@ function Vista(p: {
         />
       );
     case "ESQUELETO":
+      // RN-66: el calendario se ve por tramos (tramos-calendario.tsx).
       return <VistaEsqueleto esqueleto={p.contenido as Parcial<Esqueleto>} fechaInicio={p.fechaInicio} />;
     case "MUESTRA":
       return <VistaMuestra muestra={p.contenido as Parcial<Muestra>} filas={p.filas} enVivo={p.enVivo} />;
@@ -61,15 +62,18 @@ function Vista(p: {
 
 // Una capa de la Fase 2 (rebanada 4). RN-41: se genera en streaming; RN-44:
 // se aprueba o se regenera con una instrucción opcional; RN-43: muestra si
-// quedó desactualizada.
+// quedó desactualizada. RN-66: el calendario no usa esta tarjeta, sino
+// tramos-calendario.tsx.
+
 export function Capa(p: {
   proyectoId: string;
   numero: number;
   capa: CapaVista;
   // RN-47: la semana 1 empieza en la fecha de inicio de Acción.
   fechaInicio: string | null;
-  // Filas del esqueleto: la muestra dice a qué canal y formato corresponde.
-  filas: FilaCalendario[];
+  // RN-66: filas de los tramos aprobados: la muestra dice a qué canal y
+  // formato corresponde cada pieza.
+  filas: FilaIndexada[];
 }) {
   const router = useRouter();
   const [generando, setGenerando] = useState(false);
@@ -119,7 +123,8 @@ export function Capa(p: {
   }
 
   // Mientras llega (y hasta que la página se recarga), se ve el parcial.
-  const contenido = (generando || actualizando) && parcial ? parcial : capa.contenido;
+  const mostrandoParcial = (generando || actualizando) && Boolean(parcial);
+  const contenido = mostrandoParcial ? parcial : capa.contenido;
 
   return (
     <Card id={`capa-${capa.capa}`} className="scroll-mt-6">
@@ -154,7 +159,8 @@ export function Capa(p: {
           contenido={contenido}
           fechaInicio={p.fechaInicio}
           filas={p.filas}
-          enVivo={generando}
+          // Rebanada 9: un parcial puede llegar incompleto; no se revisa como guardado.
+          enVivo={generando || mostrandoParcial}
         />
 
         {capa.faltan.length > 0 ? (

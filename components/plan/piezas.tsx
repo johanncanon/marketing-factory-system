@@ -218,7 +218,7 @@ export function Piezas(p: { proyectoId: string; meses: MesVista[]; puedeRedactar
         <CardDescription className="text-base">
           {p.puedeRedactar
             ? "Cada mes son 4 semanas del plan. Se redactan solo las piezas que faltan o quedaron desactualizadas."
-            : "Se redactan cuando el esqueleto y la muestra estén aprobados."}
+            : "Se redactan cuando haya un tramo del calendario y la muestra aprobados."}
         </CardDescription>
       </CardHeader>
 

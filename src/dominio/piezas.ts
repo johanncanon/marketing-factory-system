@@ -3,12 +3,12 @@ import { normalizarTexto } from "./entrevista";
 import type { EstadosCapas } from "./plan";
 
 // Reglas de la muestra y de la redacción de piezas (rebanada 5) como
-// funciones puras. Las filas se identifican por su posición en el esqueleto
-// (empieza en 0); en los mensajes se muestran desde 1.
+// funciones puras. RN-66: las filas se identifican por su índice fijo en la
+// grilla del calendario (empieza en 0); en los mensajes se muestran desde 1.
 
 export type EstadoPieza = "REDACTADA" | "APROBADA" | "REVISION_HUMANA" | "DESACTUALIZADA";
 
-type FilaMinima = { semana: number; canal: string; formato: string };
+type FilaMinima = { indice: number; semana: number; canal: string; formato: string };
 
 const numeroFila = (indice: number) => indice + 1;
 
@@ -25,16 +25,16 @@ export const clavesPaqueteRedactor = [
 ] as const;
 
 // RN-49: la muestra tiene una pieza por cada combinación de canal y formato
-// del esqueleto. Devuelve la posición de la primera fila de cada una.
+// del calendario. Devuelve el índice de la primera fila de cada una.
 export function combinacionesMuestra(filas: FilaMinima[]): number[] {
   const vistas = new Set<string>();
   const indices: number[] = [];
-  filas.forEach((f, i) => {
+  for (const f of filas) {
     const clave = `${normalizar(f.canal)}|${normalizar(f.formato)}`;
-    if (vistas.has(clave)) return;
+    if (vistas.has(clave)) continue;
     vistas.add(clave);
-    indices.push(i);
-  });
+    indices.push(f.indice);
+  }
   return indices;
 }
 
@@ -177,7 +177,7 @@ export function filasPorRedactar(
   piezas: { indiceFila: number; estado: EstadoPieza }[],
 ): number[] {
   const vigentes = new Set(piezas.filter((p) => p.estado !== "DESACTUALIZADA").map((p) => p.indiceFila));
-  return filas.flatMap((f, i) => (mesDeSemana(f.semana) === mes && !vigentes.has(i) ? [i] : []));
+  return filas.flatMap((f) => (mesDeSemana(f.semana) === mes && !vigentes.has(f.indice) ? [f.indice] : []));
 }
 
 // RN-49: las piezas se redactan con el esqueleto y la muestra aprobados.

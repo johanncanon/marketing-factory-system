@@ -2,8 +2,8 @@ import "server-only";
 import { listarDatosProyecto } from "@/src/bd/datos-estructurados";
 import { listarEntregables } from "@/src/bd/entregables";
 import { guardarPiezas, listarPiezas } from "@/src/bd/piezas";
+import { listarTramos } from "@/src/bd/tramos";
 import { filasPorRedactar, puedeRedactar, validarLote } from "@/src/dominio/piezas";
-import { esquemaEsqueleto } from "@/src/ia/esquemas/plan-esqueleto";
 import { esquemaFicha } from "@/src/ia/esquemas/plan-ficha";
 import { esquemaPersonas } from "@/src/ia/esquemas/plan-personas";
 import { esquemaLote, esquemaMuestra, esquemaPieza, type Lote } from "@/src/ia/esquemas/plan-pieza";
@@ -15,6 +15,7 @@ import {
   errorDeValidacion,
   estadosDe,
   filaPedidoDe,
+  filasDelCalendario,
   registrarError,
   transmitirGeneracion,
   vigentesDe,
@@ -29,17 +30,20 @@ import {
 // desactualizada), con los ganchos ya usados. Si la respuesta llega
 // truncada, con rechazo o inválida, no se guarda nada.
 export async function redactarMes(proyectoId: string, mes: number): Promise<Generacion> {
-  const [guardados, datos, piezas] = await Promise.all([
+  const [guardados, datos, piezas, tramos] = await Promise.all([
     listarEntregables(proyectoId),
     listarDatosProyecto(proyectoId),
     listarPiezas(proyectoId),
+    listarTramos(proyectoId),
   ]);
-  if (!puedeRedactar(estadosDe(guardados))) {
-    throw new Error("Primero hay que aprobar el esqueleto y la muestra.");
+  if (!puedeRedactar(estadosDe(guardados, tramos))) {
+    throw new Error("Primero hay que aprobar un tramo del calendario y la muestra.");
   }
-  const esqueleto = aprobada("ESQUELETO", guardados, esquemaEsqueleto);
+  // RN-66: se redactan las filas de los tramos aprobados, por su índice fijo.
+  const filas = filasDelCalendario(tramos, true);
+  const porIndice = new Map(filas.map((f) => [f.indice, f]));
   const muestra = aprobada("MUESTRA", guardados, esquemaMuestra);
-  const pedidas = filasPorRedactar(esqueleto.filas, mes, piezas);
+  const pedidas = filasPorRedactar(filas, mes, piezas);
   if (pedidas.length === 0) throw new Error(`El mes ${mes} no tiene piezas por redactar.`);
 
   // RN-54 y RN-55: los datos de la marca son el origen posible de cada pieza.
@@ -71,10 +75,13 @@ export async function redactarMes(proyectoId: string, mes: number): Promise<Gene
       personas: aprobada("PERSONAS", guardados, esquemaPersonas),
       datosMarca,
       muestra: muestra.piezas.map(({ fila, ...pieza }) => {
-        const f = esqueleto.filas[fila - 1];
+        const f = porIndice.get(fila - 1);
         return { canal: f?.canal ?? "", formato: f?.formato ?? "", pieza };
       }),
-      filas: pedidas.map((i) => filaPedidoDe(esqueleto.filas[i], i)),
+      filas: pedidas.flatMap((i) => {
+        const fila = porIndice.get(i);
+        return fila ? [filaPedidoDe(fila, i)] : [];
+      }),
       ganchosUsados,
     }),
   });
@@ -90,8 +97,9 @@ export async function redactarMes(proyectoId: string, mes: number): Promise<Gene
     const problemas = validarLote(lote, pedidas, datosMarca.map((d) => d.clave));
     if (problemas.length > 0) throw errorDeValidacion(`El lote del mes ${mes}`, problemas);
     // RN-43: el plan pudo cambiar mientras se redactaba.
-    if (!puedeRedactar(estadosDe(await listarEntregables(proyectoId)))) {
-      throw new Error("El esqueleto o la muestra cambiaron mientras se redactaba: el lote no se guardó.");
+    const [entregables, tramosActuales] = await Promise.all([listarEntregables(proyectoId), listarTramos(proyectoId)]);
+    if (!puedeRedactar(estadosDe(entregables, tramosActuales))) {
+      throw new Error("El calendario o la muestra cambiaron mientras se redactaba: el lote no se guardó.");
     }
     await guardarPiezas(proyectoId, lote);
   });

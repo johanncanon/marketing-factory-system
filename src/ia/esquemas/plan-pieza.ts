@@ -8,48 +8,71 @@ import { z } from "zod";
 const texto = (que: string) => z.string().min(1).describe(que);
 const textos = (que: string) => z.array(z.string().min(1)).min(1).describe(`${que}. Al menos uno.`);
 
-// RN-51: 6 tipos fijos. La IA ubica cada formato de la ficha en uno.
-export const tiposFormato = ["CARRUSEL", "VIDEO", "IMAGEN", "TEXTO", "CORREO", "BLOG"] as const;
+// RN-51: 7 tipos fijos. La IA ubica cada formato de la ficha en uno. RN-63:
+// cada campo se publica tal cual o alimenta una herramienta; los largos van en
+// la descripción y src/dominio/extension.ts avisa si se salen.
+export const tiposFormato = ["CARRUSEL", "VIDEO", "IMAGEN", "TEXTO", "CORREO", "BLOG", "PAGINA"] as const;
 export type TipoFormato = (typeof tiposFormato)[number];
+
+export const esquemaEscena = z.object({
+  seVe: texto("Lo que se ve en la escena, hasta 12 palabras."),
+  seDice: texto("Lo que se dice en la escena, tal como se graba."),
+});
 
 export const esquemaFormatoPieza = z
   .union([
     z.object({
       tipo: z.literal("CARRUSEL"),
-      diapositivas: textos("Texto de cada diapositiva, en orden. La primera repite el gancho"),
+      diapositivas: textos("De 5 a 10 diapositivas en orden, hasta 25 palabras cada una. La primera nombra el dolor"),
     }),
     z.object({
       tipo: z.literal("VIDEO"),
-      escenas: textos("Cada escena en orden: qué se ve y qué se dice"),
-      duracionSegundos: z.number().int().describe("Duración total aproximada, en segundos."),
+      escenas: z
+        .array(esquemaEscena)
+        .min(1)
+        .describe("Escenas en orden. La primera nombra el dolor. Lo dicho, a unas 2,5 palabras por segundo."),
+      duracionSegundos: z.number().int().describe("Duración total, de 20 a 60 segundos."),
     }),
     z.object({
       tipo: z.literal("IMAGEN"),
-      textoEnImagen: texto("Texto corto que va sobre la imagen."),
+      titular: texto("Titular sobre la imagen, hasta 8 palabras."),
+      apoyo: texto("Texto de apoyo sobre la imagen, hasta 15 palabras."),
+      descripcionVisual: texto(
+        "Qué se ve, la composición y el estilo, en 2 o 3 frases y hasta 40 palabras, para Canva o un generador de imágenes.",
+      ),
     }),
     z.object({ tipo: z.literal("TEXTO") }),
     z.object({
       tipo: z.literal("CORREO"),
-      asunto: texto("Asunto del correo."),
-      preencabezado: texto("Texto que se ve junto al asunto en la bandeja."),
+      asunto: texto("Asunto del correo, hasta 50 caracteres."),
+      preencabezado: texto("Texto junto al asunto en la bandeja, de 40 a 90 caracteres."),
     }),
     z.object({
       tipo: z.literal("BLOG"),
-      titulo: texto("Título del artículo."),
+      titulo: texto("Título del artículo, hasta 60 caracteres."),
+      metaDescripcion: texto("Meta descripción para buscadores, hasta 155 caracteres."),
       palabrasClave: textos("Palabras clave de búsqueda"),
-      subtitulos: textos("Subtítulos del artículo, en orden"),
+      subtitulos: textos("Los 4 subtítulos del borrador, en orden y escritos igual que en el cuerpo"),
+    }),
+    z.object({
+      tipo: z.literal("PAGINA"),
+      titular: texto("Titular de la página, hasta 10 palabras."),
+      subtitulo: texto("Subtítulo, hasta 25 palabras."),
+      secciones: textos("De 3 a 5 títulos de sección, en orden y escritos igual que en el cuerpo"),
     }),
   ])
   .describe("Tipo de formato de la pieza y sus campos propios.");
 
 export const esquemaPieza = z.object({
   ideaCentral: texto("La idea central de la pieza, en una frase."),
-  gancho: texto("La primera línea: lo que hace que quien lee se detenga."),
+  gancho: texto("La primera línea, hasta 140 caracteres: el dolor tal como lo vive quien lee."),
   cuerpo: texto(
-    "El texto persuasivo de la pieza (en un blog, el brief: qué debe decir cada parte del artículo).",
+    "El texto que se publica. En un blog, el borrador completo con sus subtítulos; en una página, el texto de cada sección con su título.",
   ),
   cta: texto("El llamado a la acción, tal como se publica."),
-  hashtags: z.array(z.string().min(1)).describe("Hashtags con #. Vacío si el canal no los usa."),
+  hashtags: z
+    .array(z.string().min(1))
+    .describe("De 3 a 5 hashtags con #. Vacío si el canal no los usa, y siempre en blog, correo y página."),
   formato: esquemaFormatoPieza,
 });
 
@@ -155,6 +178,7 @@ export const esquemaLote = z.object({
 
 export type VozTonoMarca = z.infer<typeof esquemaVozTonoMarca>;
 export type FormatoPieza = z.infer<typeof esquemaFormatoPieza>;
+export type Escena = z.infer<typeof esquemaEscena>;
 export type Pieza = z.infer<typeof esquemaPieza>;
 export type Muestra = z.infer<typeof esquemaMuestra>;
 export type PiezasMuestra = z.infer<typeof esquemaPiezasMuestra>;

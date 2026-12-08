@@ -1,4 +1,5 @@
-import type { FilaCalendario, Muestra, Parcial } from "@/src/servicios/plan";
+import { problemasExtension } from "@/src/dominio/extension";
+import type { FilaIndexada, Muestra, Parcial, Pieza } from "@/src/servicios/plan";
 import { BriefPieza } from "./brief-pieza";
 import { DondePieza } from "./etiquetas";
 import { PiezaDesplegable } from "./pieza-desplegable";
@@ -10,9 +11,10 @@ import { VistaPieza } from "./vista-pieza";
 // parcial mientras llega. Rebanada 7: cada pieza se despliega, con su brief
 // arriba; mientras se genera (`enVivo`), todas quedan abiertas. Rebanada 8:
 // la voz y tono de marca va primero, en su propio cuadro, y se aprueba junto
-// con las piezas.
+// con las piezas. Rebanada 9 (RN-63): cada pieza ya guardada marca con un
+// aviso los campos fuera de rango, sin bloquear.
 
-export function VistaMuestra(p: { muestra: Parcial<Muestra>; filas: FilaCalendario[]; enVivo?: boolean }) {
+export function VistaMuestra(p: { muestra: Parcial<Muestra>; filas: FilaIndexada[]; enVivo?: boolean }) {
   const piezas = (p.muestra.piezas ?? []).filter((x) => x !== undefined);
   return (
     <div className="flex flex-col gap-3">
@@ -22,7 +24,8 @@ export function VistaMuestra(p: { muestra: Parcial<Muestra>; filas: FilaCalendar
         {piezas.length ? `${piezas.length} piezas, una por canal y formato.` : p.enVivo ? "Las piezas llegan después de la voz y tono de marca…" : "Sin piezas."}
       </p>
       {piezas.map((pieza, i) => {
-        const fila = pieza.fila ? p.filas[pieza.fila - 1] : undefined;
+        // RN-66: la pieza nombra su fila por el índice fijo (desde 1).
+        const fila = pieza.fila ? p.filas.find((f) => f.indice === pieza.fila! - 1) : undefined;
         return (
           <PiezaDesplegable
             key={i}
@@ -34,7 +37,13 @@ export function VistaMuestra(p: { muestra: Parcial<Muestra>; filas: FilaCalendar
             forzarAbierta={p.enVivo}
           >
             {fila ? <BriefPieza fila={fila} /> : null}
-            <VistaPieza pieza={pieza} canal={fila?.canal} formatoPlan={fila?.formato} />
+            <VistaPieza
+              pieza={pieza}
+              canal={fila?.canal}
+              formatoPlan={fila?.formato}
+              // Mientras llega, la pieza está incompleta: se revisa al guardarse.
+              avisos={p.enVivo ? undefined : problemasExtension(pieza as Pieza)}
+            />
           </PiezaDesplegable>
         );
       })}

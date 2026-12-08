@@ -15,7 +15,22 @@ describe("chequearEstructura", () => {
     expect(chequearEstructura(base)).toEqual([]);
     expect(chequearEstructura({ ...base, formato: { tipo: "CARRUSEL", diapositivas: ["Uno", "Dos"] } })).toEqual([]);
     expect(
-      chequearEstructura({ ...base, formato: { tipo: "BLOG", titulo: "T", palabrasClave: ["café"], subtitulos: ["S"] } }),
+      chequearEstructura({
+        ...base,
+        formato: { tipo: "BLOG", titulo: "T", metaDescripcion: "M", palabrasClave: ["café"], subtitulos: ["S"] },
+      }),
+    ).toEqual([]);
+    expect(
+      chequearEstructura({ ...base, formato: { tipo: "IMAGEN", titular: "T", apoyo: "A", descripcionVisual: "Una taza." } }),
+    ).toEqual([]);
+    expect(
+      chequearEstructura({ ...base, formato: { tipo: "PAGINA", titular: "T", subtitulo: "S", secciones: ["Uno", "Dos"] } }),
+    ).toEqual([]);
+    expect(
+      chequearEstructura({
+        ...base,
+        formato: { tipo: "VIDEO", escenas: [{ seVe: "La fila", seDice: "¿Otra vez tarde?" }], duracionSegundos: 30 },
+      }),
     ).toEqual([]);
   });
 
@@ -29,7 +44,14 @@ describe("chequearEstructura", () => {
         ...base,
         gancho: "  ",
         hashtags: ["cafe", "#buen cafe"],
-        formato: { tipo: "VIDEO", escenas: ["Escena", " "], duracionSegundos: 0 },
+        formato: {
+          tipo: "VIDEO",
+          escenas: [
+            { seVe: "La fila", seDice: "¿Otra vez tarde?" },
+            { seVe: "La taza", seDice: " " },
+          ],
+          duracionSegundos: 0,
+        },
       }),
     ).toEqual([
       "El gancho está vacío.",

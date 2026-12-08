@@ -180,6 +180,7 @@ Glosario obligatorio. Usa siempre estos nombres:
 | Pilar | `Pilar` |
 | Capa de la Fase 2 | `Entregable` |
 | Fila del esqueleto del calendario | `FilaCalendario` |
+| Tramo del calendario (las filas de una etapa) | `TramoCalendario` |
 | Pieza redactada | `Pieza` |
 | Chequeo de una pieza | `ChequeoPieza` |
 | Consumo de IA | `LlamadaIa` |

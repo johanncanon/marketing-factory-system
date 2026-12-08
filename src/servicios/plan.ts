@@ -9,16 +9,32 @@ import {
   type EntregableGuardado,
 } from "@/src/bd/entregables";
 import { listarPiezas } from "@/src/bd/piezas";
+import {
+  aprobarTramo as aprobarTramoGuardado,
+  guardarTramoBorrador,
+  listarTramos,
+  type TramoGuardado,
+} from "@/src/bd/tramos";
 import { listarPropositos, obtenerProposito } from "@/src/bd/propositos";
 import { obtenerProyecto } from "@/src/bd/proyectos";
 import { catalogo } from "@/src/config/catalogo";
 import { nombresFase } from "@/src/config/guiones";
-import { validarEsqueleto } from "@/src/dominio/calendario";
+import {
+  asignarIndices,
+  avisosDoloresCalendario,
+  doloresDisponibles,
+  piezasPorSemanaDeTramo,
+  ranurasCalendario,
+  ranurasDeTramo,
+  topeDolor,
+  validarTramo,
+  type Ranura,
+} from "@/src/dominio/calendario";
 import {
   avisosQueSeBusca,
   esSecuencial,
-  etapasActivas,
   motivosDePersona,
+  ordenRace,
   problemasDoloresEmbudo,
   puedeEditarQueSeBusca,
   validarEmbudo,
@@ -42,16 +58,18 @@ import {
   capasADesactualizarAlRegenerar,
   capasPlan,
   datosFaltantes,
+  estadoCalendario,
   estadoVigente,
   parametrosPlan,
   puedeAprobarCapa,
+  puedeAprobarTramo,
   puedeGenerarCapa,
   type CapaEntregable,
   type EstadoEntregable,
   type EstadosCapas,
   type ParametrosPlan,
 } from "@/src/dominio/plan";
-import type { DatoGuardado } from "@/src/dominio/tipos";
+import type { DatoGuardado, EtapaRace } from "@/src/dominio/tipos";
 import {
   esquemaEmbudo,
   esquemaQueSeBusca,
@@ -59,7 +77,13 @@ import {
   type EtapaEmbudo,
   type QueSeBusca,
 } from "@/src/ia/esquemas/plan-embudo";
-import { esquemaEsqueleto, type Esqueleto, type FilaCalendario } from "@/src/ia/esquemas/plan-esqueleto";
+import {
+  esquemaContenidoTramo,
+  esquemaEsqueleto,
+  type Esqueleto,
+  type FilaCalendario,
+  type FilaIndexada,
+} from "@/src/ia/esquemas/plan-esqueleto";
 import { esquemaFicha, type Ficha } from "@/src/ia/esquemas/plan-ficha";
 import { esquemaPersonas, type Persona, type Personas } from "@/src/ia/esquemas/plan-personas";
 import {
@@ -97,6 +121,7 @@ export type {
   EtapaEmbudo,
   Ficha,
   FilaCalendario,
+  FilaIndexada,
   FormatoPieza,
   VozTonoMarca,
   Lote,
@@ -119,7 +144,7 @@ export const nombresCapa: Record<CapaEntregable, string> = {
   FICHA: "Ficha del proyecto",
   PERSONAS: "Buyer personas",
   EMBUDO: "Embudo (RACE) e indicadores",
-  ESQUELETO: "Esqueleto del calendario",
+  ESQUELETO: "Calendario por etapas",
   MUESTRA: "Muestra de piezas",
 };
 
@@ -153,8 +178,33 @@ function estadoDe(g: EntregableGuardado): EstadoEntregable {
   return estadoVigente(g.estado, esquemas[g.capa].safeParse(g.contenido).success);
 }
 
-export function estadosDe(guardados: EntregableGuardado[]): EstadosCapas {
-  return Object.fromEntries(guardados.map((g) => [g.capa, estadoDe(g)]));
+// RN-43 y RN-66: un tramo que ya no se puede leer cuenta como desactualizado.
+function estadoTramoDe(t: TramoGuardado): EstadoEntregable {
+  return estadoVigente(t.estado, esquemaContenidoTramo.safeParse(t.contenido).success);
+}
+
+// RN-41, RN-43 y RN-66: el estado de cada capa. El del calendario (ESQUELETO)
+// sale de sus tramos; un esqueleto guardado de antes de los tramos no cuenta.
+export function estadosDe(guardados: EntregableGuardado[], tramos: TramoGuardado[]): EstadosCapas {
+  const estados: EstadosCapas = Object.fromEntries(
+    guardados.filter((g) => g.capa !== "ESQUELETO").map((g) => [g.capa, estadoDe(g)]),
+  );
+  const calendario = estadoCalendario(tramos.map((t) => ({ estado: estadoTramoDe(t) })));
+  if (calendario) estados.ESQUELETO = calendario;
+  return estados;
+}
+
+// RN-66: las filas de los tramos, con su índice fijo y en el orden de la
+// grilla. Con `soloAprobados`, solo las de los tramos aprobados: la muestra,
+// las piezas, el chequeo y el Excel trabajan con ellas.
+export function filasDelCalendario(tramos: TramoGuardado[], soloAprobados: boolean): FilaIndexada[] {
+  return tramos
+    .filter((t) => !soloAprobados || estadoTramoDe(t) === "APROBADA")
+    .flatMap((t) => {
+      const r = esquemaContenidoTramo.safeParse(t.contenido);
+      return r.success ? r.data.filas : [];
+    })
+    .sort((a, b) => a.indice - b.indice);
 }
 
 // Lee el contenido guardado con el esquema de su capa; si no cumple, null.
@@ -209,10 +259,26 @@ export type CapaVista = {
   puedeEditar: boolean;
 };
 
+// RN-66: un tramo del calendario (por ahora, una etapa completa), con sus
+// filas, su estado y los avisos de dolores (RN-65), que no bloquean.
+export type TramoVista = {
+  etapa: EtapaRace;
+  semanaInicio: number;
+  semanaFin: number;
+  // Cuántas piezas lleva: sus ranuras en la grilla.
+  piezas: number;
+  estado: EstadoEntregable | null;
+  filas: FilaIndexada[];
+  instruccion: string | null;
+  avisosDolores: string[];
+  puedeGenerar: boolean;
+  puedeAprobar: boolean;
+};
+
 // Una fila del esqueleto con su pieza, si ya se redactó (RN-50 y RN-54).
 export type PiezaVista = {
   indiceFila: number;
-  fila: FilaCalendario;
+  fila: FilaIndexada;
   pieza: {
     contenido: Pieza | null;
     origen: string[];
@@ -238,9 +304,11 @@ export type EstadoPlan = {
   // RN-47: la semana 1 empieza en la fecha de inicio de Acción.
   fechaInicio: string | null;
   capas: CapaVista[];
-  // Filas del esqueleto guardado (vacío si no hay): la muestra las nombra.
-  filas: FilaCalendario[];
-  // RN-49: se redacta con el esqueleto y la muestra aprobados.
+  // RN-66: los tramos del calendario, uno por etapa (vacío si aún no se puede).
+  tramos: TramoVista[];
+  // RN-66: filas de los tramos aprobados, con su índice: la muestra las nombra.
+  filas: FilaIndexada[];
+  // RN-49: se redacta con el calendario y la muestra aprobados.
   puedeRedactar: boolean;
   // RN-50: las piezas, por mes.
   meses: MesVista[];
@@ -255,10 +323,12 @@ function fechaInicioDe(vigentes: Record<string, DatoGuardado>): string | null {
 // un chequeo, una lista de textos.
 export const esquemaOrigen = z.array(z.string());
 
-// RN-50: agrupa por mes las filas del esqueleto con su pieza.
-function mesesDe(filas: FilaCalendario[], piezas: Awaited<ReturnType<typeof listarPiezas>>): MesVista[] {
+// RN-50: agrupa por mes las filas del calendario con su pieza. RN-66: cada
+// fila se identifica por su índice fijo.
+function mesesDe(filas: FilaIndexada[], piezas: Awaited<ReturnType<typeof listarPiezas>>): MesVista[] {
   const meses: MesVista[] = [];
-  filas.forEach((fila, indiceFila) => {
+  filas.forEach((fila) => {
+    const indiceFila = fila.indice;
     const mes = mesDeSemana(fila.semana);
     let grupo = meses.find((m) => m.mes === mes);
     if (!grupo) {
@@ -298,42 +368,102 @@ function mesesDe(filas: FilaCalendario[], piezas: Awaited<ReturnType<typeof list
   return meses.sort((a, b) => a.mes - b.mes);
 }
 
+// RN-66: la grilla del calendario, si se puede armar: con el embudo legible y
+// el plazo y la frecuencia de la entrevista.
+function grillaDe(embudo: Embudo | null, parametros: ParametrosPlan): Ranura[] {
+  if (!embudo || parametros.semanasPlan === null || parametros.publicacionesPorSemana === null) return [];
+  return ranurasCalendario({
+    semanasPlan: parametros.semanasPlan,
+    piezasPorSemana: parametros.publicacionesPorSemana,
+    embudo: embudo.etapas,
+  });
+}
+
+// RN-65 y RN-66: un tramo por etapa con ranuras, guardado o por generar.
+function tramosVista(p: {
+  ranuras: Ranura[];
+  tramos: TramoGuardado[];
+  embudo: Embudo | null;
+  personas: Personas | null;
+  estados: EstadosCapas;
+  puedeGenerar: boolean;
+}): TramoVista[] {
+  return ordenRace.flatMap((etapa) => {
+    const ranuras = ranurasDeTramo(p.ranuras, etapa);
+    if (ranuras.length === 0) return [];
+    const guardado = p.tramos.find((t) => t.etapa === etapa);
+    const estado = guardado ? estadoTramoDe(guardado) : null;
+    const filas = guardado ? filasDelCalendario([guardado], false) : [];
+    const dolores = p.embudo?.etapas.find((e) => e.etapa === etapa)?.dolores ?? [];
+    return [
+      {
+        etapa,
+        semanaInicio: ranuras[0].semana,
+        semanaFin: ranuras[ranuras.length - 1].semana,
+        piezas: ranuras.length,
+        estado,
+        filas,
+        instruccion: guardado?.instruccion ?? null,
+        avisosDolores:
+          filas.length > 0 && p.personas ? avisosDoloresCalendario(filas, motivosPersonas(p.personas), dolores) : [],
+        puedeGenerar: p.puedeGenerar,
+        puedeAprobar: puedeAprobarTramo(estado, p.estados),
+      },
+    ];
+  });
+}
+
 export async function estadoPlan(proyectoId: string): Promise<EstadoPlan> {
   const proyecto = await obtenerProyecto(proyectoId);
   if (!proyecto) throw new Error(`No existe el proyecto ${proyectoId}.`);
-  const [completa, guardados, datos, piezas] = await Promise.all([
+  const [completa, guardados, datos, piezas, tramos] = await Promise.all([
     entrevistaEstaCompleta(proyectoId),
     listarEntregables(proyectoId),
     listarDatosProyecto(proyectoId),
     listarPiezas(proyectoId),
+    listarTramos(proyectoId),
   ]);
-  const estados = estadosDe(guardados);
+  const estados = estadosDe(guardados, tramos);
   const vigentes = vigentesDe(datos);
-  const esqueleto = leerContenido("ESQUELETO", guardados) as Esqueleto | null;
-  const filas = esqueleto?.filas ?? [];
+  const filas = filasDelCalendario(tramos, true);
+  const embudoGuardado = leerContenido("EMBUDO", guardados) as Embudo | null;
+  const puedeGenerarCalendario =
+    faltantes("ESQUELETO", vigentes).length === 0 &&
+    puedeGenerarCapa({ capa: "ESQUELETO", entrevistaCompleta: completa, estados });
   return {
     nombreProyecto: proyecto.nombre,
     entrevistaCompleta: completa,
     fechaInicio: fechaInicioDe(vigentes),
     filas,
+    tramos: tramosVista({
+      ranuras: grillaDe(embudoGuardado, parametrosPlan(vigentes)),
+      tramos,
+      embudo: embudoGuardado,
+      personas: leerContenido("PERSONAS", guardados) as Personas | null,
+      estados,
+      puedeGenerar: puedeGenerarCalendario,
+    }),
     puedeRedactar: puedeRedactar(estados),
     meses: mesesDe(filas, piezas),
     capas: capasPlan.map((capa) => {
-      const guardado = guardados.find((g) => g.capa === capa);
+      // RN-66: el calendario no se guarda como capa; su estado sale de sus tramos.
+      const calendario = capa === "ESQUELETO";
+      const guardado = calendario ? undefined : guardados.find((g) => g.capa === capa);
       const faltan = faltantes(capa, vigentes);
-      const contenido = leerContenido(capa, guardados);
+      const contenido = calendario ? null : leerContenido(capa, guardados);
       const embudo = capa === "EMBUDO" ? (contenido as Embudo | null) : null;
       return {
         capa,
         nombre: nombresCapa[capa],
-        estado: guardado ? estadoDe(guardado) : null,
+        estado: calendario ? (estados.ESQUELETO ?? null) : guardado ? estadoDe(guardado) : null,
         contenido,
         avisos: embudo ? avisosQueSeBusca(embudo.etapas) : [],
         puedeEditar: embudo !== null && puedeEditarQueSeBusca(guardado ? estadoDe(guardado) : null),
         instruccion: guardado?.instruccion ?? null,
         puedeGenerar:
           faltan.length === 0 && puedeGenerarCapa({ capa, entrevistaCompleta: completa, estados }),
-        puedeAprobar: puedeAprobarCapa({ capa, estados }),
+        // RN-66: los tramos se aprueban uno por uno.
+        puedeAprobar: !calendario && puedeAprobarCapa({ capa, estados }),
         faltan,
       };
     }),
@@ -398,10 +528,7 @@ function llamadaEmbudo(
   const semanasPlan = requerido(parametros.semanasPlan);
   const tieneClientes = requerido(parametros.tieneClientes);
   // RN-64: lo que cada buyer persona permite atacar y sus dolores.
-  const doloresPersonas = personas.personas.map((p) => ({
-    motivos: motivosDePersona(p),
-    dolores: p.dolores,
-  }));
+  const doloresPersonas = motivosPersonas(personas);
   return {
     tarea: "plan.embudo",
     versionPrompt: `${promptEmbudo.id}@${promptEmbudo.version}`,
@@ -420,25 +547,25 @@ function llamadaEmbudo(
   };
 }
 
-// RN-47: el esqueleto sale de la ficha, las personas y el embudo aprobados.
-// El código arma la tabla de semanas para que el modelo no la calcule.
-function llamadaEsqueleto(
-  guardados: EntregableGuardado[],
-  parametros: ParametrosPlan,
-  fechaInicio: string | null,
-  regeneracion: Regeneracion,
-): Llamada {
-  const ficha = aprobada("FICHA", guardados, esquemaFicha);
-  const personas = aprobada("PERSONAS", guardados, esquemaPersonas);
-  const embudo = aprobada("EMBUDO", guardados, esquemaEmbudo);
-  const semanasPlan = requerido(parametros.semanasPlan);
-  const publicacionesPorSemana = requerido(parametros.publicacionesPorSemana);
-  const tieneClientes = requerido(parametros.tieneClientes);
-  const semanas = Array.from({ length: semanasPlan }, (_, i) => ({
-    semana: i + 1,
-    piezas: publicacionesPorSemana,
-    etapas: etapasActivas(embudo.etapas, i + 1).map((e) => ({ etapa: e.etapa, peso: e.peso })),
-  }));
+// RN-47 y RN-66: un tramo del calendario sale de la ficha, las personas y el
+// embudo aprobados. El código ya repartió las ranuras: el modelo solo llena
+// las de su etapa, con los dolores de esa etapa y los temas ya usados.
+function llamadaTramo(p: {
+  guardados: EntregableGuardado[];
+  parametros: ParametrosPlan;
+  fechaInicio: string | null;
+  etapa: EtapaRace;
+  ranuras: Ranura[];
+  temasUsados: string[];
+  regeneracion: Regeneracion;
+}): Llamada {
+  const ficha = aprobada("FICHA", p.guardados, esquemaFicha);
+  const personas = aprobada("PERSONAS", p.guardados, esquemaPersonas);
+  const embudo = aprobada("EMBUDO", p.guardados, esquemaEmbudo);
+  const tieneClientes = requerido(p.parametros.tieneClientes);
+  // RN-65: los dolores de la etapa y el tope, con los motivos de las buyer personas.
+  const doloresACubrir = embudo.etapas.find((e) => e.etapa === p.etapa)?.dolores ?? [];
+  const tope = topeDolor(p.ranuras.length, doloresDisponibles(motivosPersonas(personas)));
   return {
     tarea: "plan.esqueleto",
     versionPrompt: `${promptEsqueleto.id}@${promptEsqueleto.version}`,
@@ -448,21 +575,32 @@ function llamadaEsqueleto(
       personas,
       embudo,
       tieneClientes,
-      semanas,
-      fechaInicio,
-      regeneracion,
+      etapa: p.etapa,
+      semanas: piezasPorSemanaDeTramo(p.ranuras),
+      fechaInicio: p.fechaInicio,
+      doloresACubrir,
+      topeDolor: tope,
+      temasUsados: p.temasUsados,
+      regeneracion: p.regeneracion,
     }),
+    // RN-47 y RN-66: solo bloquean las semanas, la cantidad, la etapa y las
+    // listas. Los dolores (RN-65) se avisan en pantalla.
     validar: (valor) =>
-      validarEsqueleto((valor as Esqueleto).filas, {
-        semanasPlan,
-        publicacionesPorSemana,
-        embudo: embudo.etapas,
+      validarTramo((valor as Esqueleto).filas, {
+        etapa: p.etapa,
+        ranuras: p.ranuras,
         pilares: ficha.pilares,
         canales: ficha.canales,
         formatos: ficha.formatos,
         personas: personas.personas.map((x) => x.nombre),
       }),
   };
+}
+
+// RN-64 y RN-65: lo que cada buyer persona permite atacar (necesidades,
+// dolores y objeciones) y sus dolores.
+function motivosPersonas(personas: Personas): { nombre: string; motivos: string[]; dolores: string[] }[] {
+  return personas.personas.map((p) => ({ nombre: p.nombre, motivos: motivosDePersona(p), dolores: p.dolores }));
 }
 
 // RN-54 y RN-55 (nota 8): los datos originales de la marca que recibe el
@@ -569,13 +707,16 @@ async function reenviar(flujo: AsyncIterable<unknown>, enviar: (parcial: unknown
 async function ejecutarMuestra(
   proyectoId: string,
   guardados: EntregableGuardado[],
+  tramos: TramoGuardado[],
   vigentes: Record<string, DatoGuardado>,
   regeneracion: Regeneracion,
 ): Promise<Ejecucion> {
   const ficha = aprobada("FICHA", guardados, esquemaFicha);
   const personas = aprobada("PERSONAS", guardados, esquemaPersonas);
-  const esqueleto = aprobada("ESQUELETO", guardados, esquemaEsqueleto);
-  const combinaciones = combinacionesMuestra(esqueleto.filas);
+  // RN-49 y RN-66: las combinaciones salen de los tramos aprobados.
+  const filas = filasDelCalendario(tramos, true);
+  const porIndice = new Map(filas.map((f) => [f.indice, f]));
+  const combinaciones = combinacionesMuestra(filas);
   const datosMarca = datosMarcaDe(vigentes);
   const origenes = [...datosMarca.map((d) => d.clave), ORIGEN_FICHA];
   // RN-44: cada llamada corrige su propia parte de la versión anterior.
@@ -619,7 +760,10 @@ async function ejecutarMuestra(
         personas,
         datosMarca,
         vozTonoMarca,
-        filas: combinaciones.map((i) => filaPedidoDe(esqueleto.filas[i], i)),
+        filas: combinaciones.flatMap((i) => {
+          const fila = porIndice.get(i);
+          return fila ? [filaPedidoDe(fila, i)] : [];
+        }),
         regeneracion: {
           anterior: anterior ? { piezas: anterior.piezas } : null,
           instruccion: regeneracion.instruccion,
@@ -648,8 +792,9 @@ async function ejecutarMuestra(
 
 async function prepararLlamada(
   proyectoId: string,
-  // La muestra va en dos llamadas: ver ejecutarMuestra.
-  capa: Exclude<CapaEntregable, "MUESTRA">,
+  // La muestra va en dos llamadas (ver ejecutarMuestra) y el calendario, por
+  // tramos (ver generarTramo).
+  capa: Exclude<CapaEntregable, "MUESTRA" | "ESQUELETO">,
   guardados: EntregableGuardado[],
   vigentes: Record<string, DatoGuardado>,
   regeneracion: Regeneracion,
@@ -673,8 +818,6 @@ async function prepararLlamada(
       };
     case "EMBUDO":
       return llamadaEmbudo(guardados, parametros, regeneracion);
-    case "ESQUELETO":
-      return llamadaEsqueleto(guardados, parametros, fechaInicioDe(vigentes), regeneracion);
   }
 }
 
@@ -699,12 +842,15 @@ export async function generarCapa(
   capa: CapaEntregable,
   instruccion: string | null,
 ): Promise<Generacion> {
-  const [completa, guardados, datos] = await Promise.all([
+  // RN-66: el calendario se genera por tramos.
+  if (capa === "ESQUELETO") throw new Error("El calendario se genera por etapa: genera cada tramo por separado.");
+  const [completa, guardados, datos, tramos] = await Promise.all([
     entrevistaEstaCompleta(proyectoId),
     listarEntregables(proyectoId),
     listarDatosProyecto(proyectoId),
+    listarTramos(proyectoId),
   ]);
-  const estados = estadosDe(guardados);
+  const estados = estadosDe(guardados, tramos);
   if (!puedeGenerarCapa({ capa, entrevistaCompleta: completa, estados })) {
     throw new Error(
       completa
@@ -720,7 +866,7 @@ export async function generarCapa(
   const regeneracion: Regeneracion = { anterior: leerContenido(capa, guardados), instruccion: limpia };
   const ejecucion =
     capa === "MUESTRA"
-      ? await ejecutarMuestra(proyectoId, guardados, vigentes, regeneracion)
+      ? await ejecutarMuestra(proyectoId, guardados, tramos, vigentes, regeneracion)
       : await ejecutarLlamada(
           proyectoId,
           await prepararLlamada(proyectoId, capa, guardados, vigentes, regeneracion),
@@ -729,7 +875,8 @@ export async function generarCapa(
 
   const resultado = ejecucion.valor.then(async (valor) => {
     // Las capas pudieron cambiar mientras se generaba: se leen de nuevo.
-    const actuales = estadosDe(await listarEntregables(proyectoId));
+    const [entregables, tramosActuales] = await Promise.all([listarEntregables(proyectoId), listarTramos(proyectoId)]);
+    const actuales = estadosDe(entregables, tramosActuales);
     await guardarBorrador({
       proyectoId,
       capa,
@@ -762,6 +909,111 @@ export function transmitirCapa(
   instruccion: string | null,
 ): ReadableStream<Uint8Array> {
   return transmitirGeneracion(() => generarCapa(proyectoId, capa, instruccion));
+}
+
+// --- Tramos del calendario (RN-66) ----------------------------------------------
+
+const nombresEtapa: Record<EtapaRace, string> = {
+  ALCANCE: "Alcance",
+  INTERACCION: "Interacción",
+  CONVERSION: "Conversión",
+  FIDELIZACION: "Fidelización",
+};
+
+// RN-66: genera (o regenera) el tramo de una etapa en streaming. Al terminar
+// lo guarda como BORRADOR, con el índice fijo de cada fila, y deja
+// desactualizadas solo las piezas de sus ranuras y, si la muestra usa una de
+// sus filas, la muestra. En un proyecto con esqueleto de antes, el primer
+// tramo desactualiza la muestra y todas las piezas. Si llega truncado, con
+// rechazo o inválido, no se guarda nada.
+export async function generarTramo(
+  proyectoId: string,
+  etapa: EtapaRace,
+  instruccion: string | null,
+): Promise<Generacion> {
+  const [completa, guardados, datos, tramos] = await Promise.all([
+    entrevistaEstaCompleta(proyectoId),
+    listarEntregables(proyectoId),
+    listarDatosProyecto(proyectoId),
+    listarTramos(proyectoId),
+  ]);
+  const estados = estadosDe(guardados, tramos);
+  if (!puedeGenerarCapa({ capa: "ESQUELETO", entrevistaCompleta: completa, estados })) {
+    throw new Error(completa ? "Primero hay que aprobar el embudo." : "La entrevista todavía no está completa.");
+  }
+  const vigentes = vigentesDe(datos);
+  const faltan = faltantes("ESQUELETO", vigentes);
+  if (faltan.length > 0) throw new Error(`Faltan datos de la entrevista: ${faltan.join("; ")}.`);
+
+  const embudo = aprobada("EMBUDO", guardados, esquemaEmbudo);
+  const ranuras = ranurasDeTramo(grillaDe(embudo, parametrosPlan(vigentes)), etapa);
+  if (ranuras.length === 0) throw new Error(`La etapa ${nombresEtapa[etapa]} no tiene piezas en el calendario.`);
+  const anterior = tramos.find((t) => t.etapa === etapa);
+  // RN-66: los temas de los demás tramos, para no repetirlos.
+  const temasUsados = filasDelCalendario(
+    tramos.filter((t) => t.etapa !== etapa),
+    false,
+  ).map((f) => f.tema);
+  const limpia = instruccion?.trim() || null;
+  const filasAnteriores = anterior ? filasDelCalendario([anterior], false) : [];
+  const llamada = llamadaTramo({
+    guardados,
+    parametros: parametrosPlan(vigentes),
+    fechaInicio: fechaInicioDe(vigentes),
+    etapa,
+    ranuras,
+    temasUsados,
+    regeneracion: {
+      // RN-44: la versión anterior sin los índices, que pone el código (el
+      // esquema de salida los descarta).
+      anterior: filasAnteriores.length ? esquemaEsqueleto.parse({ filas: filasAnteriores }) : null,
+      instruccion: limpia,
+    },
+  });
+  const ejecucion = await ejecutarLlamada(proyectoId, llamada, `El tramo de ${nombresEtapa[etapa]}`);
+
+  const resultado = ejecucion.valor.then(async (valor) => {
+    const filas = asignarIndices((valor as Esqueleto).filas, ranuras);
+    const indices = ranuras.map((r) => r.indice);
+    // La muestra y los tramos pudieron cambiar mientras se generaba.
+    const [entregables, tramosActuales] = await Promise.all([listarEntregables(proyectoId), listarTramos(proyectoId)]);
+    const muestra = leerContenido("MUESTRA", entregables) as Muestra | null;
+    const usaElTramo = muestra?.piezas.some((p) => indices.includes(p.fila - 1)) ?? false;
+    const legado = entregables.some((g) => g.capa === "ESQUELETO") && tramosActuales.length === 0;
+    await guardarTramoBorrador({
+      proyectoId,
+      etapa,
+      semanaInicio: ranuras[0].semana,
+      semanaFin: ranuras[ranuras.length - 1].semana,
+      contenido: { filas },
+      instruccion: limpia,
+      indices,
+      desactualizarMuestra: usaElTramo || legado,
+      todasLasPiezas: legado,
+    });
+  });
+  // Si nadie espera el resultado (el navegador se fue), se evita el rechazo suelto.
+  resultado.catch((error: unknown) => registrarError("el tramo no se guardó", error));
+
+  return { flujo: ejecucion.flujo, resultado };
+}
+
+export function transmitirTramo(
+  proyectoId: string,
+  etapa: EtapaRace,
+  instruccion: string | null,
+): ReadableStream<Uint8Array> {
+  return transmitirGeneracion(() => generarTramo(proyectoId, etapa, instruccion));
+}
+
+// RN-44 y RN-66: se aprueba un tramo en borrador con el embudo aprobado.
+export async function aprobarTramo(proyectoId: string, etapa: EtapaRace, ahora: Date = new Date()): Promise<void> {
+  const [guardados, tramos] = await Promise.all([listarEntregables(proyectoId), listarTramos(proyectoId)]);
+  const tramo = tramos.find((t) => t.etapa === etapa);
+  if (!tramo || !puedeAprobarTramo(estadoTramoDe(tramo), estadosDe(guardados, tramos))) {
+    throw new Error("Solo se aprueba un tramo en borrador, con el embudo aprobado.");
+  }
+  await aprobarTramoGuardado(proyectoId, etapa, tramo.semanaInicio, ahora);
 }
 
 // Convierte una generación en NDJSON para el navegador. Lo usan las capas y
@@ -832,7 +1084,10 @@ export async function aprobarCapa(
   capa: CapaEntregable,
   ahora: Date = new Date(),
 ): Promise<void> {
-  const estados = estadosDe(await listarEntregables(proyectoId));
+  // RN-66: el calendario se aprueba tramo por tramo (aprobarTramo).
+  if (capa === "ESQUELETO") throw new Error("El calendario se aprueba por tramos.");
+  const [guardados, tramos] = await Promise.all([listarEntregables(proyectoId), listarTramos(proyectoId)]);
+  const estados = estadosDe(guardados, tramos);
   if (!puedeAprobarCapa({ capa, estados })) {
     throw new Error("Solo se aprueba un borrador cuya capa anterior ya está aprobada.");
   }

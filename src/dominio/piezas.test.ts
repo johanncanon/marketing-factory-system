@@ -11,6 +11,8 @@ import {
   validarMuestra,
 } from "./piezas";
 
+// RN-66: cada fila trae su índice fijo; aquí, su posición en la lista.
+const conIndices = <T extends object>(filas: T[]) => filas.map((f, indice) => ({ ...f, indice }));
 const fila = (semana: number, canal: string, formato: string) => ({ semana, canal, formato });
 
 describe("combinacionesMuestra", () => {
@@ -21,11 +23,11 @@ describe("combinacionesMuestra", () => {
       fila(2, "instagram ", "carrusel"),
       fila(2, "LinkedIn", "Carrusel"),
     ];
-    expect(combinacionesMuestra(filas)).toEqual([0, 1, 3]);
+    expect(combinacionesMuestra(conIndices(filas))).toEqual([0, 1, 3]);
   });
 
   it("RN-49: un esqueleto con una sola combinación da una sola fila", () => {
-    expect(combinacionesMuestra([fila(1, "Blog", "Blog"), fila(2, "Blog", "Blog")])).toEqual([0]);
+    expect(combinacionesMuestra(conIndices([fila(1, "Blog", "Blog"), fila(2, "Blog", "Blog")]))).toEqual([0]);
   });
 
   it("RN-49: sin filas no hay combinaciones", () => {
@@ -60,7 +62,17 @@ describe("meses del plan", () => {
 });
 
 describe("filasPorRedactar", () => {
-  const filas = [fila(1, "A", "B"), fila(2, "A", "B"), fila(5, "A", "B"), fila(4, "A", "B")];
+  const filas = conIndices([fila(1, "A", "B"), fila(2, "A", "B"), fila(5, "A", "B"), fila(4, "A", "B")]);
+
+  it("RN-66: usa el índice fijo de cada fila, aunque no sean seguidos", () => {
+    const sueltas = [
+      { ...fila(1, "A", "B"), indice: 0 },
+      { ...fila(4, "A", "B"), indice: 11 },
+      { ...fila(5, "A", "B"), indice: 14 },
+    ];
+    expect(filasPorRedactar(sueltas, 1, [{ indiceFila: 0, estado: "REDACTADA" }])).toEqual([11]);
+    expect(combinacionesMuestra(sueltas)).toEqual([0]);
+  });
 
   it("RN-50: da las filas del mes que no tienen pieza", () => {
     expect(filasPorRedactar(filas, 1, [])).toEqual([0, 1, 3]);
