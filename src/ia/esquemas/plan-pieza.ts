@@ -8,7 +8,8 @@ import { z } from "zod";
 const texto = (que: string) => z.string().min(1).describe(que);
 const textos = (que: string) => z.array(z.string().min(1)).min(1).describe(`${que}. Al menos uno.`);
 
-// RN-51: 7 tipos fijos. La IA ubica cada formato de la ficha en uno. RN-63:
+// RN-51: 7 tipos fijos. El tipo de cada pieza viene de su fila del calendario
+// (src/dominio/piezas.ts valida que coincida). RN-63:
 // cada campo se publica tal cual o alimenta una herramienta; los largos van en
 // la descripción y src/dominio/extension.ts avisa si se salen.
 export const tiposFormato = ["CARRUSEL", "VIDEO", "IMAGEN", "TEXTO", "CORREO", "BLOG", "PAGINA"] as const;
@@ -23,14 +24,14 @@ export const esquemaFormatoPieza = z
   .union([
     z.object({
       tipo: z.literal("CARRUSEL"),
-      diapositivas: textos("De 5 a 10 diapositivas en orden, hasta 25 palabras cada una. La primera nombra el dolor"),
+      diapositivas: textos("De 5 a 10 diapositivas en orden, hasta 25 palabras cada una. La primera es el primer paso de la fórmula"),
     }),
     z.object({
       tipo: z.literal("VIDEO"),
       escenas: z
         .array(esquemaEscena)
         .min(1)
-        .describe("Escenas en orden. La primera nombra el dolor. Lo dicho, a unas 2,5 palabras por segundo."),
+        .describe("Escenas en orden. La primera es el primer paso de la fórmula. Lo dicho, a unas 2,5 palabras por segundo."),
       duracionSegundos: z.number().int().describe("Duración total, de 20 a 60 segundos."),
     }),
     z.object({
@@ -61,13 +62,14 @@ export const esquemaFormatoPieza = z
       secciones: textos("De 3 a 5 títulos de sección, en orden y escritos igual que en el cuerpo"),
     }),
   ])
-  .describe("Tipo de formato de la pieza y sus campos propios.");
+  .describe("El tipo de la fila del pedido, con sus campos propios.");
 
+// RN-51: sin idea central (el tema ya está en la fila). Las piezas guardadas
+// con ideaCentral se siguen leyendo: Zod descarta la clave y se ignora.
 export const esquemaPieza = z.object({
-  ideaCentral: texto("La idea central de la pieza, en una frase."),
-  gancho: texto("La primera línea, hasta 140 caracteres: el dolor tal como lo vive quien lee."),
+  gancho: texto("La primera línea, hasta 140 caracteres: el primer paso de la fórmula de la fila."),
   cuerpo: texto(
-    "El texto que se publica. En un blog, el borrador completo con sus subtítulos; en una página, el texto de cada sección con su título.",
+    "El texto que se publica. Continúa donde termina el gancho, sin repetir su idea ni su primera frase. En un blog, el borrador completo con sus subtítulos; en una página, el texto de cada sección con su título.",
   ),
   cta: texto("El llamado a la acción, tal como se publica."),
   hashtags: z

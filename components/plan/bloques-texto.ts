@@ -151,3 +151,64 @@ export function frasesDeTexto(texto: string): Frase[] {
   }
   return cortarFrases(limpio).map((f) => ({ tipo: "frase", ...separarEtiqueta(f) }));
 }
+
+// --- Forma del texto de una pieza (rebanada B) ----------------------------------
+
+// RN-61: la forma de un campo de una pieza para leerlo mejor en la app, sin
+// cambiar ni quitar un solo carácter: lo que se copia es el texto tal cual.
+// Los párrafos se separan por líneas en blanco; una lista son líneas seguidas
+// que empiezan con un numeral ("1." o "2)") o una viñeta ("-" o "•"), con su
+// marcador intacto, y las líneas que siguen a un ítem son su continuación (ej.:
+// "Se dice: …" en una escena). El párrafo que termina en ":" justo antes de una
+// lista es su entrada. Las líneas marcadas como título (subtítulos de un blog
+// o secciones de una página, src/dominio/extension.ts) van solas.
+
+export type LineaConMarca = { texto: string; esTitulo: boolean };
+export type ItemForma = { marcador: string; texto: string; continuacion: string[] };
+export type BloqueForma =
+  | { tipo: "titulo"; texto: string }
+  | { tipo: "parrafo"; lineas: string[]; entrada: boolean }
+  | { tipo: "lista"; ordenada: boolean; items: ItemForma[] };
+
+// Lo mismo que `itemLista`, pero guarda el marcador tal cual.
+const itemConMarcador = /^\s*(\d+[.)]|[-•])\s+(.*)$/;
+
+export function formaDelTexto(lineas: LineaConMarca[]): BloqueForma[] {
+  const bloques: BloqueForma[] = [];
+  let parrafo: string[] = [];
+  let lista: Extract<BloqueForma, { tipo: "lista" }> | null = null;
+  const soltarParrafo = (entrada: boolean) => {
+    if (parrafo.length) bloques.push({ tipo: "parrafo", lineas: parrafo, entrada });
+    parrafo = [];
+  };
+  const cerrar = () => {
+    soltarParrafo(false);
+    if (lista) bloques.push(lista);
+    lista = null;
+  };
+
+  for (const linea of lineas) {
+    if (linea.texto.trim() === "") {
+      cerrar();
+      continue;
+    }
+    if (linea.esTitulo) {
+      cerrar();
+      bloques.push({ tipo: "titulo", texto: linea.texto });
+      continue;
+    }
+    const item = itemConMarcador.exec(linea.texto);
+    if (item) {
+      if (!lista) {
+        soltarParrafo(parrafo.at(-1)?.trimEnd().endsWith(":") ?? false);
+        lista = { tipo: "lista", ordenada: /\d/.test(item[1]), items: [] };
+      }
+      lista.items.push({ marcador: item[1], texto: item[2], continuacion: [] });
+      continue;
+    }
+    if (lista) lista.items[lista.items.length - 1].continuacion.push(linea.texto);
+    else parrafo.push(linea.texto);
+  }
+  cerrar();
+  return bloques;
+}

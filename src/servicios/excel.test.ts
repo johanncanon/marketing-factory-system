@@ -52,7 +52,6 @@ const FILA = {
   llamadoAccion: "Guarda el carrusel",
 };
 const PIEZA = {
-  ideaCentral: "Rápido y bien",
   gancho: "¿6 semanas?",
   cuerpo: "Así lo hacemos.",
   cta: "Escríbenos",
@@ -253,6 +252,25 @@ describe("generarExcel", () => {
   it("RN-47: sin la frecuencia de publicación no se arma el calendario", async () => {
     simulado.datos = [];
     await expect(generarExcel(P, { modulos: ["CALENDARIO"], fecha: null, hoy })).rejects.toBeInstanceOf(ErrorExcel);
+  });
+
+  it("RN-61: las piezas y la muestra traen el N°, el día, la red y el tipo de su fila", async () => {
+    const linea = async (modulos: ("CALENDARIO" | "PIEZAS")[], hoja: string) => {
+      const r = await generarExcel(P, { modulos, fecha: "2027-02-01", hoy });
+      const libro = new ExcelJS.Workbook();
+      await libro.xlsx.load(r.contenido.buffer as ArrayBuffer);
+      // La fila 1 son los grupos y la 2, el encabezado.
+      const h = libro.getWorksheet(hoja)!;
+      return ["A3", "B3", "C3", "D3", "E3"].map((c) => h.getCell(c).value);
+    };
+    const esperada = [1, "Lun 8-feb", "LinkedIn", "Carrusel (Carrusel)", "¿6 semanas?"];
+    expect(await linea(["PIEZAS"], "Piezas")).toEqual(esperada);
+    expect(await linea(["CALENDARIO"], "Muestra")).toEqual(esperada);
+  });
+
+  it("RN-61: sin la frecuencia de publicación no se arman las piezas", async () => {
+    simulado.datos = [];
+    await expect(generarExcel(P, { modulos: ["PIEZAS"], fecha: null, hoy })).rejects.toBeInstanceOf(ErrorExcel);
   });
 
   it("RN-62: sin la muestra aprobada no va la voz y tono de marca", async () => {

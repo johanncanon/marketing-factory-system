@@ -212,3 +212,163 @@ export function validarLote(
   }
   return problemas;
 }
+
+// RN-51: el tipo de cada pieza viene de su fila del calendario. Devuelve un
+// problema por cada pieza que trae otro tipo; vacío si todas coinciden. Las
+// filas que faltan o sobran las revisan validarMuestra y validarLote.
+export function problemasTipo(piezas: { indiceFila: number; tipo: string }[], tipoDeFila: Map<number, string>): string[] {
+  return piezas.flatMap((p) => {
+    const esperado = tipoDeFila.get(p.indiceFila);
+    return esperado !== undefined && esperado !== p.tipo
+      ? [`La pieza de la fila ${numeroFila(p.indiceFila)} es de tipo ${p.tipo}, pero su fila pide ${esperado}.`]
+      : [];
+  });
+}
+
+// --- Campos para copiar y pegar (rebanada B) ------------------------------------
+
+// RN-61: los campos de una pieza, en tres grupos, igual en la app y en las
+// hojas Piezas y Muestra del Excel. Cada campo es el texto de su celda, listo
+// para copiar y pegar.
+export type CampoPieza =
+  | "gancho"
+  | "cuerpo"
+  | "cta"
+  | "hashtags"
+  | "titular"
+  | "apoyo"
+  | "descripcionVisual"
+  | "diapositivasEscenas"
+  | "duracion"
+  | "tituloAsunto"
+  | "metaSubtitulo"
+  | "palabrasClave";
+
+export type IdGrupoPieza = "PUBLICAR" | "DISENIO" | "WEB";
+
+export type GrupoPieza = { id: IdGrupoPieza; titulo: string; campos: { campo: CampoPieza; titulo: string }[] };
+
+export const gruposPieza: readonly GrupoPieza[] = [
+  {
+    id: "PUBLICAR",
+    titulo: "Texto para publicar",
+    campos: [
+      { campo: "gancho", titulo: "Gancho" },
+      { campo: "cuerpo", titulo: "Cuerpo" },
+      { campo: "cta", titulo: "CTA" },
+      { campo: "hashtags", titulo: "Hashtags" },
+    ],
+  },
+  {
+    id: "DISENIO",
+    titulo: "Para el diseño",
+    campos: [
+      { campo: "titular", titulo: "Titular" },
+      { campo: "apoyo", titulo: "Apoyo" },
+      { campo: "descripcionVisual", titulo: "Descripción visual" },
+      { campo: "diapositivasEscenas", titulo: "Diapositivas o escenas" },
+      { campo: "duracion", titulo: "Duración (s)" },
+    ],
+  },
+  {
+    id: "WEB",
+    titulo: "Blog, correo o página",
+    campos: [
+      { campo: "tituloAsunto", titulo: "Título o asunto" },
+      { campo: "metaSubtitulo", titulo: "Meta descripción, preencabezado o subtítulo" },
+      { campo: "palabrasClave", titulo: "Palabras clave" },
+    ],
+  },
+];
+
+// Lo mínimo de una pieza para sus campos. Acepta una pieza a medias, mientras
+// llega en streaming.
+type Texto = string | undefined;
+export type PiezaParaCampos = {
+  gancho?: Texto;
+  cuerpo?: Texto;
+  cta?: Texto;
+  hashtags?: Texto[];
+  formato?: {
+    tipo?: string;
+    titular?: Texto;
+    apoyo?: Texto;
+    descripcionVisual?: Texto;
+    diapositivas?: Texto[];
+    escenas?: ({ seVe?: Texto; seDice?: Texto } | undefined)[];
+    duracionSegundos?: number;
+    asunto?: Texto;
+    preencabezado?: Texto;
+    titulo?: Texto;
+    metaDescripcion?: Texto;
+    palabrasClave?: Texto[];
+    subtitulo?: Texto;
+    // No tienen campo propio: ya van en el cuerpo.
+    subtitulos?: Texto[];
+    secciones?: Texto[];
+  };
+};
+
+export type CamposPieza = Record<CampoPieza, string | number>;
+
+const definidos = (items: Texto[] | undefined): string[] => (items ?? []).filter((x): x is string => Boolean(x));
+const numeradas = (items: string[]) => items.map((x, i) => `${i + 1}. ${x}`).join("\n");
+
+function textoEscena(e: { seVe?: Texto; seDice?: Texto }): string {
+  return [e.seVe ? `Se ve: ${e.seVe}` : null, e.seDice ? `Se dice: ${e.seDice}` : null].filter(Boolean).join("\n");
+}
+
+// RN-61: el texto de cada campo. Lo que no aplica al tipo queda vacío. En una
+// página, el titular va en "Título o asunto" y el subtítulo en "Meta
+// descripción, preencabezado o subtítulo". Los subtítulos del blog y las
+// secciones de la página no tienen campo propio: ya van en el cuerpo.
+export function camposPieza(pieza: PiezaParaCampos): CamposPieza {
+  const f = pieza.formato ?? {};
+  const campos: CamposPieza = {
+    gancho: pieza.gancho ?? "",
+    cuerpo: pieza.cuerpo ?? "",
+    cta: pieza.cta ?? "",
+    hashtags: definidos(pieza.hashtags).join(" "),
+    titular: "",
+    apoyo: "",
+    descripcionVisual: "",
+    diapositivasEscenas: "",
+    duracion: "",
+    tituloAsunto: "",
+    metaSubtitulo: "",
+    palabrasClave: "",
+  };
+  switch (f.tipo) {
+    case "IMAGEN":
+      return { ...campos, titular: f.titular ?? "", apoyo: f.apoyo ?? "", descripcionVisual: f.descripcionVisual ?? "" };
+    case "CARRUSEL":
+      return { ...campos, diapositivasEscenas: numeradas(definidos(f.diapositivas)) };
+    case "VIDEO": {
+      const escenas = (f.escenas ?? []).flatMap((e) => (e ? [textoEscena(e)] : [])).filter(Boolean);
+      return { ...campos, diapositivasEscenas: numeradas(escenas), duracion: f.duracionSegundos ?? "" };
+    }
+    case "CORREO":
+      return { ...campos, tituloAsunto: f.asunto ?? "", metaSubtitulo: f.preencabezado ?? "" };
+    case "BLOG":
+      return {
+        ...campos,
+        tituloAsunto: f.titulo ?? "",
+        metaSubtitulo: f.metaDescripcion ?? "",
+        palabrasClave: definidos(f.palabrasClave).join(", "),
+      };
+    case "PAGINA":
+      return { ...campos, tituloAsunto: f.titular ?? "", metaSubtitulo: f.subtitulo ?? "" };
+    default:
+      return campos;
+  }
+}
+
+// RN-61: la publicación completa, para pegarla de una vez: gancho, cuerpo, CTA
+// y hashtags, en ese orden y separados por una línea en blanco. Los campos
+// vacíos no dejan líneas de más.
+export function textoPublicacion(campos: Pick<CamposPieza, "gancho" | "cuerpo" | "cta" | "hashtags">): string {
+  return [campos.gancho, campos.cuerpo, campos.cta, campos.hashtags]
+    .map((x) => String(x).trim())
+    .filter(Boolean)
+    .join("\n\n");
+}

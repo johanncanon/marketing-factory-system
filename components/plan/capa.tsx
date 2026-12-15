@@ -15,7 +15,7 @@ import type {
   Esqueleto,
   EventoPlan,
   Ficha,
-  FilaIndexada,
+  FilaConDia,
   Muestra,
   Parcial,
   Personas,
@@ -35,7 +35,7 @@ function Vista(p: {
   puedeEditar: boolean;
   contenido: unknown;
   fechaInicio: string | null;
-  filas: FilaIndexada[];
+  filas: FilaConDia[];
   enVivo: boolean;
 }) {
   if (!p.contenido) return null;
@@ -73,7 +73,7 @@ export function Capa(p: {
   fechaInicio: string | null;
   // RN-66: filas de los tramos aprobados: la muestra dice a qué canal y
   // formato corresponde cada pieza.
-  filas: FilaIndexada[];
+  filas: FilaConDia[];
 }) {
   const router = useRouter();
   const [generando, setGenerando] = useState(false);

@@ -24,8 +24,10 @@ const fila = {
   llamadoAccion: "Guarda el carrusel",
 };
 
+// RN-61: la fila de una pieza trae su N° y su día, que calcula el servicio.
+const filaPieza = { ...fila, numero: 1, dia: "Lun 8-feb" };
+
 const pieza = {
-  ideaCentral: "Entregar rápido sin perder calidad",
   gancho: "¿6 semanas? Sí.",
   cuerpo: "Así lo hacemos.",
   cta: "Escríbenos",
@@ -81,17 +83,8 @@ const datos: DatosExcel = {
   calendario: [{ ...fila, numero: 5, dia: "Mar 9-feb" }],
   // Todas las etapas aprobadas: el calendario no lleva aviso.
   etapasCalendario: { incluidas: ["ALCANCE"], pendientes: [] },
-  muestra: [{ numero: 1, fila, pieza }],
-  piezas: [
-    {
-      numero: 1,
-      fila,
-      pieza,
-      origen: ["estrategia.tonoMarca"],
-      estado: "REVISION_HUMANA",
-      chequeo: { aprobado: false, problemas: ["CTA de otra etapa."] },
-    },
-  ],
+  muestra: [{ fila: filaPieza, pieza }],
+  piezas: [{ fila: filaPieza, pieza }],
 };
 
 async function releer(bytes: Uint8Array) {
@@ -216,7 +209,68 @@ describe("armarLibro", () => {
     expect(textos).not.toContain("Un viernes, con el cliente esperando la versión prometida");
   });
 
-  it("RN-61: los campos del formato van en columnas separadas", async () => {
+  const titulosPieza = [
+    "N°",
+    "Día",
+    "Red",
+    "Tipo",
+    "Gancho",
+    "Cuerpo",
+    "CTA",
+    "Hashtags",
+    "Titular",
+    "Apoyo",
+    "Descripción visual",
+    "Diapositivas o escenas",
+    "Duración (s)",
+    "Título o asunto",
+    "Meta descripción, preencabezado o subtítulo",
+    "Palabras clave",
+  ];
+
+  it("RN-61: las hojas Piezas y Muestra traen la fila de grupos y sus 16 columnas en orden, cada campo en su celda", async () => {
+    const libro = await releer(await armarLibro(datos, ["PIEZAS", "MUESTRA"]));
+    for (const nombre of ["Piezas", "Muestra"]) {
+      const hoja = libro.getWorksheet(nombre)!;
+      expect([hoja.getCell("A1").value ?? "", hoja.getCell("E1").value, hoja.getCell("I1").value, hoja.getCell("N1").value]).toEqual([
+        "",
+        "Texto para publicar",
+        "Para el diseño",
+        "Blog, correo o página",
+      ]);
+      expect(valores(hoja, 2)).toEqual(titulosPieza);
+      expect(valores(hoja, 3)).toEqual([
+        "1",
+        "Lun 8-feb",
+        "LinkedIn",
+        "Carrusel (Carrusel)",
+        "¿6 semanas? Sí.",
+        "Así lo hacemos.",
+        "Escríbenos",
+        "#software",
+        "",
+        "",
+        "",
+        "1. Uno\n2. Dos",
+        "",
+        "",
+        "",
+        "",
+      ]);
+    }
+  });
+
+  it("RN-61: las hojas Piezas y Muestra no traen semana, etapa, buyer persona, formato, idea central, origen, estado ni chequeo", async () => {
+    const libro = await releer(await armarLibro(datos, ["PIEZAS", "MUESTRA"]));
+    for (const nombre of ["Piezas", "Muestra"]) {
+      const titulos = valores(libro.getWorksheet(nombre)!, 2);
+      for (const sale of ["Semana", "Etapa", "Buyer persona", "Formato", "Idea central", "Origen", "Estado", "Chequeo"]) {
+        expect(titulos).not.toContain(sale);
+      }
+    }
+  });
+
+  it("RN-61: la imagen va en Para el diseño; el titular y el subtítulo de una página, en Blog, correo o página", async () => {
     const imagen = {
       ...pieza,
       formato: {
@@ -226,21 +280,36 @@ describe("armarLibro", () => {
         descripcionVisual: "Un tablero con tareas. Estilo limpio.",
       },
     };
-    const libro = await releer(await armarLibro({ ...datos, muestra: [{ numero: 1, fila, pieza: imagen }] }, ["MUESTRA"]));
+    const pagina = {
+      ...pieza,
+      hashtags: [],
+      formato: { tipo: "PAGINA" as const, titular: "Software a tiempo", subtitulo: "Sin sorpresas", secciones: ["Uno"] },
+    };
+    const muestra = [
+      { fila: filaPieza, pieza: imagen },
+      { fila: { ...filaPieza, numero: 2 }, pieza: pagina },
+    ];
+    const libro = await releer(await armarLibro({ ...datos, muestra }, ["MUESTRA"]));
     const hoja = libro.getWorksheet("Muestra")!;
-    const titulos = valores(hoja, 1);
-    const fila2 = valores(hoja, 2);
-    expect(fila2[titulos.indexOf("Titular, título o asunto")]).toBe("Entregas sin sorpresas");
-    expect(fila2[titulos.indexOf("Apoyo, subtítulo o meta descripción")]).toBe("Avances cada semana");
-    expect(fila2[titulos.indexOf("Descripción visual")]).toBe("Un tablero con tareas. Estilo limpio.");
+    const enColumna = (n: number, titulo: string) => valores(hoja, n)[titulosPieza.indexOf(titulo)];
+    expect(enColumna(3, "Titular")).toBe("Entregas sin sorpresas");
+    expect(enColumna(3, "Apoyo")).toBe("Avances cada semana");
+    expect(enColumna(3, "Descripción visual")).toBe("Un tablero con tareas. Estilo limpio.");
+    expect(enColumna(3, "Título o asunto")).toBe("");
+    expect(enColumna(4, "Titular")).toBe("");
+    expect(enColumna(4, "Título o asunto")).toBe("Software a tiempo");
+    expect(enColumna(4, "Meta descripción, preencabezado o subtítulo")).toBe("Sin sorpresas");
   });
 
-  it("RN-61: la hoja de piezas trae origen, estado y resultado del chequeo", async () => {
-    const libro = await releer(await armarLibro(datos, ["PIEZAS", "MUESTRA"]));
+  it("RN-61: cada grupo tiene su color; el encabezado queda congelado y se imprime con la fila de grupos", async () => {
+    const libro = await releer(await armarLibro(datos, ["PIEZAS"]));
     const hoja = libro.getWorksheet("Piezas")!;
-    expect(valores(hoja, 1).slice(-3)).toEqual(["Origen", "Estado", "Chequeo"]);
-    expect(valores(hoja, 2).slice(-3)).toEqual(["estrategia.tonoMarca", "Revisión humana", "No pasó:\nCTA de otra etapa."]);
-    expect(valores(libro.getWorksheet("Muestra")!, 2)[6]).toBe("Entregar rápido sin perder calidad");
+    const color = (celda: string) => (hoja.getCell(celda).fill as ExcelJS.FillPattern).fgColor?.argb;
+    expect(new Set([color("A1"), color("E1"), color("I1"), color("N1")]).size).toBe(4);
+    expect(color("H1")).toBe(color("E1"));
+    expect(hoja.getCell("A2").fill).toMatchObject({ fgColor: { argb: "FF24573F" } });
+    expect(hoja.views[0]).toMatchObject({ state: "frozen", ySplit: 2 });
+    expect(hoja.pageSetup.printTitlesRow).toBe("1:2");
   });
 
   // Rebanada 7: estilo y listo para imprimir. No cambia qué datos van (RN-60).
@@ -261,7 +330,6 @@ describe("armarLibro", () => {
       ["Embudo", "A2"],
       ["Control", "A2"],
       ["Calendario", "F2"],
-      ["Piezas", "C2"],
     ] as const) {
       expect(libro.getWorksheet(nombre)!.getCell(celda).fill).toMatchObject({ fgColor: { argb: fondoAlcance } });
     }

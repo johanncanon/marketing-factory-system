@@ -10,7 +10,7 @@ import {
   resultadoChequeo,
 } from "@/src/dominio/chequeo";
 import { normalizar } from "@/src/dominio/embudo";
-import { puedeRedactar, validarLote, type EstadoPieza } from "@/src/dominio/piezas";
+import { problemasTipo, puedeRedactar, validarLote, type EstadoPieza } from "@/src/dominio/piezas";
 import { esquemaChequeo } from "@/src/ia/esquemas/plan-chequeo";
 import { esquemaEmbudo, type Embudo } from "@/src/ia/esquemas/plan-embudo";
 import type { FilaCalendario, FilaIndexada } from "@/src/ia/esquemas/plan-esqueleto";
@@ -145,7 +145,11 @@ async function reescribir(c: Contexto, p: PiezaGuardada, pieza: Pieza, problemas
     }),
   });
   const { origen, ...contenido } = r.valor;
-  const ajenos = validarLote([{ indiceFila: p.indiceFila, origen }], [p.indiceFila], c.datosMarca.map((d) => d.clave));
+  // RN-51 y RN-54: el origen sale de los datos de la marca y el tipo es el de la fila.
+  const ajenos = [
+    ...validarLote([{ indiceFila: p.indiceFila, origen }], [p.indiceFila], c.datosMarca.map((d) => d.clave)),
+    ...problemasTipo([{ indiceFila: p.indiceFila, tipo: contenido.formato.tipo }], new Map([[p.indiceFila, fila.tipo]])),
+  ];
   if (ajenos.length > 0) throw new Error(ajenos.join(" "));
   return { contenido, origen };
 }

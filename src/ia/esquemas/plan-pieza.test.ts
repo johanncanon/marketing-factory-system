@@ -5,7 +5,6 @@ import { vozTonoMarcaEjemplo } from "./plan-pieza.ejemplo";
 // RN-49: la muestra trae la voz y tono de marca y una pieza por fila pedida.
 const pieza = {
   fila: 1,
-  ideaCentral: "Idea",
   gancho: "Gancho",
   cuerpo: "Cuerpo",
   cta: "Escríbanos",
@@ -51,6 +50,16 @@ describe("esquemaMuestra", () => {
 describe("esquemaPieza", () => {
   // Zod ignora la clave "fila", que no es de la pieza.
   const comun = pieza;
+
+  it("RN-51: una pieza sin idea central es válida", () => {
+    expect(esquemaPieza.safeParse(comun).success).toBe(true);
+  });
+
+  it("RN-51: una pieza guardada con idea central se sigue leyendo y el campo se ignora", () => {
+    const r = esquemaPieza.safeParse({ ...comun, ideaCentral: "Idea" });
+    expect(r.success).toBe(true);
+    expect(r.data).not.toHaveProperty("ideaCentral");
+  });
 
   it("RN-51 y RN-63: IMAGEN lleva titular, apoyo y descripción visual; entra PAGINA", () => {
     const imagen = { tipo: "IMAGEN", titular: "T", apoyo: "A", descripcionVisual: "Una taza. Luz cálida." };

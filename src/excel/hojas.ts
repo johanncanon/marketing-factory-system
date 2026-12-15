@@ -1,6 +1,7 @@
 import "server-only";
 import type ExcelJS from "exceljs";
 import { textoTipo } from "@/src/config/calendario";
+import { coloresGrupoPieza } from "@/src/config/grupos-pieza";
 import { etapasRace } from "@/src/config/etapas-race";
 import {
   explicacionGuia,
@@ -11,13 +12,13 @@ import {
   lineaExplicacion,
   type LineaGuia,
 } from "@/src/config/intencion";
-import type { EstadoPieza } from "@/src/dominio/piezas";
+import { camposPieza, gruposPieza, type CampoPieza } from "@/src/dominio/piezas";
 import type { EtapaRace } from "@/src/dominio/tipos";
 import type { EtapaEmbudo } from "@/src/ia/esquemas/plan-embudo";
 import type { FilaCalendario } from "@/src/ia/esquemas/plan-esqueleto";
 import type { Ficha } from "@/src/ia/esquemas/plan-ficha";
 import type { Persona } from "@/src/ia/esquemas/plan-personas";
-import type { FormatoPieza, Pieza, VozTonoMarca } from "@/src/ia/esquemas/plan-pieza";
+import type { Pieza, VozTonoMarca } from "@/src/ia/esquemas/plan-pieza";
 
 // RN-60: una función por hoja. Solo escribe lo que recibe; no decide qué
 // hojas van ni calcula fechas (eso es de src/dominio/excel.ts).
@@ -31,18 +32,13 @@ export type PropositoExcel = { fase: string; texto: string };
 // ("Mar 14-ene" con fecha, "S3 · Mar" sin ella).
 export type FilaExcel = FilaCalendario & { numero: number; dia: string };
 
-// RN-49: pieza de la muestra, sobre su fila del esqueleto (numerada desde 1).
-export type MuestraExcel = { numero: number; fila: FilaCalendario; pieza: Pieza };
+// RN-49 y RN-61: pieza de la muestra, sobre su fila del calendario (con su N°
+// y su día).
+export type MuestraExcel = { fila: FilaExcel; pieza: Pieza };
 
-// RN-61: pieza vigente con su origen, estado y último chequeo.
-export type PiezaExcel = {
-  numero: number;
-  fila: FilaCalendario;
-  pieza: Pieza | null;
-  origen: string[];
-  estado: EstadoPieza;
-  chequeo: { aprobado: boolean; problemas: string[] } | null;
-};
+// RN-61: pieza vigente, sobre su fila del calendario. Sin origen, estado ni
+// chequeo: eso queda en la app.
+export type PiezaExcel = { fila: FilaExcel; pieza: Pieza | null };
 
 type Columna = { titulo: string; ancho: number };
 type Celda = string | number;
@@ -65,8 +61,9 @@ const relleno = (color: string): ExcelJS.Fill => ({ type: "pattern", pattern: "s
 const lineaFina: Partial<ExcelJS.Border> = { style: "thin", color: { argb: COLOR.borde } };
 const bordes: Partial<ExcelJS.Borders> = { top: lineaFina, left: lineaFina, bottom: lineaFina, right: lineaFina };
 
-// Horizontal, ajustada al ancho de la página (el alto, las páginas que haga falta).
-function paraImprimir(hoja: ExcelJS.Worksheet, filaTitulos?: number) {
+// Horizontal, ajustada al ancho de la página (el alto, las páginas que haga
+// falta). Repite en cada página las filas de títulos, de `desde` a `filaTitulos`.
+function paraImprimir(hoja: ExcelJS.Worksheet, filaTitulos?: number, desde: number | undefined = filaTitulos) {
   hoja.pageSetup = {
     ...hoja.pageSetup,
     orientation: "landscape",
@@ -75,7 +72,7 @@ function paraImprimir(hoja: ExcelJS.Worksheet, filaTitulos?: number) {
     fitToHeight: 0,
     horizontalCentered: true,
     margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.3, footer: 0.3 },
-    ...(filaTitulos ? { printTitlesRow: `${filaTitulos}:${filaTitulos}` } : {}),
+    ...(filaTitulos ? { printTitlesRow: `${desde}:${filaTitulos}` } : {}),
   };
 }
 
@@ -85,13 +82,6 @@ function pintarEtapa(celda: ExcelJS.Cell, etapa: EtapaRace) {
   celda.font = { bold: true, color: { argb: COLOR.texto } };
   celda.border = { ...bordes, left: { style: "thick", color: { argb: argb(etapasRace[etapa].color) } } };
 }
-
-const nombresEstado: Record<EstadoPieza, string> = {
-  REDACTADA: "Redactada",
-  APROBADA: "Aprobada",
-  REVISION_HUMANA: "Revisión humana",
-  DESACTUALIZADA: "Desactualizada",
-};
 
 const titulosSeccion: Record<keyof Ficha["secciones"], string> = {
   situacion: "Situación",
@@ -104,11 +94,16 @@ const titulosSeccion: Record<keyof Ficha["secciones"], string> = {
 
 const lineas = (items: string[]) => items.join("\n");
 
+// RN-61: un grupo de columnas seguidas, con su título y su color, en la fila
+// de grupos que va encima del encabezado.
+type GrupoColumnas = { titulo: string; columnas: number; color: string };
+
 // Hoja en forma de tabla: encabezado con color y congelado, una fila por
 // elemento, filas alternadas y bordes. Si se indica, la columna de la etapa
 // lleva el color de cada etapa (`etapas[i]` es la etapa de la fila i). Con
-// `nota` (rebanada 9c), la primera fila es un aviso y el encabezado pasa a la
-// segunda.
+// `nota` (rebanada 9c), la primera fila es un aviso y el encabezado baja una
+// fila. Con `grupos` (rebanada B), una fila de grupos va justo encima del
+// encabezado y también baja una fila.
 function tabla(
   libro: ExcelJS.Workbook,
   nombre: string,
@@ -116,9 +111,11 @@ function tabla(
   filas: Celda[][],
   etapas?: { columna: string; valores: EtapaRace[] },
   nota?: string,
+  grupos?: GrupoColumnas[],
 ) {
   const hoja = libro.addWorksheet(nombre);
-  const filaTitulos = nota ? 2 : 1;
+  const filaGrupos = grupos ? (nota ? 2 : 1) : undefined;
+  const filaTitulos = 1 + (nota ? 1 : 0) + (grupos ? 1 : 0);
   hoja.columns = columnas.map((c) => ({ key: c.titulo, width: c.ancho }));
   if (nota) {
     hoja.addRow([nota]);
@@ -128,6 +125,25 @@ function tabla(
     celda.fill = relleno(COLOR.banda);
     celda.alignment = { vertical: "middle", wrapText: true };
     hoja.getRow(1).height = 30;
+  }
+  if (grupos) {
+    const fila = hoja.addRow([]);
+    let inicio = 1;
+    for (const g of grupos) {
+      const fin = inicio + g.columnas - 1;
+      for (let c = inicio; c <= fin; c++) {
+        const celda = fila.getCell(c);
+        celda.fill = relleno(g.color);
+        celda.border = bordes;
+      }
+      const celda = fila.getCell(inicio);
+      celda.value = g.titulo;
+      celda.font = { bold: true, color: { argb: COLOR.texto } };
+      celda.alignment = { vertical: "middle", horizontal: "center" };
+      if (fin > inicio) hoja.mergeCells(fila.number, inicio, fila.number, fin);
+      inicio = fin + 1;
+    }
+    fila.height = 24;
   }
   hoja.addRow(columnas.map((c) => c.titulo));
   hoja.views = [{ state: "frozen", ySplit: filaTitulos }];
@@ -154,7 +170,7 @@ function tabla(
     const columna = columnas.findIndex((c) => c.titulo === etapas.columna) + 1;
     etapas.valores.forEach((etapa, i) => pintarEtapa(hoja.getRow(i + filaTitulos + 1).getCell(columna), etapa));
   }
-  paraImprimir(hoja, filaTitulos);
+  paraImprimir(hoja, filaTitulos, filaGrupos);
   return hoja;
 }
 
@@ -411,90 +427,52 @@ export function hojaCalendario(
 
 // --- Piezas y muestra ---------------------------------------------------------
 
-// RN-51 y RN-61: los campos propios del tipo de formato, cada uno en su
-// columna: titular, apoyo, descripción visual, partes, duración y palabras
-// clave. Lo que el tipo no tiene queda vacío.
-type CamposFormato = {
-  titular: string;
-  apoyo: string;
-  descripcionVisual: string;
-  partes: string;
-  duracion: number | string;
-  palabrasClave: string;
-};
-
-const numeradas = (items: string[]) => items.map((x, i) => `${i + 1}. ${x}`).join("\n");
-
-function camposFormato(f: FormatoPieza): CamposFormato {
-  const vacio: CamposFormato = { titular: "", apoyo: "", descripcionVisual: "", partes: "", duracion: "", palabrasClave: "" };
-  switch (f.tipo) {
-    case "CARRUSEL":
-      return { ...vacio, partes: numeradas(f.diapositivas) };
-    case "VIDEO":
-      return {
-        ...vacio,
-        partes: numeradas(f.escenas.map((e) => `Se ve: ${e.seVe}\nSe dice: ${e.seDice}`)),
-        duracion: f.duracionSegundos,
-      };
-    case "IMAGEN":
-      return { ...vacio, titular: f.titular, apoyo: f.apoyo, descripcionVisual: f.descripcionVisual };
-    case "TEXTO":
-      return vacio;
-    case "CORREO":
-      return { ...vacio, titular: f.asunto, apoyo: f.preencabezado };
-    case "BLOG":
-      return {
-        ...vacio,
-        titular: f.titulo,
-        apoyo: f.metaDescripcion,
-        partes: numeradas(f.subtitulos),
-        palabrasClave: f.palabrasClave.join(", "),
-      };
-    case "PAGINA":
-      return { ...vacio, titular: f.titular, apoyo: f.subtitulo, partes: numeradas(f.secciones) };
-  }
-}
-
-const columnasPieza: Columna[] = [
-  { titulo: "Fila", ancho: 6 },
-  { titulo: "Semana", ancho: 8 },
-  { titulo: "Etapa", ancho: 14 },
-  { titulo: "Buyer persona", ancho: 22 },
-  { titulo: "Canal", ancho: 14 },
-  { titulo: "Formato", ancho: 14 },
-  { titulo: "Idea central", ancho: 35 },
-  { titulo: "Gancho", ancho: 35 },
-  { titulo: "Cuerpo", ancho: 70 },
-  { titulo: "CTA", ancho: 30 },
-  { titulo: "Hashtags", ancho: 25 },
-  { titulo: "Titular, título o asunto", ancho: 30 },
-  { titulo: "Apoyo, subtítulo o meta descripción", ancho: 35 },
-  { titulo: "Descripción visual", ancho: 40 },
-  { titulo: "Diapositivas, escenas o secciones", ancho: 50 },
-  { titulo: "Duración (s)", ancho: 10 },
-  { titulo: "Palabras clave", ancho: 25 },
+// RN-61: las hojas Piezas y Muestra tienen las mismas columnas y los mismos
+// grupos que la pieza en la app: la línea de la fila (N°, Día, Red y Tipo) y
+// los tres grupos de src/dominio/piezas.ts. Cada campo va en su celda, listo
+// para copiar y pegar; lo que no aplica al tipo queda vacío.
+const columnasFilaPieza: Columna[] = [
+  { titulo: "N°", ancho: 6 },
+  { titulo: "Día", ancho: 12 },
+  { titulo: "Red", ancho: 14 },
+  { titulo: "Tipo", ancho: 24 },
 ];
 
-function celdasPieza(numero: number, fila: FilaCalendario, pieza: Pieza | null): Celda[] {
-  const f = pieza ? camposFormato(pieza.formato) : null;
+const anchosCampo: Record<CampoPieza, number> = {
+  gancho: 35,
+  cuerpo: 70,
+  cta: 30,
+  hashtags: 25,
+  titular: 25,
+  apoyo: 30,
+  descripcionVisual: 40,
+  diapositivasEscenas: 50,
+  duracion: 10,
+  tituloAsunto: 30,
+  metaSubtitulo: 35,
+  palabrasClave: 25,
+};
+
+const columnasPieza: Columna[] = [
+  ...columnasFilaPieza,
+  ...gruposPieza.flatMap((g) => g.campos.map((c) => ({ titulo: c.titulo, ancho: anchosCampo[c.campo] }))),
+];
+
+// Cada grupo con su color (src/config/grupos-pieza.ts, el mismo de la app). La
+// línea de la fila va sin título, con el color de las bandas.
+const gruposColumnasPieza: GrupoColumnas[] = [
+  { titulo: "", columnas: columnasFilaPieza.length, color: COLOR.banda },
+  ...gruposPieza.map((g) => ({ titulo: g.titulo, columnas: g.campos.length, color: argb(coloresGrupoPieza[g.id].fondo) })),
+];
+
+function celdasPieza(fila: FilaExcel, pieza: Pieza | null): Celda[] {
+  const campos = pieza ? camposPieza(pieza) : null;
   return [
-    numero,
-    fila.semana,
-    nombresEtapa(fila.etapa),
-    fila.persona,
+    fila.numero,
+    fila.dia,
     fila.canal,
-    fila.formato,
-    pieza?.ideaCentral ?? "",
-    pieza?.gancho ?? "",
-    pieza?.cuerpo ?? "",
-    pieza?.cta ?? "",
-    pieza ? pieza.hashtags.join(" ") : "",
-    f?.titular ?? "",
-    f?.apoyo ?? "",
-    f?.descripcionVisual ?? "",
-    f?.partes ?? "",
-    f?.duracion ?? "",
-    f?.palabrasClave ?? "",
+    textoTipo(fila.tipo, fila.formato),
+    ...gruposPieza.flatMap((g) => g.campos.map((c) => campos?.[c.campo] ?? "")),
   ];
 }
 
@@ -504,35 +482,22 @@ export function hojaMuestra(libro: ExcelJS.Workbook, muestra: MuestraExcel[]): v
     libro,
     "Muestra",
     columnasPieza,
-    muestra.map((m) => celdasPieza(m.numero, m.fila, m.pieza)),
-    { columna: "Etapa", valores: muestra.map((m) => m.fila.etapa) },
+    muestra.map((m) => celdasPieza(m.fila, m.pieza)),
+    undefined,
+    undefined,
+    gruposColumnasPieza,
   );
 }
 
-// RN-52: resultado del último chequeo, en palabras.
-function resultadoChequeo(chequeo: PiezaExcel["chequeo"]): string {
-  if (!chequeo) return "Sin revisar";
-  if (chequeo.aprobado) return "Pasó";
-  return chequeo.problemas.length > 0 ? `No pasó:\n${lineas(chequeo.problemas)}` : "No pasó";
-}
-
-// RN-61: todas las piezas vigentes, con origen, estado y resultado del chequeo.
+// RN-61: todas las piezas vigentes, aunque no estén revisadas.
 export function hojaPiezas(libro: ExcelJS.Workbook, piezas: PiezaExcel[]): void {
   tabla(
     libro,
     "Piezas",
-    [
-      ...columnasPieza,
-      { titulo: "Origen", ancho: 30 },
-      { titulo: "Estado", ancho: 16 },
-      { titulo: "Chequeo", ancho: 45 },
-    ],
-    piezas.map((p) => [
-      ...celdasPieza(p.numero, p.fila, p.pieza),
-      lineas(p.origen),
-      nombresEstado[p.estado],
-      resultadoChequeo(p.chequeo),
-    ]),
-    { columna: "Etapa", valores: piezas.map((p) => p.fila.etapa) },
+    columnasPieza,
+    piezas.map((p) => celdasPieza(p.fila, p.pieza)),
+    undefined,
+    undefined,
+    gruposColumnasPieza,
   );
 }

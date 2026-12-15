@@ -3,26 +3,27 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { leerEventos } from "@/components/entrevista/chat";
-import { CalendarDaysIcon, ChevronDownIcon, CircleAlertIcon, DatabaseIcon, ShieldCheckIcon } from "lucide-react";
+import { CalendarDaysIcon, ChevronDownIcon, CircleAlertIcon, ShieldCheckIcon } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { cn } from "@/lib/utils";
 // Solo tipos: no se incluye código del servidor en el navegador.
 import type { EventoRevision } from "@/src/servicios/chequeo";
 import type { EstadoPieza, EventoPlan, Lote, MesVista, Parcial, PiezaVista } from "@/src/servicios/plan";
 import { BriefPieza } from "./brief-pieza";
-import { DondePieza, EstadoPiezaEtiqueta } from "./etiquetas";
+import { EstadoPiezaEtiqueta, LineaFila } from "./etiquetas";
 import { PiezaDesplegable } from "./pieza-desplegable";
-import { VistaPieza } from "./vista-pieza";
+import { FilaDato, VistaPieza } from "./vista-pieza";
 
 // Piezas redactadas por mes (rebanada 5, RN-50). Cada mes se redacta con su
 // botón, en streaming; al terminar, la página se recarga desde la base de
 // datos. RN-43: una pieza desactualizada se vuelve a redactar con su mes.
 // RN-52 y RN-53: cada mes se revisa con su botón; cada pieza muestra el
-// resultado de su último chequeo.
+// resultado de su último chequeo. Rebanada B (RN-61): la pieza se ve en los
+// grupos del Excel; el brief, el origen, el estado y el chequeo van en el
+// desplegable del consultor, y el estado también en la pieza plegada.
 
 // Rebanada 7: cuántas piezas hay en cada estado, para el resumen de cada mes.
 const ordenEstados: { estado: EstadoPieza; texto: string; variante: "bien" | "pendiente" | "revisar" | "alerta" }[] = [
@@ -34,33 +35,38 @@ const ordenEstados: { estado: EstadoPieza; texto: string; variante: "bien" | "pe
 
 type PiezaParcial = NonNullable<Parcial<Lote>["piezas"]>[number];
 
+// RN-52: el último chequeo, proporcionado: si pasó, una línea; si no, el
+// aviso y sus problemas, con un tinte suave solo en esa celda.
 function Chequeo(p: { pieza: NonNullable<PiezaVista["pieza"]> }) {
-  const { chequeo, intentosReescritura } = p.pieza;
+  const { chequeo } = p.pieza;
   if (!chequeo) return null;
+  if (chequeo.aprobado) {
+    return (
+      <FilaDato titulo="Chequeo" densa>
+        {/* Ícono en línea, para que la fila se alinee por la línea base. */}
+        <p className="font-medium text-estado-bien">
+          <ShieldCheckIcon aria-hidden className="mr-1.5 inline size-4 align-[-0.125em]" />
+          Pasó el chequeo
+        </p>
+      </FilaDato>
+    );
+  }
   return (
-    <div
-      className={cn(
-        "flex flex-col gap-1.5 rounded-lg p-3 text-sm",
-        chequeo.aprobado ? "bg-estado-bien-fondo text-estado-bien" : "bg-estado-revisar-fondo text-estado-revisar",
-      )}
-    >
-      <p className="flex items-center gap-2 text-base font-semibold">
-        {chequeo.aprobado ? (
-          <ShieldCheckIcon aria-hidden className="size-4.5" />
-        ) : (
-          <CircleAlertIcon aria-hidden className="size-4.5" />
-        )}
-        {chequeo.aprobado ? "Pasó el chequeo" : "No pasó el chequeo"}
-        {intentosReescritura > 0 ? <span className="font-normal"> · reescrita una vez</span> : null}
-      </p>
-      {chequeo.problemas.length > 0 ? (
-        <ul className="list-disc pl-11">
-          {chequeo.problemas.map((x, i) => (
-            <li key={i}>{x}</li>
-          ))}
-        </ul>
-      ) : null}
-    </div>
+    <FilaDato titulo="Chequeo" densa>
+      <div className="flex flex-col gap-1 rounded-md bg-estado-revisar-fondo px-3 py-2 text-estado-revisar">
+        <p className="font-medium">
+          <CircleAlertIcon aria-hidden className="mr-1.5 inline size-4 align-[-0.125em]" />
+          No pasó el chequeo
+        </p>
+        {chequeo.problemas.length > 0 ? (
+          <ul className="list-disc pl-5 text-sm">
+            {chequeo.problemas.map((x, i) => (
+              <li key={i}>{x}</li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+    </FilaDato>
   );
 }
 
@@ -68,17 +74,27 @@ function Chequeo(p: { pieza: NonNullable<PiezaVista["pieza"]> }) {
 function Respaldo(p: { origen: string[] }) {
   if (p.origen.length === 0) return null;
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
-        <DatabaseIcon aria-hidden className="size-4" />
-        Se apoya en
+    <FilaDato titulo="Se apoya en" densa>
+      <span className="flex flex-wrap gap-1.5">
+        {p.origen.map((o) => (
+          <Badge key={o} variant="outline" translate="no">
+            {o}
+          </Badge>
+        ))}
       </span>
-      {p.origen.map((o) => (
-        <Badge key={o} variant="outline">
-          {o}
-        </Badge>
-      ))}
-    </div>
+    </FilaDato>
+  );
+}
+
+// RN-53: el estado de la pieza, con sus reescrituras.
+function EstadoRevision(p: { pieza: NonNullable<PiezaVista["pieza"]> }) {
+  return (
+    <FilaDato titulo="Estado" densa>
+      <span className="inline-flex flex-wrap items-center gap-2">
+        <EstadoPiezaEtiqueta estado={p.pieza.estado} />
+        {p.pieza.intentosReescritura > 0 ? <span className="text-sm text-muted-foreground">Reescrita una vez</span> : null}
+      </span>
+    </FilaDato>
   );
 }
 
@@ -87,27 +103,25 @@ function FilaPieza(p: { vista: PiezaVista; parcial: PiezaParcial | undefined; en
   const contenido = p.parcial ?? pieza?.contenido;
   const estado = p.enVivo ?? pieza?.estado;
   const origen = p.parcial ? [] : (pieza?.origen ?? []);
+  // Lo guardado se ve cuando no se está redactando ni revisando en vivo.
+  const guardada = pieza && !p.parcial && !p.enVivo ? pieza : null;
   return (
     <PiezaDesplegable
-      donde={<DondePieza fila={fila} tipo={contenido?.formato?.tipo} />}
+      donde={<LineaFila fila={fila} />}
       estado={<EstadoPiezaEtiqueta estado={estado ?? null} enCurso={p.parcial ? "Redactando…" : undefined} />}
       gancho={contenido?.gancho}
-      resumen={contenido?.ideaCentral ?? `Tema: ${fila.tema}`}
-      paraQuien={fila.persona}
-      referencia={`Fila ${p.vista.indiceFila + 1}`}
+      resumen={fila.tema}
       // La pieza que se está redactando se abre sola, para verla llegar.
       forzarAbierta={p.parcial !== undefined}
     >
       {contenido ? (
         <>
-          <BriefPieza fila={fila} />
-          <VistaPieza pieza={contenido} canal={fila.canal} formatoPlan={fila.formato} />
-          {origen.length > 0 || (pieza?.chequeo && !p.parcial && !p.enVivo) ? (
-            <footer className="flex flex-col gap-3 border-t pt-4">
-              <Respaldo origen={origen} />
-              {pieza && !p.parcial && !p.enVivo ? <Chequeo pieza={pieza} /> : null}
-            </footer>
-          ) : null}
+          <VistaPieza pieza={contenido} />
+          <BriefPieza fila={fila}>
+            <Respaldo origen={origen} />
+            {guardada ? <EstadoRevision pieza={guardada} /> : null}
+            {guardada ? <Chequeo pieza={guardada} /> : null}
+          </BriefPieza>
         </>
       ) : null}
     </PiezaDesplegable>

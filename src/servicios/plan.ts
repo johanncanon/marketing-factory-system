@@ -55,6 +55,7 @@ import {
   filasPorRedactar,
   frasesProhibidasEnPiezas,
   mesDeSemana,
+  problemasTipo,
   problemasVozTonoMarca,
   puedeRedactar,
   validarMuestra,
@@ -288,9 +289,10 @@ export type TramoVista = {
 };
 
 // Una fila del esqueleto con su pieza, si ya se redactó (RN-50 y RN-54).
+// RN-61: la fila trae su N° y su día, que encabezan la pieza.
 export type PiezaVista = {
   indiceFila: number;
-  fila: FilaIndexada;
+  fila: FilaConDia;
   pieza: {
     contenido: Pieza | null;
     origen: string[];
@@ -319,7 +321,8 @@ export type EstadoPlan = {
   // RN-66: los tramos del calendario, uno por etapa (vacío si aún no se puede).
   tramos: TramoVista[];
   // RN-66: filas de los tramos aprobados, con su índice: la muestra las nombra.
-  filas: FilaIndexada[];
+  // RN-61: con su N° y su día, que encabezan cada pieza.
+  filas: FilaConDia[];
   // RN-49: se redacta con el calendario y la muestra aprobados.
   puedeRedactar: boolean;
   // RN-50: las piezas, por mes.
@@ -337,7 +340,7 @@ export const esquemaOrigen = z.array(z.string());
 
 // RN-50: agrupa por mes las filas del calendario con su pieza. RN-66: cada
 // fila se identifica por su índice fijo.
-function mesesDe(filas: FilaIndexada[], piezas: Awaited<ReturnType<typeof listarPiezas>>): MesVista[] {
+function mesesDe(filas: FilaConDia[], piezas: Awaited<ReturnType<typeof listarPiezas>>): MesVista[] {
   const meses: MesVista[] = [];
   filas.forEach((fila) => {
     const indiceFila = fila.indice;
@@ -401,6 +404,14 @@ export function filasConDia(filas: FilaIndexada[], piezasPorSemana: number, inic
   }));
 }
 
+// RN-47 y RN-61: las filas de los tramos aprobados con su N° y su día, para
+// la muestra y las piezas. Sin la frecuencia de publicación no se sabe el día:
+// queda la semana ("S3").
+function filasVista(filas: FilaIndexada[], piezasPorSemana: number | null, inicio: string | null): FilaConDia[] {
+  if (piezasPorSemana !== null) return filasConDia(filas, piezasPorSemana, inicio);
+  return filas.map((f) => ({ ...f, numero: numeroDeFila(f.indice), dia: `S${f.semana}` }));
+}
+
 // RN-65 y RN-66: un tramo por etapa con ranuras, guardado o por generar.
 function tramosVista(p: {
   ranuras: Ranura[];
@@ -457,9 +468,10 @@ export async function estadoPlan(proyectoId: string): Promise<EstadoPlan> {
   ]);
   const estados = estadosDe(guardados, tramos);
   const vigentes = vigentesDe(datos);
-  const filas = filasDelCalendario(tramos, true);
   const embudoGuardado = leerContenido("EMBUDO", guardados) as Embudo | null;
   const parametros = parametrosPlan(vigentes);
+  const inicio = leerFechaInicio(vigentes[CLAVE_FECHA_INICIO]);
+  const filas = filasVista(filasDelCalendario(tramos, true), parametros.publicacionesPorSemana, inicio);
   const puedeGenerarCalendario =
     faltantes("ESQUELETO", vigentes).length === 0 &&
     puedeGenerarCapa({ capa: "ESQUELETO", entrevistaCompleta: completa, estados });
@@ -471,7 +483,7 @@ export async function estadoPlan(proyectoId: string): Promise<EstadoPlan> {
     tramos: tramosVista({
       ranuras: grillaDe(embudoGuardado, parametros),
       piezasPorSemana: parametros.publicacionesPorSemana,
-      inicio: leerFechaInicio(vigentes[CLAVE_FECHA_INICIO]),
+      inicio,
       tramos,
       embudo: embudoGuardado,
       personas: leerContenido("PERSONAS", guardados) as Personas | null,
@@ -818,6 +830,11 @@ async function ejecutarMuestra(
       ...validarMuestra(
         muestra.piezas.map((p) => p.fila - 1),
         combinaciones,
+      ),
+      // RN-51: el tipo de cada pieza es el de su fila.
+      ...problemasTipo(
+        muestra.piezas.map((p) => ({ indiceFila: p.fila - 1, tipo: p.formato.tipo })),
+        new Map(filas.map((f) => [f.indice, f.tipo])),
       ),
       ...frasesProhibidasEnPiezas(muestra.piezas, vozTonoMarca.prohibido),
     ];

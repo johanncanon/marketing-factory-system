@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { chequearEstructura, estadoTrasChequeo, piezasPorRevisar, resultadoChequeo } from "./chequeo";
 
+// RN-51: la pieza no trae idea central.
 const base = {
-  ideaCentral: "Tostamos cada martes",
   gancho: "¿Tu café sabe a quemado?",
   cuerpo: "Cuerpo",
   cta: "Escríbenos",
@@ -32,6 +32,10 @@ describe("chequearEstructura", () => {
         formato: { tipo: "VIDEO", escenas: [{ seVe: "La fila", seDice: "¿Otra vez tarde?" }], duracionSegundos: 30 },
       }),
     ).toEqual([]);
+  });
+
+  it("RN-51: no revisa una idea central: la pieza ya no la trae", () => {
+    expect(chequearEstructura(base).some((x) => x.includes("idea central"))).toBe(false);
   });
 
   it("RN-51: una pieza sin hashtags es válida (hay canales que no los usan)", () => {

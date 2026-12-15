@@ -3,8 +3,8 @@ import type { EstadoPieza } from "./piezas";
 // Reglas del chequeo y la reescritura de piezas (rebanada 5, RN-51 a RN-53)
 // como funciones puras.
 
+// RN-51: sin idea central; el tema ya está en la fila.
 type PiezaMinima = {
-  ideaCentral: string;
   gancho: string;
   cuerpo: string;
   cta: string;
@@ -26,7 +26,6 @@ const camposPorTipo: Record<string, string[]> = {
 };
 
 const partesComunes = [
-  ["ideaCentral", "La idea central"],
   ["gancho", "El gancho"],
   ["cuerpo", "El cuerpo"],
   ["cta", "El CTA"],

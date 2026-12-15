@@ -109,7 +109,8 @@ const fila = (semana: number, formato: string) => ({
   escena: "En época de exámenes, en la mesa del fondo",
   canal: "Instagram",
   formato,
-  tipo: formato === "Reel" ? "VIDEO" : "CARRUSEL",
+  // RN-51: el tipo lo decide la fila; las piezas simuladas son de TEXTO.
+  tipo: "TEXTO",
   intencion: "EDUCAR",
   formula: "PAS",
   tema: `Tema de la semana ${semana}`,
@@ -129,7 +130,6 @@ const tramoAprobado = (filas: object[]): TramoGuardado => ({
 });
 
 const pieza = (gancho: string) => ({
-  ideaCentral: "Idea",
   gancho,
   cuerpo: "Cuerpo",
   cta: "Síguenos",
@@ -209,6 +209,52 @@ describe("redactarMes", () => {
       { indiceFila: 1, mes: 1, contenido: pieza("Gancho 2"), origen: ["estrategia.tonoMarca"] },
       { indiceFila: 2, mes: 1, contenido: pieza("Gancho 3"), origen: ["estrategia.tonoMarca"] },
     ]);
+  });
+
+  it("RN-55: la tarjeta de voz va en la parte estable y cada fila trae el tono de su buyer persona", async () => {
+    simulado.respuesta = { valor: loteDe([1, 2, 3]) };
+    await (await redactarMes(P, 1)).resultado;
+    const llamada = simulado.llamadas[0] as LlamadaSimulada;
+    expect(llamada.sistema.estable).toContain(
+      "Tarjeta de voz de la marca:\n" +
+        "Personalidad: es Experta, no Académica; es Cercana, no Confianzuda; es Sobria, no Fría.\n" +
+        "Persona gramatical: nosotros.\n" +
+        "Trato: tú.\n" +
+        "Ritmo: Frases cortas y párrafos de dos líneas.\n" +
+        'Prohibido: "soluciones a la medida"; "se lo explico sencillo".',
+    );
+    expect(llamada.mensajes[0].texto).toContain("Tono: Más directo");
+    expect(llamada.sistema.estable).toContain("La voz y el tono de la marca se aplican a todo lo que lee o escucha el público");
+  });
+
+  it("RN-55: sin el trato de la entrevista, la tarjeta dice sin dato", async () => {
+    simulado.datos = simulado.datos.filter((d) => d.clave !== "estrategia.tratoMarca");
+    simulado.respuesta = { valor: loteDe([1, 2, 3]) };
+    await (await redactarMes(P, 1)).resultado;
+    expect((simulado.llamadas[0] as LlamadaSimulada).sistema.estable).toContain("Trato: sin dato.");
+  });
+
+  it("RN-50 y RN-67: cada fila trae su tipo, su intención y su fórmula; la muestra es referencia de voz y de largo, no de estructura", async () => {
+    simulado.respuesta = { valor: loteDe([1, 2, 3]) };
+    await (await redactarMes(P, 1)).resultado;
+    const llamada = simulado.llamadas[0] as LlamadaSimulada;
+    expect(llamada.mensajes[0].texto).toContain("  Tipo: TEXTO");
+    expect(llamada.mensajes[0].texto).toContain(
+      "  Intención: Educar (racional: ayuda a entender o resolver algo; sirve aunque nunca compre)",
+    );
+    expect(llamada.mensajes[0].texto).toContain("  Fórmula: PAS (problema → agitación → solución)");
+    expect(llamada.sistema.estable).toContain("No es un modelo de estructura: la estructura la da la fórmula de la fila.");
+    expect(llamada.sistema.estable).not.toContain("imita su tono, su largo, su estructura");
+    expect(llamada.sistema.estable).not.toContain("ideaCentral");
+  });
+
+  it("RN-51: un lote con una pieza de otro tipo que su fila no se guarda", async () => {
+    const lote = loteDe([1, 2, 3]);
+    lote.piezas[0] = { ...lote.piezas[0], formato: { tipo: "CARRUSEL", diapositivas: ["Uno"] } as never };
+    simulado.respuesta = { valor: lote };
+    const g = await redactarMes(P, 1);
+    await expect(g.resultado).rejects.toThrow("La pieza de la fila 1 es de tipo CARRUSEL, pero su fila pide TEXTO.");
+    expect(simulado.lotes).toHaveLength(0);
   });
 
   it("RN-50: el mes 2 pide solo sus filas y recibe los ganchos ya usados", async () => {

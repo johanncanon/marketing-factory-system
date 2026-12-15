@@ -1,9 +1,10 @@
 import "server-only";
 import { etapasRace } from "@/src/config/etapas-race";
-import type { EtapaRace } from "@/src/dominio/tipos";
+import { formulas, intenciones } from "@/src/config/intencion";
+import type { EtapaRace, Formula, Intencion } from "@/src/dominio/tipos";
 import type { QueSeBusca } from "../esquemas/plan-embudo";
 import type { Ficha } from "../esquemas/plan-ficha";
-import type { VozTonoMarca } from "../esquemas/plan-pieza";
+import type { TipoFormato, VozTonoMarca } from "../esquemas/plan-pieza";
 import type { Personas } from "../esquemas/plan-personas";
 
 // Piezas comunes de los prompts de la Fase 2 (rebanada 4).
@@ -133,57 +134,103 @@ export type FilaPedido = {
   escena: string;
   canal: string;
   formato: string;
+  // RN-47, RN-51 y RN-67: el tipo, la intención y la fórmula los decide la fila.
+  tipo: TipoFormato;
+  intencion: Intencion;
+  formula: Formula;
   tema: string;
   objetivo: string;
   llamadoAccion: string;
 };
 
+const encabezadoFila = (f: FilaPedido) =>
+  `Fila ${f.numero} · semana ${f.semana} · ${f.etapa} · pilar: ${f.pilar} · buyer persona: ${f.persona} · ` +
+  `${f.canal} / ${f.formato}`;
+
+// La fila como la recibe el chequeo (plan.chequeo).
 export function filaComoTexto(f: FilaPedido): string {
   return (
-    `Fila ${f.numero} · semana ${f.semana} · ${f.etapa} · pilar: ${f.pilar} · buyer persona: ${f.persona} · ` +
-    `${f.canal} / ${f.formato}\n  Dolor: ${f.dolor}\n  Escena: ${f.escena}\n  Tema: ${f.tema}\n` +
+    `${encabezadoFila(f)}\n  Dolor: ${f.dolor}\n  Escena: ${f.escena}\n  Tema: ${f.tema}\n` +
     `  Objetivo: ${f.objetivo}\n  Llamado a la acción: ${f.llamadoAccion}`
   );
 }
 
-// RN-51, RN-55 y RN-63: reglas de redacción comunes a la muestra y a los
-// lotes. Rebanada 9: el cuerpo parte del dolor de la fila, y cada campo se
-// publica tal cual o alimenta una herramienta, con los largos de RN-63.
+// RN-50, RN-51 y RN-67: la fila como orden de trabajo de quien redacta
+// (plan.piezas, plan.muestras y plan.reescritura): el brief, el tipo, y la
+// intención y la fórmula con su definición. RN-55: con `tono`, el ajuste de la
+// voz para la buyer persona de la fila.
+export function filaRedactorComoTexto(f: FilaPedido, tono?: string): string {
+  const intencion = intenciones[f.intencion];
+  const formula = formulas[f.formula];
+  return [
+    encabezadoFila(f),
+    `  Tipo: ${f.tipo}`,
+    `  Intención: ${intencion.nombre} (${intencion.lado}: ${intencion.definicion})`,
+    `  Fórmula: ${formula.nombre} (${formula.pasos})`,
+    `  Dolor: ${f.dolor}`,
+    `  Escena: ${f.escena}`,
+    `  Tema: ${f.tema}`,
+    `  Objetivo: ${f.objetivo}`,
+    `  Llamado a la acción: ${f.llamadoAccion}`,
+    ...(tono ? [`  Tono: ${tono}`] : []),
+  ].join("\n");
+}
+
+// RN-50, RN-51 y RN-63: reglas de redacción comunes a la muestra, los lotes
+// y la reescritura. La fórmula de la fila ordena la pieza entera: el gancho es
+// su primer paso y el cuerpo continúa con los demás, sin repetir el gancho.
+// Cada campo se publica tal cual o alimenta una herramienta, con los largos de
+// RN-63. El tono va aparte: reglasVozMarca (muestra y lotes) o
+// reglasTonoEntrevista (reescritura), según RN-55.
 export const reglasRedaccion = `## Partes de cada pieza
-- ideaCentral: lo que la pieza afirma o enseña, en una frase. Sale del tema de la fila.
-- gancho: la primera línea, hasta 140 caracteres (lo que se ve antes de "ver más"). Nombra el dolor de la fila tal como lo vive quien lee, en su escena. Nada de "¿Sabías que…?" ni frases que sirvan para cualquier negocio.
-- cuerpo: el texto que se publica, en este orden:
-  1. nombra el dolor como lo vive quien lee;
-  2. reconoce la escena de la fila;
-  3. da algo útil que le sirve aunque nunca contrate (un criterio, un paso, una señal de alerta);
-  4. solo si la etapa lo pide, conecta con el negocio y lleva al llamado a la acción.
-  Usa el lenguaje de la buyer persona: sus palabras, sus objeciones y lo que el dueño dijo de sus clientes.
-- cta: el llamado a la acción de la fila, escrito tal como se publica.
+La fórmula de la fila ordena la pieza entera, del gancho al llamado a la acción:
+- gancho: la primera línea, hasta 140 caracteres (lo que se ve antes de "ver más"). Es el primer paso de la fórmula (el problema en PAS, el antes en BAB, la atención en AIDA, la característica en FAB), dicho para quien lee, desde el dolor y la escena de la fila. Nada de "¿Sabías que…?" ni frases que sirvan para cualquier negocio.
+- cuerpo: el texto que se publica. Continúa donde termina el gancho y sigue con los demás pasos de la fórmula, en orden. No repite la idea ni la primera frase del gancho. La intención de la fila dice qué busca provocar en quien lee. Usa el lenguaje de la buyer persona: sus palabras, sus objeciones y lo que el dueño dijo de sus clientes.
+- cta: el llamado a la acción de la fila, escrito tal como se publica. Cierra la fórmula y solo ofrece lo que la ficha dice que hace el negocio.
 - hashtags: de 3 a 5, relevantes, en redes que los usan. Ninguno en blog, correo ni página.
 
 ## Cada campo se publica tal cual
 Cada campo se publica tal cual o alimenta una herramienta (Canva, un generador de imágenes). Ninguno es una instrucción para una persona ni una indicación de montaje: nada de "Izquierda: …", "Explique…" ni "Aquí va…". Escribe para quien lee, no para quien diseña.
 
 ## Tipo de formato
-Ubica el formato de la fila en uno de estos tipos y llena sus campos con los largos indicados (en palabras, salvo donde dice caracteres):
-- CARRUSEL (carrusel, slides): de 5 a 10 diapositivas, una idea por diapositiva, hasta 25 palabras cada una. La primera nombra el dolor. Cuerpo de 30 a 80.
-- VIDEO (reel, video, historia en video, TikTok): de 20 a 60 segundos. Cada escena trae lo que se ve (hasta 12 palabras) y lo que se dice (a unas 2,5 palabras por segundo: 30 segundos son unas 75 palabras en total). La primera escena nombra el dolor. Cuerpo de 30 a 80.
-- IMAGEN (post con imagen, infografía, historia fija): titular sobre la imagen (hasta 8), apoyo (hasta 15) y descripción visual de 2 o 3 frases y hasta 40 palabras: qué se ve, la composición y el estilo, para que Canva o un generador de imágenes la entiendan sin contexto (en un diagrama: las cajas, las flechas y el elemento resaltado). Sin texto extra dentro de la imagen. Cuerpo de 80 a 150.
-- TEXTO (publicación solo de texto, mensaje): solo las partes comunes. Cuerpo de 150 a 300.
-- CORREO (correo, newsletter): asunto (hasta 50 caracteres) y preencabezado (de 40 a 90 caracteres). Cuerpo de 120 a 250.
-- BLOG (artículo, blog): título (hasta 60 caracteres), meta descripción (hasta 155 caracteres), palabras clave y 4 subtítulos. El cuerpo es el borrador completo, de 700 a 900 palabras, escrito con la voz de la marca: introducción, las 4 secciones de 1 a 2 párrafos (cada subtítulo en su propia línea, escrito igual que en la lista) y cierre. No es un brief.
-- PAGINA (página web, landing): titular (hasta 10), subtítulo (hasta 25) y de 3 a 5 títulos de sección. El cuerpo trae el texto final de cada sección, de 40 a 120 palabras, con su título en su propia línea, escrito igual que en la lista.
-
-## Tono (RN-55)
-Parte del tono y del trato (tú o usted) de la marca, tal como los dio el dueño en la entrevista. Ajústalo al tono de la buyer persona de la fila, sin perder la voz de la marca. Respeta lo que el dueño dijo que hay que evitar.
+El tipo viene en la fila: escribe ese mismo tipo en formato.tipo y llena sus campos con los largos indicados (en palabras, salvo donde dice caracteres):
+- CARRUSEL: de 5 a 10 diapositivas, una idea por diapositiva, hasta 25 palabras cada una. La primera es el primer paso de la fórmula. Cuerpo de 30 a 80.
+- VIDEO: de 20 a 60 segundos. Cada escena trae lo que se ve (hasta 12 palabras) y lo que se dice (a unas 2,5 palabras por segundo: 30 segundos son unas 75 palabras en total). La primera escena es el primer paso de la fórmula. Cuerpo de 30 a 80.
+- IMAGEN: titular sobre la imagen (hasta 8), apoyo (hasta 15) y descripción visual de 2 o 3 frases y hasta 40 palabras: qué se ve, la composición y el estilo, para que Canva o un generador de imágenes la entiendan sin contexto (en un diagrama: las cajas, las flechas y el elemento resaltado). Sin texto extra dentro de la imagen. Cuerpo de 80 a 150.
+- TEXTO: solo las partes comunes. Cuerpo de 150 a 300.
+- CORREO: asunto (hasta 50 caracteres) y preencabezado (de 40 a 90 caracteres). Cuerpo de 120 a 250.
+- BLOG: título (hasta 60 caracteres), meta descripción (hasta 155 caracteres), palabras clave y 4 subtítulos. El cuerpo es el borrador completo, de 700 a 900 palabras, escrito con la voz de la marca: introducción, las 4 secciones de 1 a 2 párrafos (cada subtítulo en su propia línea, escrito igual que en la lista) y cierre. No es un brief.
+- PAGINA: titular (hasta 10), subtítulo (hasta 25) y de 3 a 5 títulos de sección. El cuerpo trae el texto final de cada sección, de 40 a 120 palabras, con su título en su propia línea, escrito igual que en la lista.
 
 ## Lo que no puedes hacer
 - Inventar cifras, precios, promociones, testimonios, clientes, premios ni resultados que no estén en la información del sistema.
 - Prometer algo que el negocio no ofrece.`;
 
-// RN-49 y RN-55: la voz y tono de marca como texto, para la llamada que
-// escribe las piezas de la muestra (y, desde las rebanadas 10 y 11, para el
-// redactor y el revisor).
+// RN-55: a qué se aplican la voz y el tono de la marca (muestra y lotes).
+export const reglasVozMarca = `## A qué se aplican la voz y el tono
+- La voz y el tono de la marca se aplican a todo lo que lee o escucha el público: gancho, cuerpo, CTA, titular, apoyo, diapositivas, lo que se dice en un video, título, asunto, preencabezado, subtítulo y meta descripción.
+- No se aplican a lo que es para una herramienta: la descripción visual, lo que se ve en un video y las palabras clave. Esos van neutros y precisos.`;
+
+// RN-55: la reescritura todavía usa el tono y el trato de la entrevista.
+export const reglasTonoEntrevista = `## Tono (RN-55)
+Parte del tono y del trato (tú o usted) de la marca, tal como los dio el dueño en la entrevista. Ajústalo al tono de la buyer persona de la fila, sin perder la voz de la marca. Respeta lo que el dueño dijo que hay que evitar.`;
+
+// RN-55: la tarjeta de voz del redactor (plan.piezas). La arma el código con
+// la voz y tono de marca aprobada del proyecto y el trato con sus clientes
+// (estrategia.tratoMarca). Es igual en todas las piezas del proyecto.
+export function tarjetaVoz(v: VozTonoMarca, trato: string | null): string {
+  const tratos: Record<string, string> = { TU: "tú", USTED: "usted" };
+  return [
+    `Personalidad: ${v.personalidad.map((p) => `es ${p.es}, no ${p.noEs}`).join("; ")}.`,
+    `Persona gramatical: ${v.personaGramatical.valor === "YO" ? "yo" : "nosotros"}.`,
+    `Trato: ${trato === null ? "sin dato" : (tratos[trato] ?? trato)}.`,
+    `Ritmo: ${v.ritmo.texto.trim().replace(/\.$/, "")}.`,
+    `Prohibido: ${v.prohibido.map((f) => `"${f}"`).join("; ")}.`,
+  ].join("\n");
+}
+
+// RN-49 y RN-55: la voz y tono de marca completa como texto, para la llamada
+// que escribe las piezas de la muestra.
 export function vozTonoMarcaComoTexto(v: VozTonoMarca): string {
   const ejes = [
     ["formal (1) a casual (5)", v.ejesTono.formalCasual],

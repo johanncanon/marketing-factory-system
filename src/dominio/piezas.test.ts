@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
+  camposPieza,
   combinacionesMuestra,
   filasPorRedactar,
   frasesProhibidasEnPiezas,
   mesDeSemana,
   mesesDelPlan,
+  gruposPieza,
+  problemasTipo,
   problemasVozTonoMarca,
+  textoPublicacion,
   puedeRedactar,
   validarLote,
   validarMuestra,
@@ -199,7 +203,6 @@ describe("problemasVozTonoMarca", () => {
 describe("frasesProhibidasEnPiezas", () => {
   const pieza = (filaNumero: number, cuerpo: string, formato: object = { tipo: "TEXTO" }) => ({
     fila: filaNumero,
-    ideaCentral: "Idea",
     gancho: "Gancho",
     cuerpo,
     cta: "Escríbanos",
@@ -224,5 +227,112 @@ describe("frasesProhibidasEnPiezas", () => {
 
   it("RN-49: no confunde una palabra prohibida con otra que la contiene", () => {
     expect(frasesProhibidasEnPiezas([pieza(2, "Hablemos de liderazgo")], ["líder"])).toEqual([]);
+  });
+});
+
+describe("problemasTipo", () => {
+  const tipos = new Map([
+    [0, "CARRUSEL"],
+    [1, "VIDEO"],
+  ]);
+
+  it("RN-51: sin problemas cuando cada pieza trae el tipo de su fila", () => {
+    expect(problemasTipo([{ indiceFila: 0, tipo: "CARRUSEL" }, { indiceFila: 1, tipo: "VIDEO" }], tipos)).toEqual([]);
+  });
+
+  it("RN-51: una fila que no está en el calendario no se revisa aquí (la revisan validarMuestra y validarLote)", () => {
+    expect(problemasTipo([{ indiceFila: 7, tipo: "TEXTO" }], tipos)).toEqual([]);
+  });
+
+  it("RN-51: rechaza una pieza con un tipo distinto al de su fila", () => {
+    expect(problemasTipo([{ indiceFila: 1, tipo: "IMAGEN" }], tipos)).toEqual([
+      "La pieza de la fila 2 es de tipo IMAGEN, pero su fila pide VIDEO.",
+    ]);
+  });
+});
+
+describe("camposPieza", () => {
+  const comun = { gancho: "G", cuerpo: "C", cta: "A", hashtags: ["#uno", "#dos"] };
+  const vacios = {
+    titular: "",
+    apoyo: "",
+    descripcionVisual: "",
+    diapositivasEscenas: "",
+    duracion: "",
+    tituloAsunto: "",
+    metaSubtitulo: "",
+    palabrasClave: "",
+  };
+
+  it("RN-61: tres grupos con sus campos en el orden de las hojas Piezas y Muestra", () => {
+    expect(gruposPieza.map((g) => [g.titulo, g.campos.map((c) => c.titulo)])).toEqual([
+      ["Texto para publicar", ["Gancho", "Cuerpo", "CTA", "Hashtags"]],
+      ["Para el diseño", ["Titular", "Apoyo", "Descripción visual", "Diapositivas o escenas", "Duración (s)"]],
+      ["Blog, correo o página", ["Título o asunto", "Meta descripción, preencabezado o subtítulo", "Palabras clave"]],
+    ]);
+  });
+
+  it("RN-61: TEXTO llena solo el texto para publicar; lo que no aplica queda vacío", () => {
+    expect(camposPieza({ ...comun, formato: { tipo: "TEXTO" } })).toEqual({
+      gancho: "G",
+      cuerpo: "C",
+      cta: "A",
+      hashtags: "#uno #dos",
+      ...vacios,
+    });
+  });
+
+  it("RN-61: IMAGEN, CARRUSEL y VIDEO van en Para el diseño", () => {
+    expect(
+      camposPieza({ ...comun, formato: { tipo: "IMAGEN", titular: "T", apoyo: "Ap", descripcionVisual: "Una taza." } }),
+    ).toMatchObject({ titular: "T", apoyo: "Ap", descripcionVisual: "Una taza.", tituloAsunto: "" });
+    expect(camposPieza({ ...comun, formato: { tipo: "CARRUSEL", diapositivas: ["Uno", "Dos"] } })).toMatchObject({
+      diapositivasEscenas: "1. Uno\n2. Dos",
+    });
+    expect(
+      camposPieza({
+        ...comun,
+        formato: { tipo: "VIDEO", escenas: [{ seVe: "La fila", seDice: "¿Otra vez?" }], duracionSegundos: 30 },
+      }),
+    ).toMatchObject({ diapositivasEscenas: "1. Se ve: La fila\nSe dice: ¿Otra vez?", duracion: 30 });
+  });
+
+  it("RN-61: CORREO, BLOG y PAGINA van en Blog, correo o página; el titular de la página es su título", () => {
+    expect(camposPieza({ ...comun, formato: { tipo: "CORREO", asunto: "As", preencabezado: "Pre" } })).toMatchObject({
+      tituloAsunto: "As",
+      metaSubtitulo: "Pre",
+    });
+    expect(
+      camposPieza({
+        ...comun,
+        formato: { tipo: "BLOG", titulo: "Ti", metaDescripcion: "Meta", palabrasClave: ["café", "tueste"], subtitulos: ["S"] },
+      }),
+    ).toMatchObject({ tituloAsunto: "Ti", metaSubtitulo: "Meta", palabrasClave: "café, tueste", diapositivasEscenas: "" });
+    expect(
+      camposPieza({ ...comun, formato: { tipo: "PAGINA", titular: "Tit", subtitulo: "Sub", secciones: ["Uno"] } }),
+    ).toMatchObject({ titular: "", tituloAsunto: "Tit", metaSubtitulo: "Sub" });
+  });
+
+  it("RN-61: una pieza a medias (en streaming) da sus campos sin fallar", () => {
+    expect(camposPieza({ gancho: "G", formato: { tipo: "VIDEO", escenas: [{ seVe: "La fila" }, undefined] } })).toMatchObject({
+      gancho: "G",
+      cuerpo: "",
+      diapositivasEscenas: "1. Se ve: La fila",
+      duracion: "",
+    });
+    expect(camposPieza({})).toEqual({ gancho: "", cuerpo: "", cta: "", hashtags: "", ...vacios });
+  });
+});
+
+describe("textoPublicacion", () => {
+  it("RN-61: une gancho, cuerpo, CTA y hashtags, en ese orden, con una línea en blanco entre ellos", () => {
+    expect(textoPublicacion({ gancho: "G", cuerpo: "Uno\n\nDos", cta: "A", hashtags: "#uno #dos" })).toBe(
+      "G\n\nUno\n\nDos\n\nA\n\n#uno #dos",
+    );
+  });
+
+  it("RN-61: los campos vacíos no dejan líneas de más", () => {
+    expect(textoPublicacion({ gancho: "G", cuerpo: "C", cta: " ", hashtags: "" })).toBe("G\n\nC");
+    expect(textoPublicacion({ gancho: "", cuerpo: "", cta: "", hashtags: "" })).toBe("");
   });
 });

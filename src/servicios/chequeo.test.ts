@@ -111,7 +111,8 @@ const fila = (semana: number) => ({
   escena: "En época de exámenes, en la mesa del fondo",
   canal: "Instagram",
   formato: "Reel",
-  tipo: "VIDEO",
+  // RN-51: el tipo lo decide la fila; las piezas simuladas son de TEXTO.
+  tipo: "TEXTO",
   intencion: "EDUCAR",
   formula: "PAS",
   tema: `Tema ${semana}`,
@@ -130,7 +131,6 @@ const tramoAprobado = (filas: object[]): TramoGuardado => ({
 });
 
 const pieza = (gancho: string) => ({
-  ideaCentral: "Idea",
   gancho,
   cuerpo: "Cuerpo",
   cta: "Síguenos",
@@ -232,6 +232,10 @@ describe("revisarMes", () => {
     expect(reescritura.mensajes[0].texto).toContain("No corresponde a su etapa.");
     expect(reescritura.sistema.variable).toContain("- Gancho 2");
     expect(reescritura.sistema.variable).toContain("- Gancho de muestra");
+    // RN-50 y RN-55: escribe con la fórmula de la fila y el tono de la entrevista.
+    expect(reescritura.mensajes[0].texto).toContain("  Fórmula: PAS (problema → agitación → solución)");
+    expect(reescritura.sistema.estable).toContain("tal como los dio el dueño en la entrevista");
+    expect(reescritura.sistema.estable).toContain("no de estructura: la estructura la da la fórmula de la fila");
   });
 
   it("RN-53: si vuelve a fallar tras la reescritura, queda en REVISION_HUMANA", async () => {
@@ -263,6 +267,16 @@ describe("revisarMes", () => {
     await revisarMes(P, 1);
     expect(simulado.cambios[0]).toMatchObject({ estado: "REVISION_HUMANA" });
     expect(simulado.chequeos[1].problemas[0]).toContain("no está en el paquete");
+  });
+
+  it("RN-51: una reescritura de otro tipo que su fila deja la pieza en REVISION_HUMANA", async () => {
+    simulado.respuestas = {
+      "plan.chequeo": [MAL],
+      "plan.reescritura": [{ ...REESCRITA, formato: { tipo: "CARRUSEL", diapositivas: ["Uno"] } }],
+    };
+    await revisarMes(P, 1);
+    expect(simulado.cambios[0]).toMatchObject({ estado: "REVISION_HUMANA", intentosReescritura: 1 });
+    expect(simulado.chequeos[1].problemas[0]).toContain("es de tipo CARRUSEL, pero su fila pide TEXTO");
   });
 
   it("RN-52: si el chequeo llega cortado, la pieza sigue REDACTADA y no se guarda nada", async () => {

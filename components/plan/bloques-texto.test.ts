@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bloquesDeTexto, frasesDeTexto, partesConCitas } from "./bloques-texto";
+import { bloquesDeTexto, formaDelTexto, frasesDeTexto, partesConCitas, type BloqueForma } from "./bloques-texto";
 
 // Rebanada 7: textos reales de Software Factory (fila 33 y muestra fila 53).
 const fila33 =
@@ -104,5 +104,73 @@ describe("frasesDeTexto", () => {
 
   it("rebanada 8: un texto vacío no da frases", () => {
     expect(frasesDeTexto("   ")).toEqual([]);
+  });
+});
+
+describe("formaDelTexto", () => {
+  const lineas = (texto: string, titulos: string[] = []) =>
+    texto.split("\n").map((t) => ({ texto: t, esTitulo: titulos.includes(t) }));
+  // Todos los caracteres visibles de los bloques, en orden.
+  const caracteres = (bloques: BloqueForma[]) =>
+    bloques
+      .map((b) =>
+        b.tipo === "titulo"
+          ? b.texto
+          : b.tipo === "parrafo"
+            ? b.lineas.join("")
+            : b.items.map((i) => i.marcador + i.texto + i.continuacion.join("")).join(""),
+      )
+      .join("")
+      .replace(/\s/g, "");
+
+  // Texto real de Software Factory (pieza N° 1).
+  const cuerpo =
+    "Esperar parece normal.\n\nEn el diagrama dibujé cuatro señales que suelen aparecer juntas:\n1. Se pone lento.\n2. Un cambio rompe algo.\n\nRevise las señales con calma.";
+
+  it("RN-61: la lista lleva sus marcadores tal cual y la frase que termina en dos puntos es su entrada", () => {
+    expect(formaDelTexto(lineas(cuerpo))).toEqual([
+      { tipo: "parrafo", lineas: ["Esperar parece normal."], entrada: false },
+      { tipo: "parrafo", lineas: ["En el diagrama dibujé cuatro señales que suelen aparecer juntas:"], entrada: true },
+      {
+        tipo: "lista",
+        ordenada: true,
+        items: [
+          { marcador: "1.", texto: "Se pone lento.", continuacion: [] },
+          { marcador: "2.", texto: "Un cambio rompe algo.", continuacion: [] },
+        ],
+      },
+      { tipo: "parrafo", lineas: ["Revise las señales con calma."], entrada: false },
+    ]);
+  });
+
+  it("RN-61: en un video, lo que se dice es la continuación de su escena", () => {
+    expect(formaDelTexto(lineas("1. Se ve: La fila\nSe dice: ¿Otra vez?\n2. Se ve: La taza"))).toEqual([
+      {
+        tipo: "lista",
+        ordenada: true,
+        items: [
+          { marcador: "1.", texto: "Se ve: La fila", continuacion: ["Se dice: ¿Otra vez?"] },
+          { marcador: "2.", texto: "Se ve: La taza", continuacion: [] },
+        ],
+      },
+    ]);
+  });
+
+  it("RN-61: los títulos de un blog van solos y una viñeta hace una lista sin orden", () => {
+    const bloques = formaDelTexto(lineas("Intro\n## Por qué falla\n- Uno\n• Dos", ["## Por qué falla"]));
+    expect(bloques.map((b) => b.tipo)).toEqual(["parrafo", "titulo", "lista"]);
+    expect(bloques[2]).toMatchObject({ ordenada: false, items: [{ marcador: "-" }, { marcador: "•" }] });
+  });
+
+  it("RN-61: un texto sin estructura queda en un párrafo, con sus saltos de línea", () => {
+    expect(formaDelTexto(lineas("Una línea\notra línea"))).toEqual([
+      { tipo: "parrafo", lineas: ["Una línea", "otra línea"], entrada: false },
+    ]);
+    expect(formaDelTexto(lineas(""))).toEqual([]);
+  });
+
+  it("RN-61: no se pierde ningún carácter del texto", () => {
+    const texto = `${cuerpo}\n\n## Título\n3) Tres\nsigue\n- viñeta`;
+    expect(caracteres(formaDelTexto(lineas(texto, ["## Título"])))).toBe(texto.replace(/\s/g, ""));
   });
 });

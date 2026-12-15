@@ -22,14 +22,13 @@ import {
 } from "@/src/dominio/excel";
 import { fasesSostac } from "@/src/dominio/fases";
 import { parametrosPlan } from "@/src/dominio/plan";
-import { armarLibro, type MuestraExcel, type PiezaExcel } from "@/src/excel/libro";
+import { armarLibro, type FilaExcel, type MuestraExcel, type PiezaExcel } from "@/src/excel/libro";
 import { esquemaEmbudo } from "@/src/ia/esquemas/plan-embudo";
-import type { FilaIndexada } from "@/src/ia/esquemas/plan-esqueleto";
 import type { EtapaRace } from "@/src/dominio/tipos";
 import { esquemaFicha } from "@/src/ia/esquemas/plan-ficha";
 import { esquemaPersonas } from "@/src/ia/esquemas/plan-personas";
 import { esquemaMuestra, esquemaPieza } from "@/src/ia/esquemas/plan-pieza";
-import { aprobada, esquemaOrigen, estadosDe, filasConDia, filasDelCalendario, vigentesDe } from "./plan";
+import { aprobada, estadosDe, filasConDia, filasDelCalendario, vigentesDe } from "./plan";
 import type { EntregableGuardado } from "@/src/bd/entregables";
 import type { TramoGuardado } from "@/src/bd/tramos";
 
@@ -83,26 +82,14 @@ export async function opcionesExcel(proyectoId: string): Promise<OpcionesExcel> 
 
 // RN-61: todas las piezas vigentes, aunque no estén revisadas. RN-66: cada
 // pieza encuentra su fila por su índice fijo; regenerar un tramo desactualiza
-// las piezas de sus filas (RN-43).
-function piezasExcel(piezas: PiezaGuardada[], filas: Map<number, FilaIndexada>): PiezaExcel[] {
+// las piezas de sus filas (RN-43). El origen, el estado y el chequeo no van:
+// quedan en la app.
+function piezasExcel(piezas: PiezaGuardada[], filas: Map<number, FilaExcel>): PiezaExcel[] {
   return piezas.flatMap((p) => {
     const fila = filas.get(p.indiceFila);
     if (p.estado === "DESACTUALIZADA" || !fila) return [];
     const contenido = esquemaPieza.safeParse(p.contenido);
-    const origen = esquemaOrigen.safeParse(p.origen);
-    const problemas = p.ultimoChequeo ? esquemaOrigen.safeParse(p.ultimoChequeo.problemas) : null;
-    return [
-      {
-        numero: p.indiceFila + 1,
-        fila,
-        pieza: contenido.success ? contenido.data : null,
-        origen: origen.success ? origen.data : [],
-        estado: p.estado,
-        chequeo: p.ultimoChequeo
-          ? { aprobado: p.ultimoChequeo.aprobado, problemas: problemas?.success ? problemas.data : [] }
-          : null,
-      },
-    ];
+    return [{ fila, pieza: contenido.success ? contenido.data : null }];
   });
 }
 
@@ -138,22 +125,24 @@ export async function generarExcel(
   const hojas = hojasDe(modulos, estados.MUESTRA === "APROBADA");
   // RN-62 y RN-66: el calendario son las filas de los tramos aprobados.
   const aprobadas = filasDelCalendario(tramos, true);
-  const filas = new Map(aprobadas.map((f) => [f.indice, f]));
 
   const etapas = aprobada("EMBUDO", guardados, esquemaEmbudo).etapas;
-  // RN-47 y RN-62: cada fila con su N° y su día; con fecha, la fecha real de
-  // ese día. El día sale de cuántas piezas lleva la semana (accion.frecuencia).
+  // RN-47, RN-61 y RN-62: cada fila con su N° y su día (en el calendario, las
+  // piezas y la muestra); con fecha, la fecha real de ese día. El día sale de
+  // cuántas piezas lleva la semana (accion.frecuencia).
   const piezasPorSemana = parametrosPlan(vigentesDe(datos)).publicacionesPorSemana;
-  if (hojas.includes("CALENDARIO") && piezasPorSemana === null) {
+  const conFilas = hojas.some((h) => h === "CALENDARIO" || h === "PIEZAS" || h === "MUESTRA");
+  if (conFilas && piezasPorSemana === null) {
     throw new ErrorExcel("Falta la frecuencia de publicación de la entrevista para armar el calendario.");
   }
-  const calendario =
-    hojas.includes("CALENDARIO") && piezasPorSemana !== null ? filasConDia(aprobadas, piezasPorSemana, fecha) : [];
+  const conDia = conFilas && piezasPorSemana !== null ? filasConDia(aprobadas, piezasPorSemana, fecha) : [];
+  const filas = new Map(conDia.map((f) => [f.indice, f]));
+  const calendario = hojas.includes("CALENDARIO") ? conDia : [];
 
   const muestra: MuestraExcel[] = hojas.includes("MUESTRA")
     ? aprobada("MUESTRA", guardados, esquemaMuestra).piezas.flatMap(({ fila: numero, ...pieza }) => {
         const fila = filas.get(numero - 1);
-        return fila ? [{ numero, fila, pieza }] : [];
+        return fila ? [{ fila, pieza }] : [];
       })
     : [];
 

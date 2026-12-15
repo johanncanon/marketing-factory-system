@@ -1,43 +1,63 @@
-import {
-  FlagIcon,
-  HeartCrackIcon,
-  LayersIcon,
-  MapPinIcon,
-  TargetIcon,
-  UserRoundIcon,
-  type LucideIcon,
-} from "lucide-react";
+"use client";
+
+import { ChevronRightIcon } from "lucide-react";
+import type { ReactNode } from "react";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { formulas, intenciones, textoIntencion } from "@/src/config/intencion";
 import type { FilaCalendario } from "@/src/servicios/plan";
+import { FilaDato } from "./vista-pieza";
 
-// Rebanada 7: el porqué de la pieza, tomado de su fila del esqueleto (RN-47):
-// para quién, con qué pilar, de qué trata y qué busca. Va arriba de la pieza
-// abierta, antes del copy. Rebanada 9 (RN-47): también el dolor que ataca y
-// la escena en que la buyer persona lo vive.
+// Rebanada B (RN-61): el brief del redactor y la revisión de la pieza, solo
+// para el consultor, en un desplegable aparte que empieza cerrado. Se ve como
+// los grupos de la pieza (una banda y filas de título y valor), con una banda
+// gris neutra. Trae lo que no se publica: el dolor, la escena y el objetivo de
+// la fila (RN-47), su intención y su fórmula (RN-67) y, debajo (`children`,
+// filas FilaDato), el origen, el estado y el chequeo de la pieza.
 
-function Dato(p: { Icono: LucideIcon; titulo: string; valor: string }) {
+const mayuscula = (texto: string) => texto.charAt(0).toLocaleUpperCase("es") + texto.slice(1);
+
+// El nombre de la intención o la fórmula y, en la misma línea, su explicación
+// en gris.
+function ConExplicacion(p: { nombre: string; explicacion: string }) {
   return (
-    <div className="flex gap-3">
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-card text-muted-foreground">
-        <p.Icono aria-hidden className="size-4" />
-      </span>
-      <div className="flex min-w-0 flex-col gap-0.5">
-        <span className="text-sm font-semibold text-muted-foreground">{p.titulo}</span>
-        <span>{p.valor}</span>
-      </div>
-    </div>
+    <p>
+      <span className="font-medium">{p.nombre}</span>
+      <span className="text-sm text-muted-foreground"> · {p.explicacion}</span>
+    </p>
   );
 }
 
-export function BriefPieza(p: { fila: FilaCalendario }) {
+export function BriefPieza(p: { fila: FilaCalendario; children?: ReactNode }) {
   const { fila } = p;
   return (
-    <section aria-label="Brief del calendario" className="grid grid-cols-2 gap-x-8 gap-y-4 rounded-lg bg-muted/60 p-4">
-      <Dato Icono={UserRoundIcon} titulo="Para quién" valor={fila.persona} />
-      <Dato Icono={LayersIcon} titulo="Pilar" valor={fila.pilar} />
-      <Dato Icono={HeartCrackIcon} titulo="Dolor" valor={fila.dolor} />
-      <Dato Icono={MapPinIcon} titulo="Escena" valor={fila.escena} />
-      <Dato Icono={TargetIcon} titulo="Tema" valor={fila.tema} />
-      <Dato Icono={FlagIcon} titulo="Objetivo" valor={fila.objetivo} />
-    </section>
+    <Collapsible asChild>
+      <section aria-label="Brief y revisión" className="overflow-hidden rounded-lg border">
+        <CollapsibleTrigger className="group/brief flex min-h-10 w-full items-center gap-2 bg-muted px-4 py-1.5 text-left text-sm font-semibold outline-none hover:bg-secondary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset">
+          <ChevronRightIcon
+            aria-hidden
+            className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]/brief:rotate-90 motion-reduce:transition-none"
+          />
+          Brief y revisión
+          <span className="font-normal text-muted-foreground">(solo para el consultor)</span>
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <dl className="divide-y border-t font-light">
+            <FilaDato titulo="Dolor" densa>{fila.dolor}</FilaDato>
+            <FilaDato titulo="Escena" densa>{fila.escena}</FilaDato>
+            <FilaDato titulo="Objetivo" densa>{fila.objetivo}</FilaDato>
+            <FilaDato titulo="Intención" densa>
+              <ConExplicacion nombre={intenciones[fila.intencion].nombre} explicacion={textoIntencion(fila.intencion)} />
+            </FilaDato>
+            <FilaDato titulo="Fórmula" densa>
+              <ConExplicacion
+                nombre={formulas[fila.formula].nombre}
+                explicacion={`${mayuscula(formulas[fila.formula].pasos)}.`}
+              />
+            </FilaDato>
+            {p.children}
+          </dl>
+        </CollapsibleContent>
+      </section>
+    </Collapsible>
   );
 }

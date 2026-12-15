@@ -601,6 +601,8 @@ describe("tramos del calendario (RN-66)", () => {
     ]);
     expect(estado.capas.find((c) => c.capa === "ESQUELETO")?.estado).toBe("APROBADA");
     expect(estado.filas.map((f) => f.indice)).toEqual([0]);
+    // RN-61: las filas de la muestra y las piezas traen su N° y su día.
+    expect(estado.filas.map((f) => [f.numero, f.dia])).toEqual([[1, "S1 · Mar"]]);
     await expect(aprobarTramo(P, "ALCANCE")).rejects.toThrow("Solo se aprueba un tramo en borrador");
   });
 
@@ -670,14 +672,14 @@ const ESQUELETO_MIXTO = {
     filaCanal(5, "Instagram", "Carrusel"),
   ],
 };
+// RN-51: el tipo de la pieza es el de su fila (VIDEO en estas filas).
 const piezaMuestra = (filaNumero: number, gancho: string) => ({
   fila: filaNumero,
-  ideaCentral: "El café se tuesta cada martes",
   gancho,
   cuerpo: "Cuerpo",
   cta: "Síguenos",
   hashtags: ["#cafe"],
-  formato: { tipo: "TEXTO" as const },
+  formato: { tipo: "VIDEO" as const, escenas: [{ seVe: "La taza", seDice: "Recién tostado" }], duracionSegundos: 30 },
 });
 
 describe("muestra (capa 5)", () => {
@@ -705,7 +707,7 @@ describe("muestra (capa 5)", () => {
     type Llamada = { tarea: string; versionPrompt: string; sistema: { variable: string }; mensajes: { texto: string }[] };
     const [voz, piezas] = simulado.llamadas as Llamada[];
     expect(simulado.llamadas).toHaveLength(2);
-    expect([voz.versionPrompt, piezas.versionPrompt]).toEqual(["plan.vozTonoMarca@1", "plan.muestras@5"]);
+    expect([voz.versionPrompt, piezas.versionPrompt]).toEqual(["plan.vozTonoMarca@1", "plan.muestras@6"]);
     expect(voz.sistema.variable).toContain('Cita del dueño: "hablamos como amigos"');
     expect(piezas.sistema.variable).toContain("Voz y tono de marca:");
     expect(piezas.sistema.variable).toContain("- Es Experta; no es Académica.");
@@ -716,6 +718,10 @@ describe("muestra (capa 5)", () => {
     // las reglas piden campos que se publican tal cual.
     expect(piezas.mensajes[0].texto).toContain("Dolor: El ruido no los deja estudiar");
     expect(piezas.mensajes[0].texto).toContain("Escena: En época de exámenes, en la mesa del fondo");
+    // Rebanada B (RN-50, RN-51 y RN-67): y con su tipo, su intención y su fórmula.
+    expect(piezas.mensajes[0].texto).toContain("  Tipo: VIDEO");
+    expect(piezas.mensajes[0].texto).toContain("  Intención: Entretener (emocional: atrapa y se comparte, sin vender)");
+    expect(piezas.mensajes[0].texto).toContain("  Fórmula: PAS (problema → agitación → solución)");
     expect((simulado.llamadas[1] as { sistema: { estable: string } }).sistema.estable).toContain(
       "Cada campo se publica tal cual",
     );
@@ -742,6 +748,24 @@ describe("muestra (capa 5)", () => {
     const eventos = await leerEventos(transmitirCapa(P, "MUESTRA", null));
     expect((eventos.at(-1) as { mensaje: string }).mensaje).toContain("Falta la pieza de la fila 2.");
     expect(simulado.guardados).toHaveLength(0);
+  });
+
+  it("RN-51: una muestra con una pieza de otro tipo que su fila no se guarda", async () => {
+    const texto = { ...piezaMuestra(2, "B"), formato: { tipo: "TEXTO" as const } };
+    simulado.respuesta = enDosLlamadas(vozTonoMarcaEjemplo(), [piezaMuestra(1, "A"), texto]);
+    const eventos = await leerEventos(transmitirCapa(P, "MUESTRA", null));
+    expect((eventos.at(-1) as { mensaje: string }).mensaje).toContain(
+      "La pieza de la fila 2 es de tipo TEXTO, pero su fila pide VIDEO.",
+    );
+    expect(simulado.guardados).toHaveLength(0);
+  });
+
+  it("RN-51: una muestra guardada con idea central se sigue leyendo y el campo se ignora", async () => {
+    const vieja = { ...piezaMuestra(1, "A"), ideaCentral: "El café se tuesta cada martes" };
+    simulado.entregables.push(entregable("MUESTRA", "APROBADA", { vozTonoMarca: vozTonoMarcaEjemplo(), piezas: [vieja] }));
+    const capa = (await estadoPlan(P)).capas.find((c) => c.capa === "MUESTRA");
+    expect(capa?.estado).toBe("APROBADA");
+    expect((capa?.contenido as { piezas: object[] }).piezas[0]).not.toHaveProperty("ideaCentral");
   });
 
   it("RN-49: una muestra cuya pieza usa una frase prohibida de su voz y tono no se guarda", async () => {
@@ -817,6 +841,8 @@ describe("muestra (capa 5)", () => {
       [2, 1, 1],
     ]);
     expect(e.meses[0].filas[0].pieza?.origen).toEqual(["estrategia.tonoMarca"]);
+    // RN-61: la fila trae su N°; sin la frecuencia de publicación, el día es la semana.
+    expect(e.meses[0].filas[0].fila).toMatchObject({ numero: 1, dia: "S1" });
   });
 
   it("RN-52: el estado cuenta las piezas por revisar y muestra el último chequeo", async () => {

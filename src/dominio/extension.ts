@@ -99,6 +99,14 @@ export function partesDelCuerpo(cuerpo: string, titulos: string[]): { titulo: st
     .filter((p) => p.titulo !== null || p.texto !== "");
 }
 
+// RN-61 y RN-63: las líneas del cuerpo tal cual (lo que se copia), marcando
+// cuáles son un subtítulo del blog o un título de sección de la página, para
+// resaltarlas sin cambiar el texto.
+export function lineasDelCuerpo(cuerpo: string, titulos: string[]): { texto: string; esTitulo: boolean }[] {
+  const buscados = new Set(titulos.map(lineaComoTitulo).filter(Boolean));
+  return cuerpo.split("\n").map((texto) => ({ texto, esTitulo: buscados.has(lineaComoTitulo(texto)) }));
+}
+
 // RN-63: devuelve un aviso por cada campo fuera de su rango; vacío si cumple.
 export function problemasExtension(pieza: PiezaExtension): AvisoExtension[] {
   const avisos: AvisoExtension[] = [];

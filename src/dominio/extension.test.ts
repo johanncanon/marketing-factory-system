@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  contarPalabras,
-  partesDelCuerpo,
-  problemasExtension,
-  seccionesDelCuerpo,
-  type PiezaExtension,
-} from "./extension";
+import { contarPalabras, lineasDelCuerpo, partesDelCuerpo, problemasExtension, seccionesDelCuerpo, type PiezaExtension } from "./extension";
 
 const palabras = (n: number, palabra = "café") => Array(n).fill(palabra).join(" ");
 
@@ -177,5 +171,22 @@ describe("partesDelCuerpo", () => {
 
   it("RN-51: sin títulos, todo el cuerpo es una sola parte", () => {
     expect(partesDelCuerpo("Solo texto.", [])).toEqual([{ titulo: null, texto: "Solo texto." }]);
+  });
+});
+
+describe("lineasDelCuerpo", () => {
+  it("RN-61: devuelve el cuerpo tal cual, línea por línea, y marca los títulos aunque lleven # o dos puntos", () => {
+    expect(lineasDelCuerpo("Intro\n## Por qué falla:\nTexto\n\nCierre", ["Por qué falla"])).toEqual([
+      { texto: "Intro", esTitulo: false },
+      { texto: "## Por qué falla:", esTitulo: true },
+      { texto: "Texto", esTitulo: false },
+      { texto: "", esTitulo: false },
+      { texto: "Cierre", esTitulo: false },
+    ]);
+  });
+
+  it("RN-61: sin títulos, ninguna línea se resalta (ni las vacías)", () => {
+    expect(lineasDelCuerpo("Uno\n\nDos", []).some((l) => l.esTitulo)).toBe(false);
+    expect(lineasDelCuerpo("Uno\n\nDos", [""]).some((l) => l.esTitulo)).toBe(false);
   });
 });

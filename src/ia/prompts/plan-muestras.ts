@@ -6,11 +6,12 @@ import type { MensajeIa, SistemaIa } from "../puerta";
 import {
   datosMarcaComoTexto,
   fichaComoTexto,
-  filaComoTexto,
+  filaRedactorComoTexto,
   pedido,
   personasComoTexto,
   reglasComunes,
   reglasRedaccion,
+  reglasVozMarca,
   vozTonoMarcaComoTexto,
   type DatoMarca,
   type FilaPedido,
@@ -26,13 +27,14 @@ import {
 // en su propia llamada, y aquí llega hecha; este prompt escribe solo las
 // piezas. Versión 5 (rebanada 9, RN-51, RN-63 y RN-65): reglasRedaccion
 // parte del dolor de la fila y trae los contenedores y largos por formato.
-// Sube `version` cada vez que cambie el texto.
+// Versión 6 (rebanada B, RN-50, RN-51 y RN-55): cada fila trae su tipo, su
+// intención y su fórmula; la fórmula ordena la pieza y la voz se aplica a lo
+// que lee o escucha el público. Sube `version` cada vez que cambie el texto.
 export const id = "plan.muestras";
-export const version = "5";
+export const version = "6";
 
-// RN-55: regla de voz exclusiva de la muestra. reglasRedaccion no cambia
-// porque también la usan plan.piezas y plan.reescritura, que reciben la voz y
-// tono de marca desde las rebanadas 10 y 11.
+// RN-55: regla de voz exclusiva de la muestra, que recibe la voz y tono de
+// marca completa.
 const reglasVozMuestra = `## La voz y tono de marca manda
 - La voz y tono de marca manda sobre todo lo demás. El tono de cada buyer persona dice cómo escribir para ese grupo, no palabras que copiar: no repitas sus frases en las piezas.
 - Ninguna pieza usa una frase de la lista prohibido, ni una variante de ella.`;
@@ -41,9 +43,11 @@ const instrucciones = `Eres un redactor publicitario senior. Escribes la muestra
 
 La muestra es el modelo que un redactor más rápido copiará para escribir todas las demás piezas del calendario. Lo que hagas aquí se repetirá decenas de veces, para bien o para mal.
 
-La marca ya tiene su voz y tono escritos. Cada pieza los ejemplifica: se nota la personalidad, el ritmo y la postura de la marca, con el ajuste de su buyer persona. Escribe una pieza por cada fila del pedido, siguiendo su tema, su objetivo y su llamado a la acción, para su buyer persona y su etapa.
+La marca ya tiene su voz y tono escritos. Cada pieza los ejemplifica: se nota la personalidad, el ritmo y la postura de la marca, con el ajuste de su buyer persona. Escribe una pieza por cada fila del pedido, siguiendo su tema, su objetivo, su llamado a la acción, su tipo, su intención y su fórmula, para su buyer persona y su etapa.
 
 ${reglasVozMuestra}
+
+${reglasVozMarca}
 
 ${reglasRedaccion}
 
@@ -70,7 +74,7 @@ export function armarPrompt(p: {
       {
         rol: "user",
         texto: pedido(
-          `Escribe la muestra: una pieza por cada una de estas filas.\n\n${p.filas.map(filaComoTexto).join("\n\n")}`,
+          `Escribe la muestra: una pieza por cada una de estas filas.\n\n${p.filas.map((f) => filaRedactorComoTexto(f)).join("\n\n")}`,
           p.regeneracion,
         ),
       },

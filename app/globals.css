@@ -58,6 +58,12 @@
   --etapa-conversion-fondo: #e2f1e7;
   --etapa-fidelizacion: #7050a0;
   --etapa-fidelizacion-fondo: #eee8f6;
+
+  /* Grupos de campos de una pieza: los mismos valores que
+     src/config/grupos-pieza.ts (Excel). */
+  --grupo-publicar-fondo: #dcebf7;
+  --grupo-disenio-fondo: #f6e7d2;
+  --grupo-web-fondo: #ebe4f5;
 }
 
 @theme inline {
@@ -79,6 +85,9 @@
   --color-etapa-conversion-fondo: var(--etapa-conversion-fondo);
   --color-etapa-fidelizacion: var(--etapa-fidelizacion);
   --color-etapa-fidelizacion-fondo: var(--etapa-fidelizacion-fondo);
+  --color-grupo-publicar-fondo: var(--grupo-publicar-fondo);
+  --color-grupo-disenio-fondo: var(--grupo-disenio-fondo);
+  --color-grupo-web-fondo: var(--grupo-web-fondo);
   --font-heading: var(--font-sans);
   --font-sans: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);

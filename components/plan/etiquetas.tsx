@@ -4,18 +4,18 @@ import {
   CircleCheckIcon,
   CircleDashedIcon,
   CircleIcon,
-  LayoutTemplateIcon,
   PencilLineIcon,
   RefreshCwIcon,
   type LucideIcon,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { textoTipo } from "@/src/config/calendario";
 import { etapasRace } from "@/src/config/etapas-race";
 import type { EtapaRace } from "@/src/dominio/tipos";
 // Solo tipos: no se incluye código del servidor en el navegador.
-import type { EstadoEntregable, EstadoPieza, FilaCalendario, FormatoPieza } from "@/src/servicios/plan";
-import { esTipoPieza, tiposPieza } from "./formato-pieza";
+import type { EstadoEntregable, EstadoPieza, FilaConDia } from "@/src/servicios/plan";
+import { tiposPieza } from "./formato-pieza";
 import { RedSocial } from "./red-social";
 
 // Rebanada 7: el estado se distingue de un vistazo por ícono, color y texto
@@ -102,26 +102,22 @@ export function EtapaPunto(p: { etapa: EtapaRace }) {
   );
 }
 
-// Rebanada 7: dónde y qué se publica: la red, el tipo de contenido que hay
-// que producir (con el ícono de su tipo, si la pieza ya lo tiene) y la etapa.
-// En la muestra también la semana; por mes, la semana va como subtítulo.
-export function DondePieza(p: { fila: FilaCalendario; tipo?: FormatoPieza["tipo"]; conSemana?: boolean }) {
-  // El tipo puede llegar a medias mientras se genera: entonces, el ícono genérico.
-  const Icono = esTipoPieza(p.tipo) ? tiposPieza[p.tipo].Icono : LayoutTemplateIcon;
+// RN-61: la línea de la fila que encabeza cada pieza, igual que en las hojas
+// Piezas y Muestra del Excel: N°, Día, Red y Tipo (con el formato de la ficha).
+export function LineaFila(p: { fila: FilaConDia }) {
+  const { Icono } = tiposPieza[p.fila.tipo];
   return (
     <>
-      {p.conSemana ? (
-        <span className="inline-flex items-center gap-1.5 font-semibold">
-          <CalendarDaysIcon aria-hidden className="size-4 text-muted-foreground" />
-          Semana {p.fila.semana}
-        </span>
-      ) : null}
+      <span className="font-semibold tabular-nums">N° {p.fila.numero}</span>
+      <span className="inline-flex items-center gap-1.5 tabular-nums">
+        <CalendarDaysIcon aria-hidden className="size-4 text-muted-foreground" />
+        {p.fila.dia}
+      </span>
       <RedSocial canal={p.fila.canal} />
       <span className="inline-flex items-center gap-1.5 font-medium">
         <Icono aria-hidden className="size-4 text-muted-foreground" />
-        {p.fila.formato}
+        {textoTipo(p.fila.tipo, p.fila.formato)}
       </span>
-      <EtapaEtiqueta etapa={p.fila.etapa} />
     </>
   );
 }

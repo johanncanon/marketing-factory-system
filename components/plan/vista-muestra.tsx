@@ -1,20 +1,21 @@
 import { problemasExtension } from "@/src/dominio/extension";
-import type { FilaIndexada, Muestra, Parcial, Pieza } from "@/src/servicios/plan";
+import type { FilaConDia, Muestra, Parcial, Pieza } from "@/src/servicios/plan";
 import { BriefPieza } from "./brief-pieza";
-import { DondePieza } from "./etiquetas";
+import { LineaFila } from "./etiquetas";
 import { PiezaDesplegable } from "./pieza-desplegable";
 import { VistaVozTonoMarca } from "./vista-voz-tono-marca";
 import { VistaPieza } from "./vista-pieza";
 
 // Vista de la muestra (RN-49): una pieza por combinación de canal y formato,
-// con la fila del esqueleto sobre la que se escribió. Acepta contenido
-// parcial mientras llega. Rebanada 7: cada pieza se despliega, con su brief
-// arriba; mientras se genera (`enVivo`), todas quedan abiertas. Rebanada 8:
-// la voz y tono de marca va primero, en su propio cuadro, y se aprueba junto
-// con las piezas. Rebanada 9 (RN-63): cada pieza ya guardada marca con un
-// aviso los campos fuera de rango, sin bloquear.
+// con la fila del calendario sobre la que se escribió. Acepta contenido
+// parcial mientras llega. Rebanada 7: cada pieza se despliega; mientras se
+// genera (`enVivo`), todas quedan abiertas. Rebanada 8: la voz y tono de marca
+// va primero, en su propio cuadro, y se aprueba junto con las piezas. Rebanada
+// 9 (RN-63): cada pieza ya guardada marca con un aviso los campos fuera de
+// rango, sin bloquear. Rebanada B (RN-61): la pieza se ve en los grupos del
+// Excel, con la línea de su fila arriba y el brief en un desplegable aparte.
 
-export function VistaMuestra(p: { muestra: Parcial<Muestra>; filas: FilaIndexada[]; enVivo?: boolean }) {
+export function VistaMuestra(p: { muestra: Parcial<Muestra>; filas: FilaConDia[]; enVivo?: boolean }) {
   const piezas = (p.muestra.piezas ?? []).filter((x) => x !== undefined);
   return (
     <div className="flex flex-col gap-3">
@@ -29,21 +30,17 @@ export function VistaMuestra(p: { muestra: Parcial<Muestra>; filas: FilaIndexada
         return (
           <PiezaDesplegable
             key={i}
-            donde={fila ? <DondePieza fila={fila} tipo={pieza.formato?.tipo} conSemana /> : <span>…</span>}
+            donde={fila ? <LineaFila fila={fila} /> : <span>…</span>}
             gancho={pieza.gancho}
-            resumen={pieza.ideaCentral}
-            paraQuien={fila?.persona}
-            referencia={pieza.fila ? `Fila ${pieza.fila}` : undefined}
+            resumen={fila?.tema}
             forzarAbierta={p.enVivo}
           >
-            {fila ? <BriefPieza fila={fila} /> : null}
             <VistaPieza
               pieza={pieza}
-              canal={fila?.canal}
-              formatoPlan={fila?.formato}
               // Mientras llega, la pieza está incompleta: se revisa al guardarse.
               avisos={p.enVivo ? undefined : problemasExtension(pieza as Pieza)}
             />
+            {fila ? <BriefPieza fila={fila} /> : null}
           </PiezaDesplegable>
         );
       })}
