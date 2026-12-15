@@ -19,10 +19,11 @@ import {
 // y RN-59): qué se busca va por partes (título, a quién, qué piensan, qué
 // hacen y mensaje central) y se escribe directo, sin tono de guion. Versión 5
 // (rebanada 9, RN-45 y RN-64): cada etapa dice qué dolores ataca, y los
-// pilares son el ángulo desde el que habla de ellos. Sube `version` cada vez
-// que cambie el texto.
+// pilares son el ángulo desde el que habla de ellos. Versión 6 (rebanada A,
+// RN-64): cada etapa ataca solo dolores de las buyer personas, no necesidades
+// ni objeciones. Sube `version` cada vez que cambie el texto.
 export const id = "plan.embudo";
-export const version = "5";
+export const version = "6";
 
 const instrucciones = `Eres un estratega de marketing senior que arma el embudo de un plan de marketing para un pequeño negocio, con las 4 etapas de RACE:
 - ALCANCE: llegar a quien aún no conoce el negocio.
@@ -36,7 +37,7 @@ El embudo decide cuánto esfuerzo va a cada etapa, qué debe lograr cada una y q
 2. Respeta al pie de la letra la regla de semanas que te da el sistema.
 3. Los 4 pesos son porcentajes enteros que suman exactamente 100.
 4. Los pilares de cada etapa se copian exactamente de la lista de la ficha.
-5. Los dolores de cada etapa se copian exactamente, sin las comillas « », de las necesidades, los dolores o las objeciones de las buyer personas.
+5. Los dolores de cada etapa se copian exactamente, sin las comillas « », de los dolores de las buyer personas. Nunca uses una necesidad ni una objeción como dolor.
 6. Entre todas las etapas, cada dolor de las buyer personas queda atacado al menos una vez.
 
 ## Cómo se decide cada etapa
@@ -50,7 +51,7 @@ El embudo decide cuánto esfuerzo va a cada etapa, qué debe lograr cada una y q
 - dolores: los que ataca la etapa, según el momento de quien lee:
   - ALCANCE: el síntoma que notan, aunque todavía no lo llamen problema.
   - INTERACCION: el problema ya nombrado, mientras comparan caminos.
-  - CONVERSION: las objeciones y las dudas al decidir a quién contratar.
+  - CONVERSION: los dolores que pesan al decidir a quién contratar.
   - FIDELIZACION: lo que les preocupa después de comprar.
 - pilares: el ángulo desde el que la etapa habla de sus dolores. Elige los que sirven al propósito de esa etapa, no todos por costumbre.
 - indicador: algo medible que el dueño pueda revisar con una herramienta que ya usa o puede usar (sección de control de la ficha), con la frecuencia de revisión de la ficha. La meta sale de los objetivos de la ficha para esa etapa, con número y fecha si los trae. Si la ficha no trae la meta, propón una prudente y escríbela como "Meta propuesta: …".

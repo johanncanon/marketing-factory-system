@@ -18,6 +18,14 @@ export type Fase = z.infer<typeof esquemaFase>;
 export const esquemaEtapaRace = z.enum(["ALCANCE", "INTERACCION", "CONVERSION", "FIDELIZACION"]);
 export type EtapaRace = z.infer<typeof esquemaEtapaRace>;
 
+// RN-67: intención de una pieza (Content Marketing Matrix de Smart Insights)
+// y fórmula de copy. Cuáles valen en cada etapa lo dice src/config/intencion.ts.
+export const esquemaIntencion = z.enum(["ENTRETENER", "EDUCAR", "INSPIRAR", "CONVENCER"]);
+export type Intencion = z.infer<typeof esquemaIntencion>;
+
+export const esquemaFormula = z.enum(["PAS", "BAB", "AIDA", "FAB"]);
+export type Formula = z.infer<typeof esquemaFormula>;
+
 // Estados de un dato estructurado (no confundir con los de una casilla).
 export const estadosDato = ["RESPONDIDO", "DESCONOCIDO", "NO_APLICA", "SUPUESTO"] as const;
 export const esquemaEstadoDato = z.enum(estadosDato);

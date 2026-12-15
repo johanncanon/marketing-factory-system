@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { EntregableGuardado } from "@/src/bd/entregables";
 import type { PiezaGuardada } from "@/src/bd/piezas";
 import type { TramoGuardado } from "@/src/bd/tramos";
+import { intencionPorEtapa } from "@/src/config/intencion";
 import type { DatoGuardado, EtapaRace } from "@/src/dominio/tipos";
 import { vozTonoMarcaEjemplo } from "@/src/ia/esquemas/plan-pieza.ejemplo";
 import { queSeBuscaEjemplo } from "@/src/ia/esquemas/plan-embudo.ejemplo";
@@ -359,6 +360,10 @@ const fila = (semana: number, etapa: string) => ({
   escena: "En época de exámenes, en la mesa del fondo",
   canal: "Instagram",
   formato: "Reel",
+  tipo: "VIDEO",
+  // RN-67: la primera intención y la primera fórmula permitidas para la etapa.
+  intencion: intencionPorEtapa[etapa as EtapaRace].intenciones[0],
+  formula: intencionPorEtapa[etapa as EtapaRace].formulas[0],
   tema: "Origen del café",
   objetivo: "Que lo conozcan",
   llamadoAccion: "Síguenos",
@@ -397,9 +402,24 @@ describe("embudo", () => {
     simulado.respuesta = { valor: EMBUDO };
     await (await generarCapa(P, "EMBUDO", null)).resultado;
     const llamada = simulado.llamadas[0] as { versionPrompt: string; sistema: { estable: string } };
-    expect(llamada.versionPrompt).toBe("plan.embudo@5");
+    expect(llamada.versionPrompt).toBe("plan.embudo@6");
     expect(llamada.sistema.estable).toContain('Nunca abras una frase con "Que…"');
     expect(llamada.sistema.estable).toContain("Directo no es seco");
+  });
+
+  it("RN-64: el embudo pide solo dolores de las buyer personas, y uno que ataca una necesidad no se guarda", async () => {
+    const conNecesidad = {
+      etapas: EMBUDO.etapas.map((e, i) => (i === 2 ? { ...e, dolores: ["Un lugar para estudiar"] } : e)),
+    };
+    simulado.respuesta = { valor: conNecesidad };
+    const g = await generarCapa(P, "EMBUDO", null);
+    await expect(g.resultado).rejects.toThrow(
+      "La etapa CONVERSION ataca «Un lugar para estudiar», que no es un dolor de las buyer personas.",
+    );
+    const llamada = simulado.llamadas[0] as { sistema: { estable: string } };
+    expect(llamada.sistema.estable).toContain("Nunca uses una necesidad ni una objeción como dolor.");
+    expect(llamada.sistema.estable).toContain("CONVERSION: los dolores que pesan al decidir a quién contratar.");
+    expect(simulado.guardados).toHaveLength(0);
   });
 
   it("RN-59: el estado del plan marca las partes de qué se busca con tono de guion", async () => {
@@ -483,8 +503,16 @@ describe("tramos del calendario (RN-66)", () => {
     simulado.respuesta = { valor: { filas: [fila(1, "ALCANCE")] } };
     await (await generarTramo(P, "ALCANCE", null)).resultado;
     const llamada = simulado.llamadas[0] as LlamadaTramo;
-    expect(llamada.versionPrompt).toBe("plan.esqueleto@8");
+    expect(llamada.versionPrompt).toBe("plan.esqueleto@9");
     expect(llamada.sistema.variable).toContain("Tramo: etapa ALCANCE.");
+    // RN-67: la tabla de intención y fórmulas, y lo permitido en este tramo.
+    expect(llamada.sistema.estable).toContain("- PAS: problema → agitación → solución.");
+    expect(llamada.sistema.estable).toContain("- CONVERSION: intención INSPIRAR o CONVENCER; fórmula AIDA o FAB.");
+    expect(llamada.sistema.estable).toContain(
+      "Fórmula: tú la eliges entre las permitidas para la etapa, según la intención, el dolor y el tema de la fila. " +
+        "Si la etapa permite más de una, varíalas dentro del tramo.",
+    );
+    expect(llamada.sistema.variable).toContain("Permitidas en este tramo: intención ENTRETENER o EDUCAR; fórmula PAS o BAB.");
     expect(llamada.sistema.variable).toContain("Semana 1: 1 piezas de ALCANCE");
     expect(llamada.sistema.variable).not.toContain("Semana 2:");
     expect(llamada.sistema.variable).toContain("Dolores que debe cubrir: «El ruido no los deja estudiar»");
@@ -511,9 +539,46 @@ describe("tramos del calendario (RN-66)", () => {
     const estado = await estadoPlan(P);
     const alcance = estado.tramos.find((t) => t.etapa === "ALCANCE");
     expect(alcance?.estado).toBe("BORRADOR");
-    expect(alcance?.avisosDolores).toContain(
-      "Fila 1 (semana 1): el dolor «El café es caro» no es de la buyer persona «Laura».",
-    );
+    expect(alcance?.avisos).toContain("N° 1 (semana 1): el dolor «El café es caro» no es de la buyer persona «Laura».");
+  });
+
+  it("RN-65: una fila con una necesidad como dolor o un tema largo se guarda y lo avisa", async () => {
+    const tema = "Por qué el ruido de la biblioteca no los deja estudiar y qué hacer en época de exámenes";
+    simulado.respuesta = { valor: { filas: [{ ...fila(1, "ALCANCE"), dolor: "Un lugar para estudiar", tema }] } };
+    await (await generarTramo(P, "ALCANCE", null)).resultado;
+    const alcance = (await estadoPlan(P)).tramos.find((t) => t.etapa === "ALCANCE");
+    expect(alcance?.avisos).toEqual([
+      "N° 1 (semana 1): el dolor «Un lugar para estudiar» no es de la buyer persona «Laura».",
+      "Ninguna fila usa el dolor «El ruido no los deja estudiar».",
+      "N° 1 (semana 1): el tema tiene 18 palabras; el máximo es 12.",
+    ]);
+  });
+
+  it("RN-47 y RN-67: un tramo con una intención o una fórmula no permitida para la etapa no se guarda", async () => {
+    simulado.respuesta = { valor: { filas: [{ ...fila(1, "ALCANCE"), intencion: "CONVENCER", formula: "AIDA" }] } };
+    const g = await generarTramo(P, "ALCANCE", null);
+    await expect(g.resultado).rejects.toThrow("la intención CONVENCER no está permitida en ALCANCE");
+    expect(simulado.guardados).toHaveLength(0);
+  });
+
+  it("RN-47: cada fila del tramo trae su N° y su día; sin una fecha completa, el día va con su semana", async () => {
+    simulado.respuesta = { valor: { filas: [fila(1, "ALCANCE")] } };
+    await (await generarTramo(P, "ALCANCE", null)).resultado;
+    const alcance = (await estadoPlan(P)).tramos.find((t) => t.etapa === "ALCANCE");
+    // 1 pieza por semana: martes. "El 15 de enero" no trae año.
+    expect(alcance?.filas.map((f) => [f.numero, f.dia])).toEqual([[1, "S1 · Mar"]]);
+  });
+
+  it("RN-43: un tramo guardado sin tipo, intención ni fórmula no se lee y cuenta como desactualizado", async () => {
+    const anterior: Record<string, unknown> = { ...fila(1, "ALCANCE") };
+    for (const campo of ["tipo", "intencion", "formula"]) delete anterior[campo];
+    simulado.tramos = [tramoDe("ALCANCE", [anterior])];
+    const estado = await estadoPlan(P);
+    const alcance = estado.tramos.find((t) => t.etapa === "ALCANCE");
+    expect(alcance?.estado).toBe("DESACTUALIZADA");
+    expect(alcance?.filas).toEqual([]);
+    expect(estado.capas.find((c) => c.capa === "ESQUELETO")?.estado).toBe("DESACTUALIZADA");
+    expect(estado.filas).toEqual([]);
   });
 
   it("RN-66: cada tramo recibe los temas de los demás para no repetirlos", async () => {

@@ -31,7 +31,7 @@ export const esquemaEtapaEmbudo = z.object({
     .array(z.string().min(1))
     .min(1)
     .describe(
-      "Dolores que ataca la etapa: necesidades, dolores u objeciones de las buyer personas, copiados exactamente igual. Al menos uno.",
+      "Dolores que ataca la etapa: dolores de las buyer personas, copiados exactamente igual (no necesidades ni objeciones). Al menos uno.",
     ),
   pilares: z
     .array(z.string().min(1))

@@ -21,6 +21,7 @@ import {
   type ModuloExcel,
 } from "@/src/dominio/excel";
 import { fasesSostac } from "@/src/dominio/fases";
+import { parametrosPlan } from "@/src/dominio/plan";
 import { armarLibro, type MuestraExcel, type PiezaExcel } from "@/src/excel/libro";
 import { esquemaEmbudo } from "@/src/ia/esquemas/plan-embudo";
 import type { FilaIndexada } from "@/src/ia/esquemas/plan-esqueleto";
@@ -28,7 +29,7 @@ import type { EtapaRace } from "@/src/dominio/tipos";
 import { esquemaFicha } from "@/src/ia/esquemas/plan-ficha";
 import { esquemaPersonas } from "@/src/ia/esquemas/plan-personas";
 import { esquemaMuestra, esquemaPieza } from "@/src/ia/esquemas/plan-pieza";
-import { aprobada, esquemaOrigen, estadosDe, filasDelCalendario, vigentesDe } from "./plan";
+import { aprobada, esquemaOrigen, estadosDe, filasConDia, filasDelCalendario, vigentesDe } from "./plan";
 import type { EntregableGuardado } from "@/src/bd/entregables";
 import type { TramoGuardado } from "@/src/bd/tramos";
 
@@ -113,11 +114,12 @@ export async function generarExcel(
 ): Promise<{ nombre: string; contenido: Uint8Array }> {
   const proyecto = await obtenerProyecto(proyectoId);
   if (!proyecto) throw new ErrorExcel(`No existe el proyecto ${proyectoId}.`);
-  const [guardados, piezas, propositos, tramos] = await Promise.all([
+  const [guardados, piezas, propositos, tramos, datos] = await Promise.all([
     listarEntregables(proyectoId),
     listarPiezas(proyectoId),
     listarPropositos(proyectoId),
     listarTramos(proyectoId),
+    listarDatosProyecto(proyectoId),
   ]);
   const estados = estadosDe(guardados, tramos);
 
@@ -139,14 +141,14 @@ export async function generarExcel(
   const filas = new Map(aprobadas.map((f) => [f.indice, f]));
 
   const etapas = aprobada("EMBUDO", guardados, esquemaEmbudo).etapas;
-  // RN-47: el indicador de cada fila sale del embudo, según su etapa.
-  const calendario = hojas.includes("CALENDARIO")
-    ? aprobadas.map((f) => ({
-        ...f,
-        inicioSemana: fecha ? fechaDeSemana(fecha, f.semana) : null,
-        indicador: etapas.find((e) => e.etapa === f.etapa)?.indicador.nombre ?? "",
-      }))
-    : [];
+  // RN-47 y RN-62: cada fila con su N° y su día; con fecha, la fecha real de
+  // ese día. El día sale de cuántas piezas lleva la semana (accion.frecuencia).
+  const piezasPorSemana = parametrosPlan(vigentesDe(datos)).publicacionesPorSemana;
+  if (hojas.includes("CALENDARIO") && piezasPorSemana === null) {
+    throw new ErrorExcel("Falta la frecuencia de publicación de la entrevista para armar el calendario.");
+  }
+  const calendario =
+    hojas.includes("CALENDARIO") && piezasPorSemana !== null ? filasConDia(aprobadas, piezasPorSemana, fecha) : [];
 
   const muestra: MuestraExcel[] = hojas.includes("MUESTRA")
     ? aprobada("MUESTRA", guardados, esquemaMuestra).piezas.flatMap(({ fila: numero, ...pieza }) => {
@@ -169,7 +171,6 @@ export async function generarExcel(
       etapas,
       calendario,
       etapasCalendario: etapasDe(guardados, tramos),
-      conFecha: fecha !== null,
       muestra,
       piezas: hojas.includes("PIEZAS") ? piezasExcel(piezas, filas) : [],
     },

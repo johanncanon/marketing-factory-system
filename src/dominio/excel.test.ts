@@ -65,6 +65,7 @@ describe("hojasDe", () => {
       "PERSONAS",
       "VOZ_TONO_MARCA",
       "EMBUDO",
+      "GUIA_CALENDARIO",
       "CALENDARIO",
       "CONTROL",
       "MUESTRA",
@@ -81,6 +82,7 @@ describe("hojasDe", () => {
       "PERSONAS",
       "VOZ_TONO_MARCA",
       "EMBUDO",
+      "GUIA_CALENDARIO",
       "CALENDARIO",
       "PIEZAS",
       "CONTROL",
@@ -89,6 +91,12 @@ describe("hojasDe", () => {
 
   it("RN-62: Esencial va siempre, aunque no se pida", () => {
     expect(hojasDe(["PIEZAS"], false)).toEqual(["FICHA", "PERSONAS", "EMBUDO", "PIEZAS", "CONTROL"]);
+  });
+
+  it("RN-62 y RN-67: la guía del calendario va solo con el calendario, justo antes de él", () => {
+    const conCalendario = hojasDe(["ESENCIAL", "CALENDARIO"], false);
+    expect(conCalendario.indexOf("GUIA_CALENDARIO")).toBe(conCalendario.indexOf("CALENDARIO") - 1);
+    expect(hojasDe(["ESENCIAL", "PIEZAS"], true)).not.toContain("GUIA_CALENDARIO");
   });
 });
 

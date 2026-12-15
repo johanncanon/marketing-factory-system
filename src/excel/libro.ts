@@ -10,6 +10,7 @@ import {
   hojaControl,
   hojaEmbudo,
   hojaFicha,
+  hojaGuiaCalendario,
   hojaMuestra,
   hojaPersonas,
   hojaPiezas,
@@ -35,7 +36,6 @@ export type DatosExcel = {
   calendario: FilaExcel[];
   // RN-62 y RN-66: qué etapas ya están en el calendario y cuáles faltan.
   etapasCalendario: EtapasCalendarioExcel;
-  conFecha: boolean;
   muestra: MuestraExcel[];
   piezas: PiezaExcel[];
 };
@@ -57,8 +57,11 @@ export async function armarLibro(datos: DatosExcel, hojas: HojaExcel[]): Promise
       case "EMBUDO":
         hojaEmbudo(libro, datos.etapas);
         break;
+      case "GUIA_CALENDARIO":
+        hojaGuiaCalendario(libro);
+        break;
       case "CALENDARIO":
-        hojaCalendario(libro, datos.calendario, datos.conFecha, datos.etapasCalendario);
+        hojaCalendario(libro, datos.calendario, datos.etapasCalendario);
         break;
       case "PIEZAS":
         hojaPiezas(libro, datos.piezas);

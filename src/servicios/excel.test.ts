@@ -44,6 +44,9 @@ const FILA = {
   escena: "Un viernes por la tarde",
   canal: "LinkedIn",
   formato: "Carrusel",
+  tipo: "CARRUSEL",
+  intencion: "EDUCAR",
+  formula: "PAS",
   tema: "Entregamos en 6 semanas",
   objetivo: "Que nos conozca",
   llamadoAccion: "Guarda el carrusel",
@@ -141,11 +144,23 @@ async function hojas(contenido: Uint8Array): Promise<string[]> {
   return libro.worksheets.map((h) => h.name);
 }
 
+// RN-47: 3 publicaciones por semana; el día de cada fila sale de ahí.
+const FRECUENCIA: DatoGuardado = {
+  id: "d0",
+  clave: "accion.frecuencia",
+  estado: "RESPONDIDO",
+  valor: { min: 3, max: 3 },
+  cita: "tres por semana",
+  tentativo: false,
+  mensajeOrigenId: "m1",
+  creadoEn: new Date(2026, 0, 1),
+};
+
 beforeEach(() => {
   aprobar("FICHA", "PERSONAS", "EMBUDO", "MUESTRA");
   simulado.tramos = [TRAMO];
   simulado.piezas = [piezaGuardada("APROBADA")];
-  simulado.datos = [];
+  simulado.datos = [FRECUENCIA];
 });
 
 describe("opcionesExcel", () => {
@@ -183,6 +198,7 @@ describe("generarExcel", () => {
       "Buyer personas",
       "Voz y tono de marca",
       "Embudo",
+      "Guía del calendario",
       "Calendario",
       "Control",
       "Muestra",
@@ -196,6 +212,7 @@ describe("generarExcel", () => {
       "Buyer personas",
       "Voz y tono de marca",
       "Embudo",
+      "Guía del calendario",
       "Calendario",
       "Piezas",
       "Control",
@@ -217,6 +234,25 @@ describe("generarExcel", () => {
     expect(libro.getWorksheet("Calendario")!.getCell("A1").value).toBe(
       "Incluye: Alcance. Pendientes: Interacción, Conversión y Fidelización (se agregan al aprobar su tramo).",
     );
+  });
+
+  it("RN-47 y RN-62: el calendario trae el N° y el día de cada fila; con fecha, la fecha real de ese día", async () => {
+    const celdas = async (fecha: string | null) => {
+      const r = await generarExcel(P, { modulos: ["CALENDARIO"], fecha, hoy });
+      const libro = new ExcelJS.Workbook();
+      await libro.xlsx.load(r.contenido.buffer as ArrayBuffer);
+      // La fila 1 avisa las etapas pendientes y la 2 es el encabezado.
+      const hoja = libro.getWorksheet("Calendario")!;
+      return [hoja.getCell("A3").value, hoja.getCell("B3").value];
+    };
+    // Índice 0 con 3 por semana: la primera del lunes. La semana 2 empieza el lunes 8 de febrero de 2027.
+    expect(await celdas("2027-02-01")).toEqual([1, "Lun 8-feb"]);
+    expect(await celdas(null)).toEqual([1, "S2 · Lun"]);
+  });
+
+  it("RN-47: sin la frecuencia de publicación no se arma el calendario", async () => {
+    simulado.datos = [];
+    await expect(generarExcel(P, { modulos: ["CALENDARIO"], fecha: null, hoy })).rejects.toBeInstanceOf(ErrorExcel);
   });
 
   it("RN-62: sin la muestra aprobada no va la voz y tono de marca", async () => {

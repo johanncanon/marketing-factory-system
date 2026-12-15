@@ -37,8 +37,11 @@ export function VistaEmbudo({
             <TableCell className="w-40 min-w-40 py-3 align-top whitespace-normal">
               <div className="flex flex-col items-start gap-1.5">
                 <EtapaEtiqueta etapa={e?.etapa} />
-                {/* RN-45: lo que hace la etapa en RACE, igual en todo proyecto. */}
-                {e?.etapa ? <span className="text-xs text-muted-foreground">{etapasRace[e.etapa].funcion}</span> : null}
+                {/* RN-45: lo que hace la etapa en RACE, igual en todo proyecto. Mientras
+                    llega, la etapa puede venir a medias ("ALCAN"): solo se usa si ya es una conocida. */}
+                {e?.etapa && Object.hasOwn(etapasRace, e.etapa) ? (
+                  <span className="text-xs text-muted-foreground">{etapasRace[e.etapa].funcion}</span>
+                ) : null}
               </div>
             </TableCell>
             <TableCell className="py-3 align-top tabular-nums">

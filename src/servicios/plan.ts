@@ -17,15 +17,21 @@ import {
 } from "@/src/bd/tramos";
 import { listarPropositos, obtenerProposito } from "@/src/bd/propositos";
 import { obtenerProyecto } from "@/src/bd/proyectos";
+import { diasPorPiezas } from "@/src/config/calendario";
 import { catalogo } from "@/src/config/catalogo";
 import { nombresFase } from "@/src/config/guiones";
+import { intencionPorEtapa } from "@/src/config/intencion";
 import {
   asignarIndices,
   avisosDoloresCalendario,
+  avisosLargosCalendario,
+  diaDeRanura,
   doloresDisponibles,
+  numeroDeFila,
   piezasPorSemanaDeTramo,
   ranurasCalendario,
   ranurasDeTramo,
+  textoDia,
   topeDolor,
   validarTramo,
   type Ranura,
@@ -33,7 +39,6 @@ import {
 import {
   avisosQueSeBusca,
   esSecuencial,
-  motivosDePersona,
   ordenRace,
   problemasDoloresEmbudo,
   puedeEditarQueSeBusca,
@@ -41,6 +46,7 @@ import {
   type AvisoQueSeBusca,
 } from "@/src/dominio/embudo";
 import { datosVigentes } from "@/src/dominio/entrevista";
+import { leerFechaInicio } from "@/src/dominio/excel";
 import { piezasPorRevisar } from "@/src/dominio/chequeo";
 import { entrevistaCompleta, fasesSostac } from "@/src/dominio/fases";
 import {
@@ -91,6 +97,7 @@ import {
   esquemaPieza,
   esquemaPiezasMuestra,
   esquemaVozTonoMarca,
+  tiposFormato,
   type FormatoPieza,
   type VozTonoMarca,
   type Lote,
@@ -259,8 +266,13 @@ export type CapaVista = {
   puedeEditar: boolean;
 };
 
+// RN-47: una fila del calendario con su N° y su día, que pone el código. El
+// día va como texto: "Mar 14-ene" con fecha de inicio, "S3 · Mar" sin ella.
+export type FilaConDia = FilaIndexada & { numero: number; dia: string };
+
 // RN-66: un tramo del calendario (por ahora, una etapa completa), con sus
-// filas, su estado y los avisos de dolores (RN-65), que no bloquean.
+// filas, su estado y los avisos de dolores y de largos (RN-65), que no
+// bloquean.
 export type TramoVista = {
   etapa: EtapaRace;
   semanaInicio: number;
@@ -268,9 +280,9 @@ export type TramoVista = {
   // Cuántas piezas lleva: sus ranuras en la grilla.
   piezas: number;
   estado: EstadoEntregable | null;
-  filas: FilaIndexada[];
+  filas: FilaConDia[];
   instruccion: string | null;
-  avisosDolores: string[];
+  avisos: string[];
   puedeGenerar: boolean;
   puedeAprobar: boolean;
 };
@@ -379,15 +391,30 @@ function grillaDe(embudo: Embudo | null, parametros: ParametrosPlan): Ranura[] {
   });
 }
 
+// RN-47: pone a cada fila su N° y su día. El día sale de la posición de su
+// ranura en la semana; con fecha de inicio (AAAA-MM-DD), con su fecha real.
+export function filasConDia(filas: FilaIndexada[], piezasPorSemana: number, inicio: string | null): FilaConDia[] {
+  return filas.map((f) => ({
+    ...f,
+    numero: numeroDeFila(f.indice),
+    dia: textoDia({ semana: f.semana, dia: diaDeRanura(f.indice, piezasPorSemana, diasPorPiezas), inicio }),
+  }));
+}
+
 // RN-65 y RN-66: un tramo por etapa con ranuras, guardado o por generar.
 function tramosVista(p: {
   ranuras: Ranura[];
+  piezasPorSemana: number | null;
+  // RN-47: la fecha de inicio, si se lee como fecha completa.
+  inicio: string | null;
   tramos: TramoGuardado[];
   embudo: Embudo | null;
   personas: Personas | null;
   estados: EstadosCapas;
   puedeGenerar: boolean;
 }): TramoVista[] {
+  const piezasPorSemana = p.piezasPorSemana;
+  if (piezasPorSemana === null) return [];
   return ordenRace.flatMap((etapa) => {
     const ranuras = ranurasDeTramo(p.ranuras, etapa);
     if (ranuras.length === 0) return [];
@@ -402,10 +429,15 @@ function tramosVista(p: {
         semanaFin: ranuras[ranuras.length - 1].semana,
         piezas: ranuras.length,
         estado,
-        filas,
+        filas: filasConDia(filas, piezasPorSemana, p.inicio),
         instruccion: guardado?.instruccion ?? null,
-        avisosDolores:
-          filas.length > 0 && p.personas ? avisosDoloresCalendario(filas, motivosPersonas(p.personas), dolores) : [],
+        avisos:
+          filas.length > 0 && p.personas
+            ? [
+                ...avisosDoloresCalendario(filas, doloresPersonas(p.personas), dolores),
+                ...avisosLargosCalendario(filas),
+              ]
+            : [],
         puedeGenerar: p.puedeGenerar,
         puedeAprobar: puedeAprobarTramo(estado, p.estados),
       },
@@ -427,6 +459,7 @@ export async function estadoPlan(proyectoId: string): Promise<EstadoPlan> {
   const vigentes = vigentesDe(datos);
   const filas = filasDelCalendario(tramos, true);
   const embudoGuardado = leerContenido("EMBUDO", guardados) as Embudo | null;
+  const parametros = parametrosPlan(vigentes);
   const puedeGenerarCalendario =
     faltantes("ESQUELETO", vigentes).length === 0 &&
     puedeGenerarCapa({ capa: "ESQUELETO", entrevistaCompleta: completa, estados });
@@ -436,7 +469,9 @@ export async function estadoPlan(proyectoId: string): Promise<EstadoPlan> {
     fechaInicio: fechaInicioDe(vigentes),
     filas,
     tramos: tramosVista({
-      ranuras: grillaDe(embudoGuardado, parametrosPlan(vigentes)),
+      ranuras: grillaDe(embudoGuardado, parametros),
+      piezasPorSemana: parametros.publicacionesPorSemana,
+      inicio: leerFechaInicio(vigentes[CLAVE_FECHA_INICIO]),
       tramos,
       embudo: embudoGuardado,
       personas: leerContenido("PERSONAS", guardados) as Personas | null,
@@ -527,8 +562,8 @@ function llamadaEmbudo(
   const personas = aprobada("PERSONAS", guardados, esquemaPersonas);
   const semanasPlan = requerido(parametros.semanasPlan);
   const tieneClientes = requerido(parametros.tieneClientes);
-  // RN-64: lo que cada buyer persona permite atacar y sus dolores.
-  const doloresPersonas = motivosPersonas(personas);
+  // RN-64 (4): los dolores de cada buyer persona, los únicos que ataca el embudo.
+  const dolores = doloresPersonas(personas);
   return {
     tarea: "plan.embudo",
     versionPrompt: `${promptEmbudo.id}@${promptEmbudo.version}`,
@@ -542,7 +577,7 @@ function llamadaEmbudo(
     }),
     validar: (valor) => [
       ...validarEmbudo((valor as Embudo).etapas, { semanasPlan, tieneClientes, pilares: ficha.pilares }),
-      ...problemasDoloresEmbudo((valor as Embudo).etapas, doloresPersonas),
+      ...problemasDoloresEmbudo((valor as Embudo).etapas, dolores),
     ],
   };
 }
@@ -563,9 +598,9 @@ function llamadaTramo(p: {
   const personas = aprobada("PERSONAS", p.guardados, esquemaPersonas);
   const embudo = aprobada("EMBUDO", p.guardados, esquemaEmbudo);
   const tieneClientes = requerido(p.parametros.tieneClientes);
-  // RN-65: los dolores de la etapa y el tope, con los motivos de las buyer personas.
+  // RN-65: los dolores de la etapa y el tope, con los dolores de las buyer personas.
   const doloresACubrir = embudo.etapas.find((e) => e.etapa === p.etapa)?.dolores ?? [];
-  const tope = topeDolor(p.ranuras.length, doloresDisponibles(motivosPersonas(personas)));
+  const tope = topeDolor(p.ranuras.length, doloresDisponibles(doloresPersonas(personas)));
   return {
     tarea: "plan.esqueleto",
     versionPrompt: `${promptEsqueleto.id}@${promptEsqueleto.version}`,
@@ -583,8 +618,9 @@ function llamadaTramo(p: {
       temasUsados: p.temasUsados,
       regeneracion: p.regeneracion,
     }),
-    // RN-47 y RN-66: solo bloquean las semanas, la cantidad, la etapa y las
-    // listas. Los dolores (RN-65) se avisan en pantalla.
+    // RN-47, RN-66 y RN-67: solo bloquean las semanas, la cantidad, la etapa,
+    // las listas, el tipo, la intención y la fórmula. Los dolores y los largos
+    // (RN-65) se avisan en pantalla.
     validar: (valor) =>
       validarTramo((valor as Esqueleto).filas, {
         etapa: p.etapa,
@@ -593,14 +629,16 @@ function llamadaTramo(p: {
         canales: ficha.canales,
         formatos: ficha.formatos,
         personas: personas.personas.map((x) => x.nombre),
+        tipos: tiposFormato,
+        permitidas: intencionPorEtapa[p.etapa],
       }),
   };
 }
 
-// RN-64 y RN-65: lo que cada buyer persona permite atacar (necesidades,
-// dolores y objeciones) y sus dolores.
-function motivosPersonas(personas: Personas): { nombre: string; motivos: string[]; dolores: string[] }[] {
-  return personas.personas.map((p) => ({ nombre: p.nombre, motivos: motivosDePersona(p), dolores: p.dolores }));
+// RN-64 y RN-65: los dolores de cada buyer persona, los únicos que pueden ir
+// en el embudo y en la columna dolor del calendario.
+function doloresPersonas(personas: Personas): { nombre: string; dolores: string[] }[] {
+  return personas.personas.map((p) => ({ nombre: p.nombre, dolores: p.dolores }));
 }
 
 // RN-54 y RN-55 (nota 8): los datos originales de la marca que recibe el

@@ -16,6 +16,9 @@ const fila = {
   escena: "Un viernes, con el cliente esperando la versión prometida",
   canal: "LinkedIn",
   formato: "Carrusel",
+  tipo: "CARRUSEL" as const,
+  intencion: "EDUCAR" as const,
+  formula: "PAS" as const,
   tema: "Cómo entregamos en 6 semanas",
   objetivo: "Que nos conozca",
   llamadoAccion: "Guarda el carrusel",
@@ -74,10 +77,10 @@ const datos: DatosExcel = {
   ],
   vozTonoMarca: null,
   etapas: [etapa],
-  calendario: [{ ...fila, inicioSemana: "2027-02-08", indicador: "Alcance" }],
+  // RN-47: el N° y el día los calcula el servicio.
+  calendario: [{ ...fila, numero: 5, dia: "Mar 9-feb" }],
   // Todas las etapas aprobadas: el calendario no lleva aviso.
   etapasCalendario: { incluidas: ["ALCANCE"], pendientes: [] },
-  conFecha: true,
   muestra: [{ numero: 1, fila, pieza }],
   piezas: [
     {
@@ -127,22 +130,39 @@ describe("armarLibro", () => {
     expect(valores(embudo, 2)[5]).toBe("Retrasos en cada entrega");
   });
 
-  it("RN-47 y RN-62: el calendario trae la fecha de inicio de la semana si se dio", async () => {
+  it("RN-61: la hoja Calendario trae sus 13 columnas en orden, con la hora vacía y el tipo con su formato", async () => {
     const libro = await releer(await armarLibro(datos, ["CALENDARIO"]));
     const hoja = libro.getWorksheet("Calendario")!;
-    expect(valores(hoja, 1).slice(0, 3)).toEqual(["Semana", "Inicio de semana", "Etapa"]);
-    expect(hoja.getCell("A2").value).toBe(2);
-    expect(hoja.getCell("C2").value).toBe("Alcance");
-    // Rebanada 7: el inicio de semana es una celda de fecha, no texto.
-    const inicio = hoja.getCell("B2");
-    expect(inicio.value).toBeInstanceOf(Date);
-    expect((inicio.value as Date).toISOString().slice(0, 10)).toBe("2027-02-08");
-    expect(inicio.numFmt).toBe("dd/mm/yyyy");
-  });
-
-  it("RN-62: sin fecha, el calendario trae solo el número de semana", async () => {
-    const libro = await releer(await armarLibro({ ...datos, conFecha: false }, ["CALENDARIO"]));
-    expect(valores(libro.getWorksheet("Calendario")!, 1).slice(0, 2)).toEqual(["Semana", "Etapa"]);
+    expect(valores(hoja, 1)).toEqual([
+      "N°",
+      "Día",
+      "Hora",
+      "Red",
+      "Tipo",
+      "Etapa",
+      "Intención",
+      "Fórmula",
+      "Pilar",
+      "Buyer persona",
+      "Dolor",
+      "Tema",
+      "CTA",
+    ]);
+    expect(valores(hoja, 2)).toEqual([
+      "5",
+      "Mar 9-feb",
+      "",
+      "LinkedIn",
+      "Carrusel (Carrusel)",
+      "Alcance",
+      "Educar",
+      "PAS",
+      "Procesos",
+      "El dueño que crece",
+      "Retrasos en cada entrega",
+      "Cómo entregamos en 6 semanas",
+      "Guarda el carrusel",
+    ]);
   });
 
   it("RN-62 y RN-66: con etapas pendientes, la primera fila del calendario las avisa y el encabezado baja a la 2", async () => {
@@ -155,12 +175,25 @@ describe("armarLibro", () => {
     expect(hoja.getCell("A1").value).toBe(
       "Incluye: Alcance. Pendientes: Interacción y Conversión (se agregan al aprobar su tramo).",
     );
-    expect(valores(hoja, 2).slice(0, 3)).toEqual(["Semana", "Inicio de semana", "Etapa"]);
-    expect(hoja.getCell("A3").value).toBe(2);
+    expect(valores(hoja, 2).slice(0, 3)).toEqual(["N°", "Día", "Hora"]);
+    expect(hoja.getCell("A3").value).toBe(5);
     expect(hoja.views[0]).toMatchObject({ state: "frozen", ySplit: 2 });
     expect(hoja.pageSetup.printTitlesRow).toBe("2:2");
     const fondoAlcance = `FF${etapasRace.ALCANCE.fondo.slice(1).toUpperCase()}`;
-    expect(hoja.getCell("C3").fill).toMatchObject({ fgColor: { argb: fondoAlcance } });
+    expect(hoja.getCell("F3").fill).toMatchObject({ fgColor: { argb: fondoAlcance } });
+  });
+
+  it("RN-62 y RN-67: la guía del calendario explica las 4 intenciones y las 4 fórmulas", async () => {
+    const libro = await releer(await armarLibro(datos, ["GUIA_CALENDARIO", "CALENDARIO"]));
+    expect(libro.worksheets.map((h) => h.name)).toEqual(["Guía del calendario", "Calendario"]);
+    const textos = libro.getWorksheet("Guía del calendario")!.getSheetValues().flat().map(String);
+    expect(textos).toContain("Intención: qué busca provocar la pieza en quien la ve.");
+    expect(textos).toContain("Fórmula: el orden en que la pieza presenta sus ideas.");
+    for (const nombre of ["Entretener", "Educar", "Inspirar", "Convencer", "PAS", "BAB", "AIDA", "FAB"]) {
+      expect(textos).toContain(nombre);
+    }
+    expect(textos).toContain("Emocional: atrapa y se comparte, sin vender.");
+    expect(textos).toContain("problema → agitación → solución.");
   });
 
   it("RN-62: la hoja de voz y tono de marca trae personalidad, ejes y ajuste por buyer persona", async () => {
@@ -175,14 +208,12 @@ describe("armarLibro", () => {
     expect(textos).toContain('"soluciones a la medida"\n"se lo explico sencillo"');
   });
 
-  it("RN-47: el calendario trae el dolor, la escena y el indicador de cada fila", async () => {
-    const libro = await releer(await armarLibro({ ...datos, conFecha: false }, ["CALENDARIO"]));
-    const hoja = libro.getWorksheet("Calendario")!;
-    const titulos = valores(hoja, 1);
-    const fila2 = valores(hoja, 2);
-    expect(fila2[titulos.indexOf("Dolor")]).toBe("Retrasos en cada entrega");
-    expect(fila2[titulos.indexOf("Escena")]).toBe("Un viernes, con el cliente esperando la versión prometida");
-    expect(fila2[titulos.indexOf("Indicador")]).toBe("Alcance");
+  it("RN-61: el calendario no trae el brief (escena y objetivo), el indicador, la semana ni el formato aparte", async () => {
+    const libro = await releer(await armarLibro(datos, ["CALENDARIO"]));
+    const titulos = valores(libro.getWorksheet("Calendario")!, 1);
+    for (const sale of ["Escena", "Objetivo", "Indicador", "Semana", "Formato"]) expect(titulos).not.toContain(sale);
+    const textos = libro.getWorksheet("Calendario")!.getSheetValues().flat().map(String);
+    expect(textos).not.toContain("Un viernes, con el cliente esperando la versión prometida");
   });
 
   it("RN-61: los campos del formato van en columnas separadas", async () => {
@@ -229,7 +260,7 @@ describe("armarLibro", () => {
     for (const [nombre, celda] of [
       ["Embudo", "A2"],
       ["Control", "A2"],
-      ["Calendario", "C2"],
+      ["Calendario", "F2"],
       ["Piezas", "C2"],
     ] as const) {
       expect(libro.getWorksheet(nombre)!.getCell(celda).fill).toMatchObject({ fgColor: { argb: fondoAlcance } });

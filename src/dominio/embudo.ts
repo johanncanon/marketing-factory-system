@@ -122,34 +122,41 @@ export function validarEmbudo(
 
 // --- Dolores de cada etapa (rebanada 9) ----------------------------------------
 
-// RN-64: lo que una pieza puede atacar de una buyer persona: sus necesidades,
-// sus dolores y sus objeciones, escritos igual.
-export function motivosDePersona(p: { necesidades: string[]; dolores: string[]; objeciones: string[] }): string[] {
-  return [...p.necesidades, ...p.dolores, ...p.objeciones];
+// RN-64 y RN-65: un dolor "copiado igual" se compara sin distinguir
+// mayúsculas, espacios de más ni la puntuación final (la IA a veces quita el
+// punto al copiarlo).
+export function claveDolor(texto: string): string {
+  return normalizar(texto).replace(/[\s.;:,…]+$/u, "");
 }
 
-// RN-64: devuelve los problemas de los dolores del embudo; vacío si cumplen.
-// Cada etapa ataca al menos un dolor, copiado igual de una necesidad, un dolor
-// o una objeción de alguna buyer persona (`motivos`), y cada dolor de las
+export function mismoDolor(a: string, b: string): boolean {
+  return claveDolor(a) === claveDolor(b);
+}
+
+const dolorEnLista = (dolor: string, lista: string[]) => lista.some((x) => mismoDolor(x, dolor));
+
+// RN-64 (4): devuelve los problemas de los dolores del embudo; vacío si
+// cumplen. Cada etapa ataca al menos un dolor, copiado igual de los dolores de
+// alguna buyer persona (no una necesidad ni una objeción), y cada dolor de las
 // buyer personas lo ataca al menos una etapa: si no, el calendario no podría
 // cubrirlo.
 export function problemasDoloresEmbudo(
   etapas: { etapa: EtapaRace; dolores: string[] }[],
-  personas: { motivos: string[]; dolores: string[] }[],
+  personas: { dolores: string[] }[],
 ): string[] {
   const problemas: string[] = [];
-  const motivos = personas.flatMap((p) => p.motivos);
+  const dolores = personas.flatMap((p) => p.dolores);
   for (const e of etapas) {
     if (e.dolores.length === 0) problemas.push(`La etapa ${e.etapa} no ataca ningún dolor.`);
     for (const dolor of e.dolores) {
-      if (!estaEnLista(dolor, motivos)) {
-        problemas.push(`La etapa ${e.etapa} ataca «${dolor.trim()}», que no está en las buyer personas.`);
+      if (!dolorEnLista(dolor, dolores)) {
+        problemas.push(`La etapa ${e.etapa} ataca «${dolor.trim()}», que no es un dolor de las buyer personas.`);
       }
     }
   }
   const atacados = etapas.flatMap((e) => e.dolores);
-  for (const dolor of personas.flatMap((p) => p.dolores)) {
-    if (!estaEnLista(dolor, atacados)) problemas.push(`Ninguna etapa ataca el dolor «${dolor.trim()}».`);
+  for (const dolor of dolores) {
+    if (!dolorEnLista(dolor, atacados)) problemas.push(`Ninguna etapa ataca el dolor «${dolor.trim()}».`);
   }
   return problemas;
 }

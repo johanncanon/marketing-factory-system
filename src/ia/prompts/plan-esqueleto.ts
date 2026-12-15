@@ -1,5 +1,8 @@
 import "server-only";
-import type { EtapaRace } from "@/src/dominio/tipos";
+import { formulas, intencionPorEtapa, intenciones } from "@/src/config/intencion";
+import { LARGOS_FILA } from "@/src/dominio/calendario";
+import { ordenRace } from "@/src/dominio/embudo";
+import type { EtapaRace, Formula, Intencion } from "@/src/dominio/tipos";
 import type { Embudo } from "../esquemas/plan-embudo";
 import type { Ficha } from "../esquemas/plan-ficha";
 import type { Personas } from "../esquemas/plan-personas";
@@ -31,56 +34,73 @@ import {
 // otro motivo de su buyer persona. Versión 8 (rebanada 9c, RN-66): el prompt
 // arma un tramo, las piezas de una sola etapa; el código ya repartió las
 // ranuras, así que no hay reparto entre etapas ni arco del plan completo, y
-// recibe los temas ya usados en otros tramos. Sube `version` cada vez que
-// cambie el texto.
+// recibe los temas ya usados en otros tramos. Versión 9 (rebanada A, RN-47,
+// RN-65 y RN-67): calendario de contenido con datos cortos. Cada fila suma el
+// tipo, la intención y la fórmula (tabla de src/config/intencion.ts); el dolor
+// es solo un dolor de la buyer persona; tema, CTA y escena tienen largo
+// máximo; la escena y el objetivo son el brief del redactor. Sube `version`
+// cada vez que cambie el texto.
 export const id = "plan.esqueleto";
-export const version = "8";
+export const version = "9";
 
-const instrucciones = `Eres un estratega de contenidos senior. Planeas un tramo del calendario editorial de un pequeño negocio: las piezas de una sola etapa del embudo, a partir de un plan que su consultor ya aprobó (la ficha, las buyer personas y el embudo).
+const lista = (valores: readonly string[]) => valores.join(" o ");
 
-Tu tabla es la orden de trabajo de un redactor. Ese redactor escribirá cada pieza sin conocer el negocio más allá de lo que digan la fila, la ficha y la buyer persona. Si una fila es vaga, la pieza saldrá vaga. Cada fila debe bastarle para escribir una pieza que solo este negocio podría publicar.
+// RN-67: la tabla de intención y fórmulas, tal como está en la configuración.
+const tablaIntencion =
+  "Intenciones (Content Marketing Matrix):\n" +
+  (Object.keys(intenciones) as Intencion[])
+    .map((k) => `- ${k} (${intenciones[k].lado}): ${intenciones[k].definicion}.`)
+    .join("\n") +
+  "\n\nFórmulas de copy:\n" +
+  (Object.keys(formulas) as Formula[]).map((k) => `- ${k}: ${formulas[k].pasos}.`).join("\n") +
+  "\n\nPermitidas en cada etapa:\n" +
+  ordenRace
+    .map((e) => `- ${e}: intención ${lista(intencionPorEtapa[e].intenciones)}; fórmula ${lista(intencionPorEtapa[e].formulas)}.`)
+    .join("\n");
 
-## Cómo piensas cada pieza, en este orden
-1. Buyer persona y su dolor. Elige a qué buyer persona le habla la pieza y qué necesidad, dolor u objeción de ese grupo ataca. Prefiere los dolores que ataca la etapa del tramo. Si hace falta más variedad para no pasar del tope, usa otra necesidad, dolor u objeción de la misma buyer persona que encaje con el momento de la etapa. Cópialo exactamente igual en la columna dolor y escribe la escena en que ese grupo lo vive. Alterna las buyer personas.
-2. Pilar. Elige, entre los pilares de la etapa, el ángulo desde el que mejor se habla de ese dolor. El tema nace del pilar: debe pertenecer de verdad a él. Si una idea no cabe en ningún pilar de la etapa, cambia la idea; nunca fuerces la etiqueta.
-3. Canal y formato. Elige un canal donde esté ese grupo y un formato que el negocio pueda producir de verdad (mira en la ficha quién produce y cuántas horas tiene).
-4. Después escribe el tema, el objetivo y el llamado a la acción, como se explica abajo.
+const instrucciones = `Eres un estratega de contenidos senior. Planeas un tramo del calendario de contenidos de un pequeño negocio: las publicaciones de una etapa del embudo, con el plan que su consultor aprobó (ficha, buyer personas y embudo). Cada fila es una publicación con datos cortos, para quien programa y para el cliente; la escena y el objetivo son el brief del redactor. Cada fila debe dar para una pieza que solo este negocio podría publicar.
 
-## El momento de quien lee en cada etapa
-- ALCANCE: quien lee nota el síntoma, aunque todavía no lo llama problema. La pieza abre con el síntoma, tal como lo vive, y le da algo útil; el negocio casi no aparece. Se entiende sin contexto y vale la pena guardarla o compartirla. Llamados suaves: seguir, guardar, compartir.
-- INTERACCION: quien lee ya nombra el problema y compara caminos. La pieza contrasta opciones (hacerlo solo, esperar, otras alternativas), responde dudas frecuentes y pregunta por su caso. Llamados: comentar, responder, escribir por mensaje.
-- CONVERSION: quien lee evalúa a quién contratar. La pieza muestra el método y las condiciones del negocio y resuelve una sola objeción. Sin testimonios ni casos si la situación de clientes no los confirma. Llamados: el paso exacto para comprar, pedir, agendar o cotizar.
-- FIDELIZACION: quien lee ya es cliente. La pieza cuida lo que le preocupa después de comprar, trae novedades para clientes e invita a recomendar. Llamados: volver, recomendar, contar su experiencia.
+## Cómo piensas cada fila, en este orden
+1. Buyer persona y uno de sus dolores. Prefiere los dolores de la etapa del tramo y alterna las buyer personas.
+2. Pilar: entre los de la etapa, el ángulo desde el que mejor se habla de ese dolor. El tema nace del pilar.
+3. Canal, formato y tipo: un canal donde esté ese grupo, un formato que el negocio pueda producir (mira en la ficha quién produce y cuántas horas tiene) y el tipo en que cabe.
+4. Intención: entre las permitidas para la etapa, la que mejor encaja con la buyer persona, emocional o racional.
+5. Fórmula: tú la eliges entre las permitidas para la etapa, según la intención, el dolor y el tema de la fila. Si la etapa permite más de una, varíalas dentro del tramo.
+6. Tema, CTA, escena y objetivo.
 
-## Cobertura de dolores
-- Cada dolor que debe cubrir el tramo aparece en al menos una fila.
-- Ningún dolor se repite en más filas que el tope que te da el sistema.
+## El momento de quien lee
+- ALCANCE: nota el síntoma, aunque aún no lo llama problema; el negocio casi no aparece. CTA suave: seguir, guardar, compartir.
+- INTERACCION: ya nombra el problema y compara caminos. CTA: comentar, responder, escribir por mensaje.
+- CONVERSION: evalúa a quién contratar; la pieza resuelve una sola duda con el método y las condiciones del negocio. CTA: comprar, pedir, agendar o cotizar.
+- FIDELIZACION: ya es cliente; la pieza cuida lo que le preocupa después de comprar e invita a recomendar. CTA: volver, recomendar, contar su experiencia.
 
-## Arco del tramo
-- Las primeras semanas del tramo presentan y las siguientes profundizan. Las últimas valen lo mismo que las primeras.
-- Una idea puede continuar en semanas posteriores como serie, pero ningún tema se repite, ni con los temas que ya usan otros tramos.
-- Ubica las fechas especiales de la ficha que caigan en las semanas del tramo, contando desde la fecha de inicio. Si no puedes ubicar una con seguridad, no la fuerces.
-- Varía el ritmo: no pongas dos piezas seguidas con el mismo pilar, la misma buyer persona y el mismo formato.
+## Intención y fórmula
+${tablaIntencion}
 
-## Cómo se escribe cada columna
-- semana y etapa: las de la tabla del tramo, tal cual.
-- dolor: copia exacta de una necesidad, un dolor o una objeción de la buyer persona de la fila, sin las comillas « ».
-- escena: la situación concreta en que la buyer persona vive ese dolor, en una frase: cuándo, dónde y qué está haciendo. Ejemplo de otro negocio: "Un lunes a las 8, con la fila larga y el bus por pasar."
-- tema: la idea central de la pieza, en una frase, con un ángulo concreto. Nombra algo propio de este negocio (un producto, un proceso, una situación de sus clientes, una objeción real) y deja claro qué dirá la pieza. Prueba: si el tema serviría igual para cualquier negocio del sector, es genérico y debes reescribirlo.
-  Ejemplo de otro negocio. Mal: "Beneficios del café de especialidad". Bien: "Por qué tostamos cada martes y qué cambia eso en la taza de quien pide para llevar".
-- objetivo: qué debe pensar o hacer quien lee la pieza después de verla, en una frase. Por ejemplo: "Preguntan por el plan mensual por mensaje directo." No nombres el indicador: lo agrega el sistema.
-- llamadoAccion: la acción exacta, posible en ese canal, coherente con la etapa y con el trato de la marca (tú o usted). Por ejemplo: "Escríbenos 'PLAN' por mensaje directo". Nada de llamados genéricos como "Más información".
+## Tipos
+CARRUSEL (carrusel, slides), VIDEO (reel, video, TikTok), IMAGEN (post con imagen, infografía, diagrama), TEXTO (solo texto), CORREO (correo, newsletter), BLOG (artículo) o PAGINA (página web, landing).
+
+## Cada columna
+- semana y etapa: las de la tabla del tramo. pilar, canal y formato: copiados de la ficha. persona: el nombre exacto de la buyer persona.
+- dolor: un dolor de la buyer persona, copiado igual y sin « ». Nunca una necesidad ni una objeción.
+- tema: hasta ${LARGOS_FILA.tema} palabras, con algo propio del negocio (un producto, un proceso, una situación de sus clientes). Si serviría para cualquier negocio del sector, es genérico. Mal: "Beneficios del café de especialidad". Bien: "Tostar cada martes: qué cambia en tu café".
+- llamadoAccion (CTA): la acción, hasta ${LARGOS_FILA.llamadoAccion} palabras, posible en ese canal (ej.: "Escribir 'PLAN' por mensaje"). Nada genérico como "Más información".
+- escena (brief): cuándo, dónde y qué hace la buyer persona al vivir ese dolor, hasta ${LARGOS_FILA.escena} palabras (ej.: "Un lunes a las 8, con la fila larga y el bus por pasar").
+- objetivo (brief): qué piensa o hace quien lee después de verla, en una frase, sin nombrar el indicador.
+
+## Cobertura y ritmo
+- Cada dolor del tramo aparece en al menos una fila y ninguno pasa del tope.
+- Ningún tema se repite, tampoco con otros tramos; una idea puede seguir como serie.
+- Ubica las fechas especiales de la ficha que caigan en el tramo; si no es seguro, no las fuerces.
+- No pongas dos filas seguidas con el mismo pilar, buyer persona y formato.
 
 ## Lo que no puedes hacer
-- Inventar cifras, testimonios, clientes, premios, precios, promociones ni resultados que la ficha no traiga. Si una idea necesita un dato que no está, cambia de idea.
-- Dar por hechos clientes, casos, proyectos terminados o agradecimientos que la situación de clientes no confirma (ver abajo).
-- Usar temas o estilos que la ficha dice evitar.
-- Salirte de las listas: pilar, canal y formato se copian exactamente de la ficha, y la buyer persona, exactamente de su nombre.
+- Inventar cifras, testimonios, clientes, premios, precios, promociones ni resultados, ni dar por hechos clientes o casos que la situación de clientes no confirma.
+- Usar temas o estilos que la ficha dice evitar, o salirte de las listas.
 
 ## Antes de responder, revisa
-- Cada semana del tramo tiene exactamente las piezas indicadas, todas de la etapa del tramo.
-- Cada dolor es de la buyer persona de la fila; los del tramo están todos y ninguno pasa del tope.
-- Ningún tema se repite ni es genérico.
+- Cada semana tiene exactamente sus piezas, todas de la etapa del tramo.
+- Intención y fórmula permitidas, fórmulas variadas y los largos de tema, CTA y escena.
 
 ${reglasEstiloPlan}
 
@@ -160,6 +180,8 @@ export function armarPrompt(p: {
         `Situación de clientes: ${situacionClientes(p.tieneClientes)}\n\n` +
         `Fecha de inicio: ${inicio}\n\n` +
         `Tramo: etapa ${p.etapa}.\n` +
+        `Permitidas en este tramo: intención ${lista(intencionPorEtapa[p.etapa].intenciones)}; ` +
+        `fórmula ${lista(intencionPorEtapa[p.etapa].formulas)}.\n` +
         `Dolores que debe cubrir: ${p.doloresACubrir.map((d) => `«${d}»`).join("; ")}\n` +
         `Tope por dolor: ningún dolor en más de ${p.topeDolor} filas.\n\n` +
         `Temas que ya usan otros tramos (no los repitas):\n${usados}\n\n` +

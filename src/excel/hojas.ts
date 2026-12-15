@@ -1,6 +1,16 @@
 import "server-only";
 import type ExcelJS from "exceljs";
+import { textoTipo } from "@/src/config/calendario";
 import { etapasRace } from "@/src/config/etapas-race";
+import {
+  explicacionGuia,
+  formulas,
+  guiaFormulas,
+  guiaIntenciones,
+  intenciones,
+  lineaExplicacion,
+  type LineaGuia,
+} from "@/src/config/intencion";
 import type { EstadoPieza } from "@/src/dominio/piezas";
 import type { EtapaRace } from "@/src/dominio/tipos";
 import type { EtapaEmbudo } from "@/src/ia/esquemas/plan-embudo";
@@ -17,9 +27,9 @@ import type { FormatoPieza, Pieza, VozTonoMarca } from "@/src/ia/esquemas/plan-p
 
 export type PropositoExcel = { fase: string; texto: string };
 
-// RN-47 y RN-62: la fila del esqueleto con la fecha de inicio de su semana,
-// si el consultor dio una, y el indicador de su etapa, tomado del embudo.
-export type FilaExcel = FilaCalendario & { inicioSemana: string | null; indicador: string };
+// RN-47 y RN-62: la fila del calendario con su N° y su día ya calculados
+// ("Mar 14-ene" con fecha, "S3 · Mar" sin ella).
+export type FilaExcel = FilaCalendario & { numero: number; dia: string };
 
 // RN-49: pieza de la muestra, sobre su fila del esqueleto (numerada desde 1).
 export type MuestraExcel = { numero: number; fila: FilaCalendario; pieza: Pieza };
@@ -34,8 +44,8 @@ export type PiezaExcel = {
   chequeo: { aprobado: boolean; problemas: string[] } | null;
 };
 
-type Columna = { titulo: string; ancho: number; fecha?: boolean };
-type Celda = string | number | Date;
+type Columna = { titulo: string; ancho: number };
+type Celda = string | number;
 
 const nombresEtapa = (etapa: EtapaRace) => etapasRace[etapa].nombre;
 
@@ -109,11 +119,7 @@ function tabla(
 ) {
   const hoja = libro.addWorksheet(nombre);
   const filaTitulos = nota ? 2 : 1;
-  hoja.columns = columnas.map((c) => ({
-    key: c.titulo,
-    width: c.ancho,
-    ...(c.fecha ? { style: { numFmt: "dd/mm/yyyy" } } : {}),
-  }));
+  hoja.columns = columnas.map((c) => ({ key: c.titulo, width: c.ancho }));
   if (nota) {
     hoja.addRow([nota]);
     hoja.mergeCells(1, 1, 1, columnas.length);
@@ -330,10 +336,14 @@ export function hojaControl(libro: ExcelJS.Workbook, etapas: EtapaEmbudo[]): voi
 
 // --- Calendario ---------------------------------------------------------------
 
-// La fecha ya calculada por el dominio (AAAA-MM-DD), como celda de fecha de
-// Excel. A medianoche UTC, que es como ExcelJS la convierte a número de serie.
-function comoFecha(iso: string | null): Date | string {
-  return iso ? new Date(`${iso}T00:00:00Z`) : "";
+// RN-62 y RN-67: la guía para leer el calendario: qué significan la intención
+// y la fórmula, con el mismo texto que el cuadro de la app.
+export function hojaGuiaCalendario(libro: ExcelJS.Workbook): void {
+  const campos = (lineas: LineaGuia[]) => lineas.map((l): [string, string] => [l.nombre, l.texto]);
+  bloques(libro, "Guía del calendario", [
+    { titulo: lineaExplicacion(explicacionGuia.intencion), campos: campos(guiaIntenciones) },
+    { titulo: lineaExplicacion(explicacionGuia.formula), campos: campos(guiaFormulas) },
+  ]);
 }
 
 // RN-62 y RN-66: las etapas del calendario, por su nombre visible.
@@ -351,46 +361,47 @@ function notaEtapas(e: EtapasCalendarioExcel): string | undefined {
   return `${incluye}Pendientes: ${listaNombres(e.pendientes)} (se agregan al aprobar su tramo).`;
 }
 
-// RN-47: una fila por pieza. RN-62: con fecha, la de inicio de cada semana, y
-// un aviso si faltan etapas por aprobar (RN-66).
+// RN-61: una fila por publicación, con datos cortos para quien programa y el
+// cliente. La escena y el objetivo (el brief) no van: se ven en la app. La
+// hora queda vacía para quien programa. RN-62: un aviso si faltan etapas por
+// aprobar (RN-66).
 export function hojaCalendario(
   libro: ExcelJS.Workbook,
   filas: FilaExcel[],
-  conFecha: boolean,
   etapasCalendario: EtapasCalendarioExcel,
 ): void {
   const columnas: Columna[] = [
-    { titulo: "Semana", ancho: 8 },
-    ...(conFecha ? [{ titulo: "Inicio de semana", ancho: 14, fecha: true }] : []),
+    { titulo: "N°", ancho: 6 },
+    { titulo: "Día", ancho: 12 },
+    { titulo: "Hora", ancho: 8 },
+    { titulo: "Red", ancho: 14 },
+    { titulo: "Tipo", ancho: 24 },
     { titulo: "Etapa", ancho: 14 },
+    { titulo: "Intención", ancho: 12 },
+    { titulo: "Fórmula", ancho: 10 },
     { titulo: "Pilar", ancho: 20 },
     { titulo: "Buyer persona", ancho: 25 },
     { titulo: "Dolor", ancho: 35 },
-    { titulo: "Escena", ancho: 40 },
-    { titulo: "Canal", ancho: 14 },
-    { titulo: "Formato", ancho: 14 },
-    { titulo: "Tema", ancho: 45 },
-    { titulo: "Objetivo", ancho: 40 },
-    { titulo: "Indicador", ancho: 25 },
-    { titulo: "Llamado a la acción", ancho: 35 },
+    { titulo: "Tema", ancho: 40 },
+    { titulo: "CTA", ancho: 22 },
   ];
   tabla(
     libro,
     "Calendario",
     columnas,
     filas.map((f) => [
-      f.semana,
-      ...(conFecha ? [comoFecha(f.inicioSemana)] : []),
+      f.numero,
+      f.dia,
+      "",
+      f.canal,
+      textoTipo(f.tipo, f.formato),
       nombresEtapa(f.etapa),
+      intenciones[f.intencion].nombre,
+      formulas[f.formula].nombre,
       f.pilar,
       f.persona,
       f.dolor,
-      f.escena,
-      f.canal,
-      f.formato,
       f.tema,
-      f.objetivo,
-      f.indicador,
       f.llamadoAccion,
     ]),
     { columna: "Etapa", valores: filas.map((f) => f.etapa) },

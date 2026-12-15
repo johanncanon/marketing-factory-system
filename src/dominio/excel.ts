@@ -12,11 +12,14 @@ export type ModuloExcel = (typeof modulosExcel)[number];
 
 // Hojas posibles, en el orden del libro (docs/producto.md, sección 6).
 // RN-62 (rebanada 9c): la voz y tono de marca va después de las buyer personas.
+// RN-62 y RN-67: la guía del calendario (intenciones y fórmulas) va justo antes
+// del calendario.
 export const hojasExcel = [
   "FICHA",
   "PERSONAS",
   "VOZ_TONO_MARCA",
   "EMBUDO",
+  "GUIA_CALENDARIO",
   "CALENDARIO",
   "PIEZAS",
   "CONTROL",
@@ -51,13 +54,14 @@ export function modulosNoDisponibles(pedidos: ModuloExcel[], disponibles: Modulo
 
 // RN-62: las hojas de una combinación de módulos. Esencial va siempre. La
 // muestra aprobada va solo si va el calendario sin las piezas. Con la muestra
-// aprobada, la voz y tono de marca va en cualquier descarga.
+// aprobada, la voz y tono de marca va en cualquier descarga. La guía del
+// calendario va con el calendario.
 export function hojasDe(modulos: ModuloExcel[], muestraAprobada: boolean): HojaExcel[] {
   const calendario = modulos.includes("CALENDARIO");
   const piezas = modulos.includes("PIEZAS");
   return hojasExcel.filter((h) => {
     if (h === "VOZ_TONO_MARCA") return muestraAprobada;
-    if (h === "CALENDARIO") return calendario;
+    if (h === "GUIA_CALENDARIO" || h === "CALENDARIO") return calendario;
     if (h === "PIEZAS") return piezas;
     if (h === "MUESTRA") return calendario && !piezas && muestraAprobada;
     return true;

@@ -76,9 +76,9 @@ function Logo(p: { canal: string; className?: string }) {
   return <Icono aria-hidden className={clase} />;
 }
 
-export function RedSocial(p: { canal: string }) {
+export function RedSocial(p: { canal: string; className?: string }) {
   return (
-    <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
+    <span className={cn("inline-flex items-center gap-1.5 font-semibold text-foreground", p.className)}>
       <Logo canal={p.canal} />
       {p.canal}
     </span>

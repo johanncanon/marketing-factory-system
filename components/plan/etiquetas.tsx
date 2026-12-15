@@ -91,6 +91,17 @@ export function EtapaEtiqueta(p: { etapa: string | undefined }) {
   );
 }
 
+// Versión discreta de la etapa: solo el punto de color y el nombre, en letra
+// pequeña. Para listas donde la etiqueta completa pesaría demasiado.
+export function EtapaPunto(p: { etapa: EtapaRace }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground">
+      <span aria-hidden className={cn("size-2 rounded-full", puntoEtapa[p.etapa])} />
+      {etapasRace[p.etapa].nombre}
+    </span>
+  );
+}
+
 // Rebanada 7: dónde y qué se publica: la red, el tipo de contenido que hay
 // que producir (con el ícono de su tipo, si la pieza ya lo tiene) y la etapa.
 // En la muestra también la semana; por mes, la semana va como subtítulo.

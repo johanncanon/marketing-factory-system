@@ -108,4 +108,7 @@ CÓMO LO COMPRUEBO (30 segundos, más la entrevista)
 REGLAS
 Sigue CLAUDE.md. Presenta el plan, con el esquema de Prisma propuesto, y
 espera mi aprobación. Pide permiso antes de correr los scripts que gastan.
+
+Alcance mínimo: haz solo lo necesario para que la entrevista funcione en la consola. Deja para después el script evaluar:extraccion, los avisos (jerga, longitud y 80 %) y reprocesarPendientes.
+
 ```
