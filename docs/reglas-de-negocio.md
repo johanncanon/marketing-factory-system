@@ -19,7 +19,7 @@
 | RN-01 | El sistema genera planes de marketing para pymes y minipymes, tanto nuevas como con clientes | Decidida | — |
 | RN-02 | En el MVP corre solo en local, con un solo usuario (el consultor) y sin cuentas | Decidida | — |
 | RN-03 | La Fase 1 la llena el consultor junto con su cliente, el dueño del negocio | Decidida | — |
-| RN-04 | Las preguntas se dirigen al dueño en lenguaje llano y piden una sola cosa, con un máximo de 25 palabras y sin la jerga listada en `docs/guiones/situacion.md`. Las sugerencias numéricas van en rangos, pero el dueño puede dar una cifra exacta. El código revisa la jerga y la longitud y guarda un aviso para el consultor | Decidida | 1a |
+| RN-04 | Las preguntas se dirigen al dueño en lenguaje llano y piden una sola cosa, con un máximo de 25 palabras y sin la jerga listada en `docs/v1/guiones/situacion.md`. Las sugerencias numéricas van en rangos, pero el dueño puede dar una cifra exacta. El código revisa la jerga y la longitud y guarda un aviso para el consultor | Decidida | 1a |
 | RN-05 | El trato (tú o usted) se elige al crear cada proyecto, con "usted" por defecto. Aplica solo a la entrevista: el tono de la marca con sus clientes se decide en Estrategia (RN-55) | Decidida | 1a y 1b |
 | RN-06 | Durante la entrevista siempre se ve el avance ("3 de 6 temas"). Hay un panel del consultor, cerrado por defecto, con los datos extraídos y sus citas, los avisos y los costos. La matriz se suma ahí en la rebanada 3 | Decidida | 1b |
 | RN-07 | Antes de usar el sistema con un cliente, se le avisa que su información la procesa un proveedor de IA (Anthropic) | Pendiente | Antes del primer cliente |

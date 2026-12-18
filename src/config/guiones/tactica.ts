@@ -1,7 +1,7 @@
 import type { GuionFase } from "@/src/dominio/tipos";
 import { jergaBase } from "./jerga";
 
-// GuionFase de Táctica (RN-14). Fuente: docs/guiones/tactica.md (versión 1),
+// GuionFase de Táctica (RN-14). Fuente: docs/v1/guiones/tactica.md (versión 1),
 // secciones 1, 2 y 3. Si el guion cambia, se transcribe de nuevo aquí y se
 // sube la versión de los prompts afectados.
 

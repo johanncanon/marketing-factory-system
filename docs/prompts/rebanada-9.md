@@ -6,7 +6,7 @@ Pega en Plan Mode solo el texto que está dentro del recuadro. Hazlo después de
 Rebanada 9. Requiere la 8 cerrada. Lee CLAUDE.md y, en
 docs/reglas-de-negocio.md, RN-45, RN-47, RN-51, RN-57, RN-58, RN-61
 y RN-63.
-Revisa docs/guiones/situacion.md y src/config/catalogo.ts;
+Revisa docs/v1/guiones/situacion.md y src/config/catalogo.ts;
 src/ia/prompts/plan-ficha.ts, plan-personas.ts, plan-embudo.ts,
 plan-esqueleto.ts y plan-comun.ts; src/ia/esquemas/plan-ficha.ts,
 plan-personas.ts, plan-embudo.ts, plan-esqueleto.ts y plan-pieza.ts;
@@ -29,7 +29,7 @@ repite los mismos ángulos.
 ENTRA
 A. Entrevista: la fuente de los dolores.
    - 1 o 2 claves nuevas en el catálogo y en el guion de Situación
-     (fuente: docs/guiones/situacion.md), con cita, en lenguaje llano
+     (fuente: docs/v1/guiones/situacion.md), con cita, en lenguaje llano
      y sin jerga. Preguntas de referencia: "¿Qué problema tienen sus
      clientes cuando llegan a usted?" y "¿Qué les preocupa antes de
      comprarle?".

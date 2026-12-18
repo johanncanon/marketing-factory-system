@@ -1,4 +1,4 @@
-// Evaluación del extractor (docs/guiones/situacion.md, sección 6). Usa la
+// Evaluación del extractor (docs/v1/guiones/situacion.md, sección 6). Usa la
 // API real: gasta y se corre solo con permiso (RN-73).
 // Se ejecuta con `npm run evaluar:extraccion`.
 import "dotenv/config";

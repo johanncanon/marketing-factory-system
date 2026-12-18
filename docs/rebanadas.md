@@ -1,6 +1,6 @@
 # Plan de construcción por rebanadas
 
-*Versión 1.6 · 7 de diciembre de 2026 · La rebanada 9c genera el calendario por tramos*
+*Versión 1.7 · 18 de diciembre de 2026 · Entrevista v2: Fase 0 de diseño y rebanadas V2-1 a V2-7. La 10 queda en pausa*
 
 **Principio:** primero los cimientos técnicos (rebanadas 0a, 0b y 0c), sin lógica de negocio. Después, una rebanada de negocio a la vez. Antes de cada rebanada de negocio se cierran sus reglas en `docs/reglas-de-negocio.md`.
 
@@ -87,7 +87,7 @@ Las carpetas `.claude/skills/` y `.claude/settings.json` se guardan en git. Así
 | 0a | Esqueleto, base de datos y verificación | Ninguna (es técnica) | Hecha |
 | 0b | Puerta única de IA y control de costo | RN-70 a RN-73 (supuestos técnicos) | Hecha |
 | 0c | Tubería de streaming (laboratorio) | Ninguna | Hecha |
-| 1a | Motor de la entrevista de Situación. Prompt en `docs/prompts/rebanada-1a.md` | Cerradas: RN-04, 12, 14, 15, 16, 20, 22, 23, 74, más `docs/guiones/situacion.md` | Hecha |
+| 1a | Motor de la entrevista de Situación. Prompt en `docs/prompts/rebanada-1a.md` | Cerradas: RN-04, 12, 14, 15, 16, 20, 22, 23, 74, más `docs/v1/guiones/situacion.md` | Hecha |
 | 1b | Pantalla de la entrevista de Situación. Prompt en `docs/prompts/rebanada-1b.md` | Cerradas: RN-05, 06, 13, 24 | Hecha |
 | 2 | Cierre de fase y propósito refinado (se construyó junto con la 3) | RN-16 a RN-19 | Hecha |
 | 3 | Las otras 5 fases | RN-12, RN-21, RN-22 y RN-25, más el guion y el catálogo de las otras 5 fases | Hecha |
@@ -97,15 +97,35 @@ Las carpetas `.claude/skills/` y `.claude/settings.json` se guardan en git. Así
 | 6 | Excel por módulos. Prompt en `docs/prompts/rebanada-6.md` | Cerradas: RN-60 a RN-62 | Hecha |
 | 7 | Pulido visual con `frontend-design`, `shadcn` y `web-design-guidelines`. Prompt en `docs/prompts/rebanada-7.md` | Cerradas: RN-06 (sin cambios) | Hecha |
 | 8 | Voz de marca. Prompt en `docs/prompts/rebanada-8.md` | Cerradas: RN-49, RN-55, RN-57 y RN-58 | Hecha |
-| 9a | Del dolor a la pieza (I): entrevista, ficha, buyer personas y embudo. Prompt en `docs/prompts/rebanada-9.md` | Cerradas: RN-16 (17 turnos), RN-42, RN-45, RN-57 y RN-64 (nueva: de 4 a 8 dolores en la ficha, como hipótesis coherentes), más `docs/guiones/situacion.md` versión 3 | Hecha |
+| 9a | Del dolor a la pieza (I): entrevista, ficha, buyer personas y embudo. Prompt en `docs/prompts/rebanada-9.md` | Cerradas: RN-16 (17 turnos), RN-42, RN-45, RN-57 y RN-64 (nueva: de 4 a 8 dolores en la ficha, como hipótesis coherentes), más `docs/v1/guiones/situacion.md` versión 3 | Hecha |
 | 9b | Del dolor a la pieza (II): calendario, formatos y Excel. Prompt en `docs/prompts/rebanada-9.md` | Cerradas: RN-47, RN-51, RN-61, RN-63 (avisos en la muestra) y RN-65 (nueva: cobertura de dolores, tope del 15 % de las filas) | Hecha |
 | 9c | Calendario por tramos: un tramo por etapa, generado y aprobado por separado. El código reparte la grilla y la IA llena las filas | Cerradas: RN-41, RN-43, RN-47, RN-49, RN-56 (reemplazada), RN-62, RN-65 y RN-66 (nueva) | Hecha |
 | A | Calendario nuevo: una fila por publicación, con datos cortos, intención (Content Marketing Matrix) y fórmula de copy. Escena y objetivo quedan como brief interno, solo en la app. Prompt en `docs/prompts/rebanada-A-Calendario.md` | Cerradas: RN-47, RN-61, RN-62 (fechas del día y hoja "Guía del calendario"), RN-64 (punto 4), RN-65 y RN-67 (nueva: tabla de intención y fórmulas) | Hecha |
-| B | Piezas nuevas: el redactor escribe con fórmula, voz y tono de marca, y cada campo queda listo para copiar y pegar, igual en la app y en el Excel. Prompt en `docs/prompts/rebanada-B-piezas.md` | Por cerrar: RN-50, RN-51, RN-55 y RN-61 | Pendiente |
-| 10 | Redactor por pieza y API de lotes. Prompt en `docs/prompts/rebanada-10.md` | Por cerrar: RN-50, RN-70 y la frase "más capaz que el modelo que redacta" de RN-52 | Por construir |
+| B | Piezas nuevas: el redactor escribe con fórmula, voz y tono de marca, y cada campo queda listo para copiar y pegar, igual en la app y en el Excel. Prompt en `docs/prompts/rebanada-B-piezas.md` | Cerradas: RN-50, RN-51, RN-55 y RN-61 | Hecha |
+| 10 | Redactor por pieza y API de lotes. Prompt en `docs/prompts/rebanada-10.md` | Por cerrar: RN-50, RN-70 y la frase "más capaz que el modelo que redacta" de RN-52 | En pausa (la entrevista v2 va primero) |
 | 11 | Chequeo con estándar. Prompt en `docs/prompts/rebanada-11.md` | Por cerrar: RN-52, RN-53 y RN-63 (decidida: extensión por formato) | Por construir |
 
 **Rebanadas 8 a 11 (calidad del copy).** El Excel de Software Factory (36 piezas, commit `74ed428`) no se podía publicar ni usar para generar imágenes. Las rebanadas atacan las causas en este orden, que no se cambia: 8 → 9 → A (calendario) → B (piezas) → 10 → 11. La 9 depende de la 8; A depende de la 9c; B depende de A; la 10 y la 11 dependen de la 8, la 9, A y B. La 9 ahora incluye también la fuente de los dolores: se preguntan en la entrevista y pasan por la ficha, las buyer personas y el embudo hasta el calendario. La antigua rebanada 8 (app en Docker, restauración de copias y prueba completa) sale del plan; sus notas pasaron a `notas/mejoras.md` (nota 12).
+
+### Entrevista v2
+
+Es una entrevista más corta y profunda: 18 preguntas, historias del pasado y una tabla de sectores con ruta de canales. Convive con la v1 hasta retirarla.
+
+- **Documentos:** `docs/v2/`.
+- **Reglas:** RE-xx, en `docs/v2/reglas-entrevista.md`.
+- **Orden:** Fase 0 → V2-1 → V2-2 → V2-3 y V2-4 (pueden ir en paralelo) → V2-5 → V2-7 → prueba real → V2-6. Cada rebanada tiene su propio plan.
+
+| # | Rebanada | Reglas | Depende de | Estado |
+| --- | --- | --- | --- | --- |
+| V2-0 | Fase 0: reglas, guiones, catálogo y tabla de sectores v2, sin código | RE-01 a RE-61 | — | En revisión: falta terminar el ensayo de preguntas (desde la pregunta 6) antes de la V2-1 |
+| V2-1 | Versión en `Proyecto` (migración), selector y etiqueta, catálogo y guiones v2 en `src/config/` y resolver único. Todo el código usa el catálogo de la versión, incluida la ficha. Prompt en `docs/v2/prompts/rebanada-V2-1.md` | RE-01 a RE-05, RE-10 a RE-12, RE-31, RE-50 a RE-52, RE-60 | V2-0 | Por construir |
+| V2-2 | Preguntas fijas y botones sin IA, selector de sector, el código elige el siguiente tema para lanzar las preguntas fijas, sin «No sé» en la v2 y dictado por voz. Prompt en `docs/v2/prompts/rebanada-V2-2.md` | RE-22 a RE-25, RE-27, RE-28 | V2-1 | Por construir |
+| V2-3 | El código pone las claves de cada pregunta de la IA, entrevistador v2 con esquema fijo, extractor v2 y su evaluación. Prompt en `docs/v2/prompts/rebanada-V2-3.md` | RE-20 a RE-22, RE-25, RE-26, RE-28, RE-30, RE-32 | V2-2 | Por construir |
+| V2-4 | Tabla de sectores en `src/config/`, tarjeta en Táctica y ruta de canales. Prompt en `docs/v2/prompts/rebanada-V2-4.md` | RE-33, RE-40 a RE-44 | V2-2 | Por construir |
+| V2-5 | Ficha v2: prompt con los datos nuevos, recordatorio de la meta sin número y sección de la ruta en la app y el Excel. Prompt en `docs/v2/prompts/rebanada-V2-5.md` | RE-32, RE-34, RE-45, RE-60 | V2-3 y V2-4 | Por construir |
+| V2-7 | El calendario y las piezas siguen la ruta: cada etapa en su red, llamados a la acción hacia el canal de cierre y «cómo armarla» en el redactor. Prompt en `docs/v2/prompts/rebanada-V2-7.md` | RE-42, RE-45, más una RN de la Fase 2 por proponer | V2-5 | Por construir |
+| — | Entrevista real v2 frente a v1: preguntas, minutos y USD | — | V2-7 | Prueba del consultor |
+| V2-6 | Retiro de la v1 (su catálogo queda como histórico). Prompt en `docs/v2/prompts/rebanada-V2-6.md` | RE-05, RE-61 | Prueba real | Por construir |
 
 **Pendiente, sin rebanada:** preguntar en la entrevista por la experiencia real del dueño y sumarla a `clavesPaqueteRedactor`. Sin hechos propios, el texto no puede sonar genuino (nota 11 de `notas/mejoras.md`).
 

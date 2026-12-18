@@ -1,7 +1,7 @@
 import type { CatalogoDatos, ClaveCatalogo } from "@/src/dominio/tipos";
 
 // CatalogoDatos (RN-22). Fuente: la sección 4 de cada guion en
-// docs/guiones/ (situacion.md, objetivos.md, estrategia.md, tactica.md,
+// docs/v1/guiones/ (situacion.md, objetivos.md, estrategia.md, tactica.md,
 // accion.md y control.md). Si un guion cambia, se transcribe de nuevo aquí.
 
 const situacion = (

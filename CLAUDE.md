@@ -12,9 +12,10 @@ Documentos de referencia. Léelos cuando la tarea lo pida; no copies su contenid
 - `docs/reglas-de-negocio.md`: reglas con id (RN-xx) y su estado (Decidida, Supuesto, Pendiente).
 - `docs/rebanadas.md`: requerimientos técnicos (RT-xx), plan de construcción y estado de cada rebanada.
 - `docs/arquitectura.md`: estructura de carpetas, contrato de cada capa, mapa del dominio y trampas conocidas. Léelo antes de crear archivos nuevos.
-- `docs/guiones/`: guion y catálogo de cada fase; son la fuente de los archivos de `src/config/`.
+- `docs/v1/guiones/`: guion y catálogo de cada fase de la entrevista v1; son la fuente de los archivos de `src/config/`.
+- `docs/v2/`: entrevista v2, en construcción. Contiene `reglas-entrevista.md` (reglas RE-xx), `guiones/` (guion y catálogo de cada fase), `sectores.md` (tabla de sectores y ruta de canales) y `entrevista-v2.md` (la idea original).
 
-**Si los documentos se contradicen:** manda `docs/reglas-de-negocio.md` en lo de negocio y este archivo en lo técnico. `docs/archivo/` es historial: no lo leas ni lo cites.
+**Si los documentos se contradicen:** manda `docs/reglas-de-negocio.md` en lo de negocio, salvo en la entrevista de los proyectos v2, donde mandan las RE-xx de `docs/v2/reglas-entrevista.md`. Este archivo manda en lo técnico. `docs/archivo/` es historial: no lo leas ni lo cites.
 
 ## Forma de trabajo (método Karpathy: pasos pequeños, el humano manda, verificar rápido)
 

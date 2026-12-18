@@ -99,7 +99,7 @@ Cada llamada a la IA queda en la tabla `LlamadaIa` con sus 4 tipos de tokens, co
 | `docs/reglas-de-negocio.md` | Reglas RN con su estado |
 | `docs/rebanadas.md` | Plan y estado de construcción |
 | `docs/prompts/` | Prompt de cada rebanada para Plan Mode |
-| `docs/guiones/` | Guion de cada fase de la entrevista |
+| `docs/v1/guiones/` | Guion de cada fase de la entrevista |
 | `notas/mejoras.md` | Ideas pendientes, fuera del plan vigente |
 
 ## Forma de trabajo

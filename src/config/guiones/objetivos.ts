@@ -1,7 +1,7 @@
 import type { GuionFase } from "@/src/dominio/tipos";
 import { jergaBase } from "./jerga";
 
-// GuionFase de Objetivos (RN-14). Fuente: docs/guiones/objetivos.md
+// GuionFase de Objetivos (RN-14). Fuente: docs/v1/guiones/objetivos.md
 // (versión 1), secciones 1, 2 y 3. Si el guion cambia, se transcribe de
 // nuevo aquí y se sube la versión de los prompts afectados.
 

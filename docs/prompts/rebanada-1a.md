@@ -3,7 +3,7 @@
 Pega en Plan Mode solo el texto que está dentro del recuadro.
 
 ```
-Rebanada 1a. Lee CLAUDE.md, docs/arquitectura.md, docs/guiones/situacion.md
+Rebanada 1a. Lee CLAUDE.md, docs/arquitectura.md, docs/v1/guiones/situacion.md
 y en docs/reglas-de-negocio.md las reglas RN-04, RN-12, RN-14, RN-15, RN-16,
 RN-20, RN-22, RN-23, RN-73 y RN-74. Usa las skills regla-de-negocio y
 tarea-de-ia.
@@ -25,7 +25,7 @@ ENTRA
      primeraPregunta por trato con 3 sugerencias, temas con id, nombre
      visible y guía).
 2. src/config/catalogo.ts y src/config/guiones/situacion.ts: transcribe
-   docs/guiones/situacion.md tal cual. Una prueba valida ambos con Zod y su
+   docs/v1/guiones/situacion.md tal cual. Una prueba valida ambos con Zod y su
    coherencia: cada clave apunta a un tema existente, cada tema tiene al
    menos una clave obligatoria y cada condición apunta a una clave y una
    opción que existen.

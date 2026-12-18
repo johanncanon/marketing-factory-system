@@ -1,7 +1,7 @@
 import type { GuionFase } from "@/src/dominio/tipos";
 import { jergaBase } from "./jerga";
 
-// GuionFase de Estrategia (RN-14). Fuente: docs/guiones/estrategia.md
+// GuionFase de Estrategia (RN-14). Fuente: docs/v1/guiones/estrategia.md
 // (versión 1), secciones 1, 2 y 3. Si el guion cambia, se transcribe de
 // nuevo aquí y se sube la versión de los prompts afectados.
 
@@ -52,6 +52,6 @@ export const guionEstrategia: GuionFase = {
         "habla de tú o de usted a sus clientes",
     },
   ],
-  // Jerga extra de esta fase (docs/guiones/estrategia.md, sección 1).
+  // Jerga extra de esta fase (docs/v1/guiones/estrategia.md, sección 1).
   jergaProhibida: [...jergaBase, "propuesta de valor", "pilares", "público objetivo", "ROI"],
 };

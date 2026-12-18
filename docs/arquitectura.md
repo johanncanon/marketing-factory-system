@@ -36,7 +36,7 @@ components/
 src/
   config/entorno.ts                     0a  variables de entorno validadas
   config/catalogo.ts                    1a  CatalogoDatos: claves, tipos, condiciones, casillas y capas
-  config/guiones/situacion.ts           1a  GuionFase de Situación (fuente: docs/guiones/situacion.md)
+  config/guiones/situacion.ts           1a  GuionFase de Situación (fuente: docs/v1/guiones/situacion.md)
   config/guiones/<fase>.ts              3   GuionFase de las otras 5 fases
   dominio/tope.ts                       0b  puedeGastar
   dominio/tipos.ts                      1a  Fase, EtapaRace, EstadoDato, tipos de valor y esquemas Zod

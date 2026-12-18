@@ -3,7 +3,7 @@ import type { CatalogoDatos, ClaveCatalogo } from "@/src/dominio/tipos";
 import type { MensajeIa, SistemaIa } from "../puerta";
 
 // Prompt de la tarea entrevista.extraer (RN-15 paso 2, RN-22). Fuente de las
-// reglas: docs/guiones/situacion.md, sección 5. Versión 3: mismas
+// reglas: docs/v1/guiones/situacion.md, sección 5. Versión 3: mismas
 // instrucciones, con el catálogo de las 6 fases. Versión 4 (rebanada 9,
 // RN-64): mismas instrucciones; el catálogo suma los problemas y las
 // preocupaciones de los clientes. Sube `version` cada vez que cambie el texto.

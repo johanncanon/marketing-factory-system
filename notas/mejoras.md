@@ -5,7 +5,7 @@ Notas del usuario sobre ideas para revisar más adelante. No son instrucciones n
 ## 1. Una sola fuente para cada regla
 *Anotada el 26 de noviembre de 2026, rebanada 1a.*
 
-Hoy una misma regla vive en tres lugares: el documento (`docs/reglas-de-negocio.md`, `docs/guiones/`), el código (`src/config/`, `src/dominio/`) y el texto de los prompts. Cada cambio obliga a actualizar los tres y es fácil que se desalineen.
+Hoy una misma regla vive en tres lugares: el documento (`docs/reglas-de-negocio.md`, `docs/v1/guiones/`), el código (`src/config/`, `src/dominio/`) y el texto de los prompts. Cada cambio obliga a actualizar los tres y es fácil que se desalineen.
 
 Opciones a revisar:
 - que el documento sea la única fuente y el código lo lea;

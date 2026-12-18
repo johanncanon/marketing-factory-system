@@ -2,7 +2,7 @@ import type { GuionFase } from "@/src/dominio/tipos";
 import { jergaBase } from "./jerga";
 
 // GuionFase de Acción (RN-14, RN-21: solo límites reales). Fuente:
-// docs/guiones/accion.md (versión 1), secciones 1, 2 y 3. Si el guion
+// docs/v1/guiones/accion.md (versión 1), secciones 1, 2 y 3. Si el guion
 // cambia, se transcribe de nuevo aquí y se sube la versión de los prompts
 // afectados.
 

@@ -1,7 +1,7 @@
 import type { GuionFase } from "@/src/dominio/tipos";
 import { jergaBase } from "./jerga";
 
-// GuionFase de Situación (RN-14). Fuente: docs/guiones/situacion.md
+// GuionFase de Situación (RN-14). Fuente: docs/v1/guiones/situacion.md
 // (versión 3), secciones 1, 2, 3 y 5. Si el guion cambia, se transcribe de
 // nuevo aquí y se sube la versión de los prompts afectados.
 
