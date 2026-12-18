@@ -16,20 +16,26 @@ import {
   XIcon,
   type LucideIcon,
 } from "lucide-react";
+import { useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { esSinDato } from "@/src/dominio/piezas";
 import type { Parcial, VozTonoMarca } from "@/src/servicios/plan";
+import { partirUltimaPalabra } from "./bloques-texto";
 import { TextoFrases } from "./texto-frases";
 
 // Cuadro propio de la voz y tono de marca (RN-49 y RN-55): cómo habla la
 // marca. La voz es fija; el tono cambia según la buyer persona. Arriba lo que
-// define la voz (personalidad y tono); después cómo se escribe, lo que la
-// marca defiende, el ajuste por buyer persona y lo que nunca dice. El origen
-// de cada dato se consulta en un ícono, sin ensuciar la lectura. Acepta
-// contenido parcial mientras llega. Se aprueba junto con la muestra.
+// define la voz (personalidad y tono) y, junto al tono, su ajuste para cada
+// buyer persona, en pestañas; después cómo se escribe (también en pestañas),
+// lo que la marca defiende y lo que nunca dice. Los ejes del tono son un dial:
+// al aparecer la tarjeta, cada punto se desliza del centro a su lugar (sin
+// movimiento si se pidió reducirlo). El origen de cada dato se consulta en un
+// ícono tenue que se aviva al pasar por su fila. Acepta contenido parcial
+// mientras llega. Se aprueba junto con la muestra.
 
 type ConOrigen = { origen?: (string | undefined)[] };
 
@@ -79,7 +85,8 @@ function Origen({ origen }: ConOrigen) {
       <TooltipTrigger
         type="button"
         aria-label={`De dónde sale: ${visibles.join(", ")}`}
-        className="ml-1 inline-flex size-5 translate-y-0.5 items-center justify-center rounded-full text-muted-foreground/70 hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        // Tenue hasta pasar por su fila (`group/fila`) o llegar con Tab.
+        className="ml-1 inline-flex size-5 translate-y-0.5 items-center justify-center rounded-full text-muted-foreground/40 transition-colors group-hover/fila:text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-reduce:transition-none"
       >
         <InfoIcon aria-hidden className="size-3.5" />
       </TooltipTrigger>
@@ -88,6 +95,21 @@ function Origen({ origen }: ConOrigen) {
         <span translate="no">{visibles.map((o) => (o === "ficha" ? "la ficha" : o)).join(", ")}</span>
       </TooltipContent>
     </Tooltip>
+  );
+}
+
+// El texto con su ícono de origen pegado a la última palabra (en un span que
+// no se corta): así el ícono nunca queda solo en una línea.
+function TextoConOrigen({ texto, origen }: { texto: string } & ConOrigen) {
+  const { inicio, ultima } = partirUltimaPalabra(texto);
+  return (
+    <>
+      {inicio}
+      <span className="whitespace-nowrap">
+        {ultima}
+        <Origen origen={origen} />
+      </span>
+    </>
   );
 }
 
@@ -111,8 +133,7 @@ function Texto({
   if (porFrases) return <TextoFrases texto={texto} alFinal={<Origen origen={origen} />} />;
   return (
     <span className={className}>
-      {texto}
-      <Origen origen={origen} />
+      <TextoConOrigen texto={texto} origen={origen} />
     </span>
   );
 }
@@ -122,7 +143,7 @@ function Seccion(p: { icono: LucideIcon; titulo: string; ayuda?: string; childre
   return (
     <section className={cn("flex flex-col gap-3", p.className)}>
       <div className="flex flex-col gap-0.5">
-        <h4 className="flex items-center gap-2 text-base font-semibold">
+        <h4 className="flex items-center gap-2 text-base font-semibold text-balance">
           <Icono aria-hidden className="size-4 text-primary" />
           {p.titulo}
         </h4>
@@ -133,12 +154,44 @@ function Seccion(p: { icono: LucideIcon; titulo: string; ayuda?: string; childre
   );
 }
 
-// El elemento central: la posición en cada eje como una barra de 5 segmentos.
-function Eje(p: { posicion?: number; desde: string; hasta: string; explicacion?: string } & ConOrigen) {
+// La entrada del dial: al aparecer la lista de ejes en pantalla, cada punto
+// sale del centro y se desliza a su lugar. Marca la lista con `data-tono`:
+// "centro" (sin transición, al montar) y luego "listo" (con transición). Sin
+// JavaScript, o si se pidió reducir el movimiento, los puntos ya están en su
+// lugar y no se mueven.
+function useEntradaDelTono() {
+  const ref = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    const lista = ref.current;
+    if (!lista || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    lista.dataset.tono = "centro";
+    const observador = new IntersectionObserver(
+      (entradas) => {
+        if (!entradas.some((e) => e.isIntersecting)) return;
+        observador.disconnect();
+        // Un cuadro después, para que el navegador pinte el centro antes de mover.
+        requestAnimationFrame(() => requestAnimationFrame(() => (lista.dataset.tono = "listo")));
+      },
+      { threshold: 0.4 },
+    );
+    observador.observe(lista);
+    return () => observador.disconnect();
+  }, []);
+  return ref;
+}
+
+// El elemento central: la posición en cada eje como un dial, una pista con 5
+// marcas y un punto donde está la marca, con el tramo desde el primer extremo
+// relleno. `orden` escalona la entrada de cada eje.
+function Eje(p: { posicion?: number; desde: string; hasta: string; explicacion?: string; orden: number } & ConOrigen) {
   const { posicion, desde, hasta } = p;
   const lectura = posicion ? lecturaEje(posicion, desde, hasta) : null;
+  const fraccion = posicion ? (posicion - 1) / 4 : 0;
+  // Al centro (posición 3) se llega con un desplazamiento de la pista entera.
+  const alCentro = `${(0.5 - fraccion) * 100}%`;
+  const retraso = { transitionDelay: `${p.orden * 90}ms` };
   return (
-    <li className="flex flex-col gap-1.5">
+    <li className="group/fila flex flex-col gap-1.5">
       <div className="flex items-baseline justify-between gap-3">
         <span className="text-sm font-medium">{lectura ?? <Cargando className="w-32" />}</span>
         {posicion ? <span className="text-xs text-muted-foreground tabular-nums">{posicion} de 5</span> : null}
@@ -148,24 +201,41 @@ function Eje(p: { posicion?: number; desde: string; hasta: string; explicacion?:
         aria-label={
           lectura ? `${desde} a ${hasta}: ${lectura.toLocaleLowerCase("es")}, ${posicion} de 5` : `${desde} a ${hasta}`
         }
-        className="grid grid-cols-[4.5rem_1fr_4.5rem] items-center gap-2 text-xs text-muted-foreground"
+        // overflow-x-clip: mientras espera en el centro, la pista desplazada no se sale.
+        className="grid grid-cols-[4.5rem_1fr_4.5rem] items-center gap-2 overflow-x-clip text-xs text-muted-foreground"
       >
         <span>{desde}</span>
-        <span className="grid grid-cols-5 gap-1" aria-hidden>
-          {SEGMENTOS.map((n) => (
-            <span
-              key={n}
-              className={cn(
-                "h-2 rounded-full",
-                posicion === n ? "bg-primary" : posicion && n < posicion ? "bg-primary/25" : "bg-muted",
-              )}
-            />
-          ))}
+        <span className="relative h-2 rounded-full bg-muted" aria-hidden>
+          {/* Las 5 marcas de la pista. */}
+          <span className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-between px-[3px]">
+            {SEGMENTOS.map((n) => (
+              <span key={n} className="size-0.5 rounded-full bg-muted-foreground/40" />
+            ))}
+          </span>
+          {posicion ? (
+            <>
+              {/* El tramo relleno, del primer extremo al punto. */}
+              <span
+                className="absolute inset-y-0 left-0 w-full origin-left rounded-full bg-primary/25 [transform:var(--relleno)] group-data-[tono=centro]/tono:[transform:scaleX(0.5)] group-data-[tono=listo]/tono:[transition:transform_700ms_cubic-bezier(0.22,1,0.36,1)]"
+                style={{ ...retraso, ["--relleno" as string]: `scaleX(${fraccion})` }}
+              />
+              {/* El punto: la pista entera se desplaza, así el punto viaja en proporción. */}
+              <span
+                className="absolute inset-0 group-data-[tono=centro]/tono:[transform:translateX(var(--al-centro))] group-data-[tono=listo]/tono:[transition:transform_700ms_cubic-bezier(0.22,1,0.36,1)]"
+                style={{ ...retraso, ["--al-centro" as string]: alCentro }}
+              >
+                <span
+                  className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary shadow-sm ring-3 ring-background"
+                  style={{ left: `${fraccion * 100}%` }}
+                />
+              </span>
+            </>
+          ) : null}
         </span>
         <span className="text-right">{hasta}</span>
       </div>
       {p.explicacion ? (
-        <p className="text-sm text-muted-foreground">
+        <p className="max-w-[36rem] text-sm text-balance text-muted-foreground">
           <Texto texto={p.explicacion} origen={p.origen} />
         </p>
       ) : null}
@@ -173,16 +243,70 @@ function Eje(p: { posicion?: number; desde: string; hasta: string; explicacion?:
   );
 }
 
-function Mini(p: { icono: LucideIcon; titulo: string; children: React.ReactNode }) {
-  const Icono = p.icono;
+// Pestañas de la tarjeta. Desde 900 px de ancho van en columna a la izquierda
+// y el texto a la derecha: así el texto conserva su ancho de lectura y el
+// espacio de la derecha no queda vacío. Más angosto, van arriba, en fila (y
+// pasan a otra fila si no caben). Con las flechas del teclado se pasa de una a
+// otra. Un solo panel, del alto de su contenido, que entra con un fundido.
+type Pestana = { valor: string; titulo: ReactNode; icono?: LucideIcon; contenido: ReactNode };
+
+const EN_COLUMNA = "(min-width: 900px)";
+
+// Si la consulta de ancho se cumple. En el servidor (y al hidratar) vale false:
+// las pestañas llegan en fila y pasan a columna al cargar, sin desajustes.
+function useAnchoMinimo(consulta: string) {
+  return useSyncExternalStore(
+    (avisar) => {
+      const medio = window.matchMedia(consulta);
+      medio.addEventListener("change", avisar);
+      return () => medio.removeEventListener("change", avisar);
+    },
+    () => window.matchMedia(consulta).matches,
+    () => false,
+  );
+}
+
+function Pestanas(p: { nombre: string; pestanas: Pestana[] }) {
+  const enColumna = useAnchoMinimo(EN_COLUMNA);
+  if (p.pestanas.length === 0) return <Cargando />;
   return (
-    <div className="flex flex-col gap-1.5 rounded-lg border bg-background p-3">
-      <span className="flex items-center gap-1.5 text-sm font-semibold">
-        <Icono aria-hidden className="size-4 text-muted-foreground" />
-        {p.titulo}
-      </span>
-      <div className="text-sm leading-relaxed">{p.children}</div>
-    </div>
+    <Tabs
+      defaultValue={p.pestanas[0].valor}
+      orientation={enColumna ? "vertical" : "horizontal"}
+      className="gap-3 data-[orientation=vertical]:grid data-[orientation=vertical]:grid-cols-[minmax(11rem,15rem)_minmax(0,36rem)] data-[orientation=vertical]:items-start data-[orientation=vertical]:gap-8"
+    >
+      <TabsList
+        variant="line"
+        aria-label={p.nombre}
+        className="w-full justify-start group-data-[orientation=horizontal]/tabs:h-auto group-data-[orientation=horizontal]/tabs:flex-wrap group-data-[orientation=horizontal]/tabs:gap-x-4 group-data-[orientation=horizontal]/tabs:gap-y-1 group-data-[orientation=horizontal]/tabs:border-b group-data-[orientation=horizontal]/tabs:pb-1 group-data-[orientation=vertical]/tabs:items-stretch group-data-[orientation=vertical]/tabs:gap-1 group-data-[orientation=vertical]/tabs:border-r group-data-[orientation=vertical]/tabs:p-0 group-data-[orientation=vertical]/tabs:pr-3"
+      >
+        {p.pestanas.map((t) => {
+          const Icono = t.icono;
+          return (
+            <TabsTrigger
+              key={t.valor}
+              value={t.valor}
+              // En columna, la marca de la activa es una barra sobre el borde
+              // derecho de la lista (12 px de relleno + 1 px de borde).
+              className="h-auto flex-none items-start px-1 py-1.5 text-left whitespace-normal [&_svg]:mt-0.5 group-data-[orientation=vertical]/tabs:py-2 group-data-[orientation=vertical]/tabs:after:right-[-14px]"
+            >
+              {Icono ? <Icono aria-hidden /> : null}
+              {t.titulo}
+            </TabsTrigger>
+          );
+        })}
+      </TabsList>
+      {p.pestanas.map((t) => (
+        <TabsContent
+          key={t.valor}
+          value={t.valor}
+          // Cada frase de "Cómo escribimos" es un bloque corto: líneas parejas.
+          className="group/fila max-w-[36rem] text-base leading-[1.6] font-light text-pretty [&_p]:text-balance data-[state=active]:animate-in data-[state=active]:fade-in-0 data-[state=active]:slide-in-from-bottom-1 data-[state=active]:duration-200 motion-reduce:animate-none"
+        >
+          {t.contenido}
+        </TabsContent>
+      ))}
+    </Tabs>
   );
 }
 
@@ -202,6 +326,7 @@ export function VistaVozTonoMarca({ voz }: { voz: Parcial<VozTonoMarca> }) {
   const ajustes = (voz.ajustePorPersona ?? []).filter((a) => a !== undefined);
   const prohibido = (voz.prohibido ?? []).filter((f): f is string => Boolean(f));
   const gramatical = voz.personaGramatical?.valor;
+  const tono = useEntradaDelTono();
 
   return (
     <TooltipProvider delayDuration={150}>
@@ -252,18 +377,21 @@ export function VistaVozTonoMarca({ voz }: { voz: Parcial<VozTonoMarca> }) {
                   </li>
                 ) : null}
                 {personalidad.map((p, i) => (
-                  <li key={i} className="grid grid-cols-2 items-start gap-3 rounded-lg border bg-background px-3 py-2.5">
+                  <li
+                    key={i}
+                    className="group/fila grid grid-cols-2 items-start gap-3 rounded-lg border bg-background px-3 py-2.5 leading-[1.6] font-light text-balance"
+                  >
                     <span className="flex items-start gap-1.5 font-medium">
                       <CheckIcon aria-hidden className="mt-1 size-3.5 shrink-0 text-primary" />
                       <span>
                         <span className="sr-only">Somos: </span>
-                        {p.es ?? <Cargando className="w-20" />}
-                        <Origen origen={p.origen} />
+                        {p.es ? <TextoConOrigen texto={p.es} origen={p.origen} /> : <Cargando className="w-20" />}
                       </span>
                     </span>
+                    {/* Sin tachado: es texto que se lee. La × y el gris ya dicen "no". */}
                     <span className="flex items-start gap-1.5 text-muted-foreground">
                       <XIcon aria-hidden className="mt-1 size-3.5 shrink-0" />
-                      <span className="line-through decoration-muted-foreground/40">
+                      <span>
                         <span className="sr-only">No somos: </span>
                         {p.noEs ?? ""}
                       </span>
@@ -274,12 +402,13 @@ export function VistaVozTonoMarca({ voz }: { voz: Parcial<VozTonoMarca> }) {
             </Seccion>
 
             <Seccion icono={SlidersHorizontalIcon} titulo="Tono" ayuda="Dónde se ubica la marca entre cada par de extremos.">
-              <ul className="flex flex-col gap-4">
-                {ejes.map(({ clave, desde, hasta }) => {
+              <ul ref={tono} className="group/tono flex flex-col gap-4">
+                {ejes.map(({ clave, desde, hasta }, i) => {
                   const eje = voz.ejesTono?.[clave];
                   return (
                     <Eje
                       key={clave}
+                      orden={i}
                       posicion={eje?.posicion}
                       desde={desde}
                       hasta={hasta}
@@ -292,30 +421,56 @@ export function VistaVozTonoMarca({ voz }: { voz: Parcial<VozTonoMarca> }) {
             </Seccion>
           </div>
 
+          {/* Junto al tono, porque es su variación: la voz es fija y el tono se
+              ajusta para cada grupo. */}
+          <Seccion
+            icono={UsersRoundIcon}
+            titulo="Ajuste por buyer persona"
+            ayuda="La misma voz, con otro tono para cada grupo."
+            className="rounded-lg bg-accent/40 p-4"
+          >
+            <Pestanas
+              nombre="Buyer personas"
+              pestanas={ajustes.map((a, i) => ({
+                valor: `persona-${i}`,
+                icono: UsersRoundIcon,
+                titulo: a.persona ?? <Cargando className="w-32" />,
+                contenido: <Texto texto={a.ajuste} origen={a.origen} />,
+              }))}
+            />
+          </Seccion>
+
           <Separator />
 
           <Seccion icono={AlignLeftIcon} titulo="Cómo escribimos">
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              <Mini icono={gramatical === "YO" ? UserRoundIcon : UsersRoundIcon} titulo="Persona gramatical">
-                {gramatical ? (
-                  <>
-                    {gramatical === "YO" ? "Primera persona: «yo»." : "Primera persona del plural: «nosotros»."}
-                    <Origen origen={voz.personaGramatical?.origen} />
-                  </>
-                ) : (
-                  <Cargando />
-                )}
-              </Mini>
-              <Mini icono={AlignLeftIcon} titulo="Ritmo">
-                <Texto {...voz.ritmo} porFrases />
-              </Mini>
-              <Mini icono={BookOpenIcon} titulo="Tecnicismos">
-                <Texto {...voz.tecnicismos} porFrases />
-              </Mini>
-              <Mini icono={SparklesIcon} titulo="Metáforas">
-                <Texto {...voz.metaforas} porFrases />
-              </Mini>
-            </div>
+            <Pestanas
+              nombre="Cómo escribimos"
+              pestanas={[
+                {
+                  valor: "gramatical",
+                  icono: gramatical === "YO" ? UserRoundIcon : UsersRoundIcon,
+                  titulo: "Persona gramatical",
+                  contenido: gramatical ? (
+                    <p>
+                      <TextoConOrigen
+                        texto={gramatical === "YO" ? "Primera persona: «yo»." : "Primera persona del plural: «nosotros»."}
+                        origen={voz.personaGramatical?.origen}
+                      />
+                    </p>
+                  ) : (
+                    <Cargando />
+                  ),
+                },
+                { valor: "ritmo", icono: AlignLeftIcon, titulo: "Ritmo", contenido: <Texto {...voz.ritmo} porFrases /> },
+                {
+                  valor: "tecnicismos",
+                  icono: BookOpenIcon,
+                  titulo: "Tecnicismos",
+                  contenido: <Texto {...voz.tecnicismos} porFrases />,
+                },
+                { valor: "metaforas", icono: SparklesIcon, titulo: "Metáforas", contenido: <Texto {...voz.metaforas} porFrases /> },
+              ]}
+            />
           </Seccion>
 
           <Separator />
@@ -329,45 +484,18 @@ export function VistaVozTonoMarca({ voz }: { voz: Parcial<VozTonoMarca> }) {
                   </li>
                 ) : null}
                 {posturas.map((p, i) => (
-                  <li key={i} className="border-l-2 border-primary/60 py-0.5 pl-3 leading-relaxed">
+                  <li key={i} className="group/fila max-w-[36rem] border-l-2 border-primary/60 py-0.5 pl-3 leading-[1.6] font-light text-balance">
                     <Texto {...p} />
                   </li>
                 ))}
               </ul>
             </Seccion>
             <Seccion icono={GemIcon} titulo="Qué es premium">
-              <div className="rounded-lg bg-accent px-4 py-3 leading-relaxed text-accent-foreground">
+              <div className="group/fila max-w-[36rem] rounded-lg bg-accent px-4 py-3 leading-[1.6] font-light text-pretty text-accent-foreground">
                 <Texto {...voz.premium} />
               </div>
             </Seccion>
           </div>
-
-          <Separator />
-
-          <Seccion
-            icono={UsersRoundIcon}
-            titulo="Ajuste por buyer persona"
-            ayuda="La misma voz, con otro tono para cada grupo."
-          >
-            <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-              {ajustes.length === 0 ? (
-                <li>
-                  <Cargando />
-                </li>
-              ) : null}
-              {ajustes.map((a, i) => (
-                <li key={i} className="flex flex-col gap-1.5 rounded-lg border bg-background p-3">
-                  <span className="flex items-start gap-1.5 font-semibold">
-                    <UsersRoundIcon aria-hidden className="mt-1 size-3.5 shrink-0 text-primary" />
-                    {a.persona ?? <Cargando className="w-32" />}
-                  </span>
-                  <span className="text-sm leading-relaxed">
-                    <Texto texto={a.ajuste} origen={a.origen} />
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </Seccion>
 
           <Separator />
 

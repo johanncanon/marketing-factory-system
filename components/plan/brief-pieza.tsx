@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { formulas, intenciones, textoIntencion } from "@/src/config/intencion";
 import type { FilaCalendario } from "@/src/servicios/plan";
+import { mayuscula } from "./bloques-texto";
 import { FilaDato } from "./vista-pieza";
 
 // Rebanada B (RN-61): el brief del redactor y la revisión de la pieza, solo
@@ -13,8 +14,6 @@ import { FilaDato } from "./vista-pieza";
 // gris neutra. Trae lo que no se publica: el dolor, la escena y el objetivo de
 // la fila (RN-47), su intención y su fórmula (RN-67) y, debajo (`children`,
 // filas FilaDato), el origen, el estado y el chequeo de la pieza.
-
-const mayuscula = (texto: string) => texto.charAt(0).toLocaleUpperCase("es") + texto.slice(1);
 
 // El nombre de la intención o la fórmula y, en la misma línea, su explicación
 // en gris.

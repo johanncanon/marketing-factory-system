@@ -8,15 +8,18 @@ import { lineasDelCuerpo, type AvisoExtension } from "@/src/dominio/extension";
 import { camposPieza, gruposPieza, textoPublicacion, type CampoPieza, type IdGrupoPieza } from "@/src/dominio/piezas";
 import type { Parcial, Pieza } from "@/src/servicios/plan";
 import { formaDelTexto, type BloqueForma } from "./bloques-texto";
+import { RedSocial } from "./red-social";
 
 // Vista de una pieza redactada (RN-51), abierta. Rebanada B (RN-61): los mismos
 // grupos, campos y orden que las hojas Piezas y Muestra del Excel (salen de
 // src/dominio/piezas.ts), cada grupo con su color del Excel
-// (src/config/grupos-pieza.ts). Cada grupo es un panel y cada campo una fila:
-// su título, su texto tal cual se pega y su botón Copiar al lado. "Texto para
-// publicar" copia además la publicación completa. Solo se ven los campos con
-// texto y los grupos con algún campo. Acepta contenido parcial mientras llega.
-// RN-63: los campos fuera de rango se marcan con un aviso (solo la muestra).
+// (src/config/grupos-pieza.ts) en su etiqueta. Cada grupo es su título y, en
+// dos columnas, su contenido (como se publica o como la imagen) y, al margen,
+// un botón por parte con su nombre, que copia el texto tal cual se pega.
+// "Texto para publicar" copia además la publicación completa. Solo se ven los
+// campos con texto y los grupos con algún campo. Acepta contenido parcial
+// mientras llega. RN-63: los campos fuera de rango se marcan con un aviso
+// (solo la muestra).
 
 // Clases literales para que Tailwind las genere (mismos colores que el Excel).
 const fondoGrupo: Record<IdGrupoPieza, string> = {
@@ -49,9 +52,10 @@ function Avisos(p: { avisos: AvisoExtension[] }) {
   );
 }
 
-// Copia el texto tal cual, igual que su celda del Excel. El nombre de lo que
-// se copia va solo para lectores de pantalla, y el aviso de copiado se anuncia
-// aparte, sin tapar el texto del botón.
+// Copia el texto tal cual, igual que su celda del Excel. El botón muestra el
+// nombre de lo que copia (`etiqueta`); `nombre` agrega, solo para lectores de
+// pantalla, el verbo ("Copiar gancho"). El aviso de copiado se anuncia aparte,
+// sin tapar el texto del botón.
 function BotonCopiar(p: { texto: string; etiqueta?: string; nombre?: string; anuncio: string; destacado?: boolean }) {
   const [copiado, setCopiado] = useState(false);
   const temporizador = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -86,8 +90,14 @@ function BotonCopiar(p: { texto: string; etiqueta?: string; nombre?: string; anu
         )}
       >
         {copiado ? <CheckIcon aria-hidden data-icon="inline-start" /> : <CopyIcon aria-hidden data-icon="inline-start" />}
-        {copiado ? "Copiado" : (p.etiqueta ?? "Copiar")}
-        {p.nombre ? <span className="sr-only"> {p.nombre}</span> : null}
+        {copiado ? (
+          "Copiado"
+        ) : (
+          <span>
+            {p.nombre ? <span className="sr-only">{p.nombre} </span> : null}
+            {p.etiqueta ?? "Copiar"}
+          </span>
+        )}
       </Button>
       <span className="sr-only" aria-live="polite">
         {copiado ? p.anuncio : ""}
@@ -197,80 +207,85 @@ export function FilaDato(p: { titulo: string; children: ReactNode; accion?: Reac
 
 // --- Los grupos de la pieza (rebanada B) -------------------------------------------
 
-// Una parte de un grupo: su nombre (al margen), su contenido y su acción.
-type Parte = { clave: string; titulo: string; contenido: ReactNode; accion?: ReactNode };
+// Una parte de un grupo: su contenido y, al margen, sus botones (cada uno con
+// el nombre de lo que copia).
+type Parte = { clave: string; contenido: ReactNode; accion?: ReactNode; arriba?: boolean };
 
-// Las partes de un grupo en tres columnas: el nombre al margen izquierdo, en
-// gris pequeño; el contenido, hasta 65 caracteres de ancho; y Copiar al margen
-// derecho. Con `tarjeta`, una hoja blanca ocupa toda la columna del contenido
-// (es el ::before de la lista, en la columna 2 de todas las filas) y las partes
-// se leen seguidas, sin líneas, como se publican.
-function Partes(p: { partes: Parte[]; tarjeta?: boolean }) {
+// Las partes de un grupo en dos columnas: el contenido, hasta 65 caracteres de
+// ancho, y los botones al margen derecho, a la altura de su parte. Con
+// `tarjeta`, una hoja blanca ocupa toda la columna del contenido (es el ::before
+// de la lista, en la columna 1 de todas las filas) y las partes se leen
+// seguidas, sin líneas, como se publican; `cabecera` va arriba, dentro de ella.
+function Partes(p: { partes: Parte[]; tarjeta?: boolean; cabecera?: ReactNode }) {
+  const desde = p.cabecera ? 2 : 1;
   return (
-    <dl
+    <div
+      // Los botones caen en la misma columna con tarjeta y sin ella: la tarjeta
+      // suma 1,25 rem a cada lado del texto (relleno a la izquierda y parte del
+      // espacio entre columnas a la derecha); sin ella, la columna del contenido
+      // es 1,25 rem más ancha. La de los botones tiene un ancho mínimo fijo.
       className={cn(
-        "grid grid-cols-[6.5rem_minmax(0,65ch)_auto] items-baseline gap-x-8 gap-y-5",
-        p.tarjeta &&
-          "py-5 before:col-start-2 before:row-span-full before:row-start-1 before:-mx-5 before:-my-5 before:self-stretch before:rounded-lg before:border before:border-border before:bg-card before:shadow-xs before:content-['']",
+        "grid items-baseline gap-x-8 gap-y-4",
+        p.tarjeta
+          ? "grid-cols-[minmax(0,65ch)_minmax(8rem,auto)] py-4 pl-5 before:col-start-1 before:row-span-full before:row-start-1 before:-mx-5 before:-my-4 before:self-stretch before:rounded-lg before:border before:border-border before:bg-card before:shadow-xs before:content-['']"
+          : "grid-cols-[minmax(0,calc(65ch+1.25rem))_minmax(8rem,auto)]",
       )}
-      style={{ gridTemplateRows: `repeat(${p.partes.length}, auto)` }}
+      style={{ gridTemplateRows: `repeat(${p.partes.length + desde - 1}, auto)` }}
     >
+      {p.cabecera ? (
+        <div className="col-start-1 -mb-1" style={{ gridRow: 1 }}>
+          {p.cabecera}
+        </div>
+      ) : null}
       {p.partes.map((parte, i) => (
         <div key={parte.clave} className="contents">
-          <dt className="col-start-1 text-xs font-medium text-muted-foreground" style={{ gridRow: i + 1 }}>
-            {parte.titulo}
-          </dt>
-          <dd className="col-start-2 min-w-0 break-words" style={{ gridRow: i + 1 }}>
+          <div className="col-start-1 min-w-0 break-words" style={{ gridRow: i + desde }}>
             {parte.contenido}
-          </dd>
+          </div>
           {parte.accion ? (
-            <dd className="col-start-3 -my-1" style={{ gridRow: i + 1 }}>
+            <div
+              // `arriba`: junto al borde superior de un contenido alto (el lienzo), no a
+              // media altura.
+              className={cn("col-start-2 flex flex-col items-start", parte.arriba ? "self-start" : "-my-1")}
+              style={{ gridRow: i + desde }}
+            >
               {parte.accion}
-            </dd>
+            </div>
           ) : null}
         </div>
       ))}
-    </dl>
+    </div>
   );
 }
 
-// Un grupo de la pieza: una banda de su color con su título (y una acción) y,
-// sobre un fondo gris suave, sus partes.
-function PanelPieza(p: { titulo: string; fondo: string; accion?: ReactNode; children: ReactNode }) {
+// Un grupo de la pieza: su título en una etiqueta del color del Excel (y una
+// acción a la derecha) y, debajo, sus partes. Sin caja propia: la caja es la
+// publicación o la imagen.
+function GrupoPieza(p: { titulo: string; fondo: string; accion?: ReactNode; children: ReactNode }) {
   return (
-    <section aria-label={p.titulo} className="overflow-hidden rounded-lg border">
-      <header className={cn("flex min-h-10 items-center justify-between gap-3 px-4 py-1.5", p.fondo)}>
-        <h4 className="text-sm font-semibold text-balance">{p.titulo}</h4>
+    <section aria-label={p.titulo} className="flex flex-col gap-3">
+      <header className="flex min-h-8 flex-wrap items-center justify-between gap-3">
+        <h4 className={cn("rounded-md px-2 py-0.5 text-sm font-semibold text-balance", p.fondo)}>{p.titulo}</h4>
         {p.accion}
       </header>
-      <div className="bg-muted/50 px-5 py-6">{p.children}</div>
+      {p.children}
     </section>
   );
 }
 
 // "Para el diseño" de una imagen: el titular y el apoyo como irán sobre ella,
-// en un lienzo cuadrado de 18 rem, con sus botones Copiar debajo. Al lado (o
-// debajo, si no cabe), la descripción visual para la herramienta, con su Copiar.
+// en un lienzo cuadrado de 18 rem. Al lado (o debajo, si no cabe), la
+// descripción visual para la herramienta.
 function Lienzo(p: { titular: string; apoyo: string; descripcion: ReactNode }) {
   return (
     <div className="flex flex-wrap items-start gap-x-8 gap-y-4">
-      {p.titular || p.apoyo ? <LienzoImagen titular={p.titular} apoyo={p.apoyo} /> : null}
+      {p.titular || p.apoyo ? (
+        <div className="flex aspect-square w-full max-w-[18rem] flex-col items-center justify-center gap-3 rounded-lg border bg-card p-8 text-center shadow-xs">
+          {p.titular ? <p className="text-2xl font-semibold text-balance break-words">{p.titular}</p> : null}
+          {p.apoyo ? <p className="font-light text-balance break-words">{p.apoyo}</p> : null}
+        </div>
+      ) : null}
       {p.descripcion ? <div className="flex min-w-[14rem] flex-1 flex-col gap-2">{p.descripcion}</div> : null}
-    </div>
-  );
-}
-
-function LienzoImagen(p: { titular: string; apoyo: string }) {
-  return (
-    <div className="flex w-full max-w-[18rem] flex-col gap-2">
-      <div className="flex aspect-square w-full flex-col items-center justify-center gap-3 rounded-lg border bg-card p-8 text-center shadow-xs">
-        {p.titular ? <p className="text-2xl font-semibold text-balance break-words">{p.titular}</p> : null}
-        {p.apoyo ? <p className="font-light text-balance break-words">{p.apoyo}</p> : null}
-      </div>
-      <div className="flex flex-wrap gap-1">
-        {p.titular ? <BotonCopiar texto={p.titular} etiqueta="Copiar titular" anuncio="Titular: copiado." /> : null}
-        {p.apoyo ? <BotonCopiar texto={p.apoyo} etiqueta="Copiar apoyo" anuncio="Apoyo: copiado." /> : null}
-      </div>
     </div>
   );
 }
@@ -315,24 +330,25 @@ function Escenas(p: { escenas: { seVe?: string; seDice?: string }[] }) {
 }
 
 // `avisos`: campos fuera de rango (RN-63); solo los manda la muestra.
-export function VistaPieza(p: { pieza: Parcial<Pieza>; avisos?: AvisoExtension[] }) {
+// `canal`: la red de la fila, arriba de la publicación, como en su vista previa.
+export function VistaPieza(p: { pieza: Parcial<Pieza>; avisos?: AvisoExtension[]; canal?: string }) {
   const campos = camposPieza(p.pieza);
   const titulos = titulosDelCuerpo(p.pieza.formato);
   const formato = p.pieza.formato;
   const texto = (c: CampoPieza) => String(campos[c]).trim();
-  const copiar = (c: CampoPieza, titulo: string) => (
-    <BotonCopiar texto={String(campos[c])} nombre={titulo} anuncio={`${titulo}: copiado.`} />
+  // El botón de una parte: muestra su nombre y se anuncia "Copiar <nombre>".
+  const copiar = (c: CampoPieza, nombre: string, valor: string = String(campos[c])) => (
+    <BotonCopiar texto={valor} etiqueta={nombre} nombre="Copiar" anuncio={`${nombre}: copiado.`} />
   );
-  // Una parte de texto con su forma y su botón Copiar.
-  const parteDeTexto = (c: CampoPieza, titulo: string): Parte => ({
+  // Una parte de texto con su forma y su botón.
+  const parteDeTexto = (c: CampoPieza, nombre: string): Parte => ({
     clave: c,
-    titulo,
     contenido: <TextoCampo campo={c} texto={String(campos[c])} titulos={titulos} />,
-    accion: copiar(c, titulo),
+    accion: copiar(c, nombre),
   });
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-8">
       {p.avisos && p.avisos.length > 0 ? <Avisos avisos={p.avisos} /> : null}
       {gruposPieza.map((grupo) => {
         const conTexto = grupo.campos.filter((c) => texto(c.campo) !== "");
@@ -346,27 +362,31 @@ export function VistaPieza(p: { pieza: Parcial<Pieza>; avisos?: AvisoExtension[]
           tarjeta = false;
           partes = [];
           if (texto("titular") || texto("apoyo") || texto("descripcionVisual")) {
-            const nombre = titulo("descripcionVisual");
             const descripcion = texto("descripcionVisual") ? (
               <>
-                <p className="text-xs font-medium text-muted-foreground">{nombre}</p>
+                <p className="text-xs font-medium text-muted-foreground">{titulo("descripcionVisual")}</p>
                 <TextoCampo campo="descripcionVisual" texto={String(campos.descripcionVisual)} titulos={[]} />
-                <div>{copiar("descripcionVisual", nombre)}</div>
               </>
             ) : null;
             partes.push({
               clave: "imagen",
-              titulo: "Imagen",
+              arriba: true,
               contenido: <Lienzo titular={texto("titular")} apoyo={texto("apoyo")} descripcion={descripcion} />,
+              accion: (
+                <>
+                  {texto("titular") ? copiar("titular", titulo("titular"), texto("titular")) : null}
+                  {texto("apoyo") ? copiar("apoyo", titulo("apoyo"), texto("apoyo")) : null}
+                  {texto("descripcionVisual") ? copiar("descripcionVisual", "Descripción") : null}
+                </>
+              ),
             });
           }
           if (texto("diapositivasEscenas")) {
-            const nombre = titulo("diapositivasEscenas");
             const diapositivas = formato?.tipo === "CARRUSEL" ? definidos(formato.diapositivas) : [];
             const escenas = formato?.tipo === "VIDEO" ? (formato.escenas ?? []).filter((e) => e !== undefined && Boolean(e.seVe || e.seDice)) : [];
+            const nombre = formato?.tipo === "CARRUSEL" ? "Diapositivas" : formato?.tipo === "VIDEO" ? "Escenas" : titulo("diapositivasEscenas");
             partes.push({
               clave: "diapositivasEscenas",
-              titulo: formato?.tipo === "CARRUSEL" ? "Diapositivas" : formato?.tipo === "VIDEO" ? "Escenas" : nombre,
               contenido:
                 diapositivas.length > 0 ? (
                   <TiraDiapositivas diapositivas={diapositivas} />
@@ -379,14 +399,14 @@ export function VistaPieza(p: { pieza: Parcial<Pieza>; avisos?: AvisoExtension[]
             });
           }
           if (texto("duracion")) {
-            partes.push({ ...parteDeTexto("duracion", titulo("duracion")), titulo: "Duración", contenido: <p>{texto("duracion")} s</p> });
+            partes.push({ ...parteDeTexto("duracion", "Duración"), contenido: <p>Duración: {texto("duracion")}{"\u00a0"}s</p> });
           }
         } else {
           partes = conTexto.map((c) => parteDeTexto(c.campo, c.titulo));
         }
 
         return (
-          <PanelPieza
+          <GrupoPieza
             key={grupo.id}
             titulo={grupo.titulo}
             fondo={fondoGrupo[grupo.id]}
@@ -401,8 +421,12 @@ export function VistaPieza(p: { pieza: Parcial<Pieza>; avisos?: AvisoExtension[]
               ) : null
             }
           >
-            <Partes partes={partes} tarjeta={tarjeta} />
-          </PanelPieza>
+            <Partes
+              partes={partes}
+              tarjeta={tarjeta}
+              cabecera={grupo.id === "PUBLICAR" && p.canal ? <RedSocial canal={p.canal} className="text-sm" /> : undefined}
+            />
+          </GrupoPieza>
         );
       })}
     </div>

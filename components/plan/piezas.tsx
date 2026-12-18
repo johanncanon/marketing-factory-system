@@ -116,7 +116,7 @@ function FilaPieza(p: { vista: PiezaVista; parcial: PiezaParcial | undefined; en
     >
       {contenido ? (
         <>
-          <VistaPieza pieza={contenido} />
+          <VistaPieza pieza={contenido} canal={fila.canal} />
           <BriefPieza fila={fila}>
             <Respaldo origen={origen} />
             {guardada ? <EstadoRevision pieza={guardada} /> : null}

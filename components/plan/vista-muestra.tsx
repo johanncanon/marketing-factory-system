@@ -37,6 +37,7 @@ export function VistaMuestra(p: { muestra: Parcial<Muestra>; filas: FilaConDia[]
           >
             <VistaPieza
               pieza={pieza}
+              canal={fila?.canal}
               // Mientras llega, la pieza está incompleta: se revisa al guardarse.
               avisos={p.enVivo ? undefined : problemasExtension(pieza as Pieza)}
             />

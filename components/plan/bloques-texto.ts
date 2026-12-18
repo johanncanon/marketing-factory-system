@@ -212,3 +212,34 @@ export function formaDelTexto(lineas: LineaConMarca[]): BloqueForma[] {
   cerrar();
   return bloques;
 }
+
+// La primera letra en mayúscula, para mostrar (no cambia el dato).
+export const mayuscula = (texto: string) => texto.charAt(0).toLocaleUpperCase("es") + texto.slice(1);
+
+// Ficha del proyecto: una viñeta "Etiqueta: valor" ("Plazo: entre 6 y 8
+// meses") se muestra con la etiqueta resaltada. Es etiqueta si empieza con una
+// letra, no tiene puntos ni saltos de línea y mide hasta 40 caracteres y 6
+// palabras: así una frase con dos puntos ("El negocio no vende. El dueño dijo:
+// …") no cuenta. Si no hay etiqueta, `etiqueta` es null y el texto va entero.
+const conEtiqueta = /^(\p{L}[^:.\n]{0,39}):\s+(\S[\s\S]*)$/u;
+
+export function etiquetaDeVineta(texto: string): { etiqueta: string | null; valor: string } {
+  const m = conEtiqueta.exec(texto);
+  if (!m || palabras(m[1]) > MAX_PALABRAS_ETIQUETA) return { etiqueta: null, valor: texto };
+  return { etiqueta: m[1], valor: m[2] };
+}
+
+// Voz y tono: el ícono de origen va pegado a la última palabra, para que no
+// quede solo en una línea. Parte el texto en lo anterior y la última palabra
+// (con su puntuación); los espacios del final no cuentan. Una "palabra" de
+// más de 24 caracteres (un enlace, un hashtag largo) no se pega: dentro de un
+// bloque que no se corta desbordaría, así que queda en `inicio`.
+const MAX_ULTIMA_PALABRA = 24;
+
+export function partirUltimaPalabra(texto: string): { inicio: string; ultima: string } {
+  const limpio = texto.trimEnd();
+  const corte = limpio.search(/\S+$/);
+  if (corte < 0) return { inicio: "", ultima: "" };
+  if (limpio.length - corte > MAX_ULTIMA_PALABRA) return { inicio: limpio, ultima: "" };
+  return { inicio: limpio.slice(0, corte), ultima: limpio.slice(corte) };
+}

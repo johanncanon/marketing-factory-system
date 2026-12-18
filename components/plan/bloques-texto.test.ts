@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { bloquesDeTexto, formaDelTexto, frasesDeTexto, partesConCitas, type BloqueForma } from "./bloques-texto";
+import {
+  bloquesDeTexto,
+  formaDelTexto,
+  frasesDeTexto,
+  mayuscula,
+  partesConCitas,
+  partirUltimaPalabra,
+  etiquetaDeVineta,
+  type BloqueForma,
+} from "./bloques-texto";
 
 // Rebanada 7: textos reales de Software Factory (fila 33 y muestra fila 53).
 const fila33 =
@@ -172,5 +181,49 @@ describe("formaDelTexto", () => {
   it("RN-61: no se pierde ningún carácter del texto", () => {
     const texto = `${cuerpo}\n\n## Título\n3) Tres\nsigue\n- viñeta`;
     expect(caracteres(formaDelTexto(lineas(texto, ["## Título"])))).toBe(texto.replace(/\s/g, ""));
+  });
+});
+
+describe("etiquetaDeVineta (ficha del proyecto)", () => {
+  it("separa la etiqueta corta del valor", () => {
+    expect(etiquetaDeVineta("Plazo: ver resultados entre 6 y 8 meses.")).toEqual({
+      etiqueta: "Plazo",
+      valor: "ver resultados entre 6 y 8 meses.",
+    });
+    expect(etiquetaDeVineta('Tono de la marca: "Experto pero cercano".').etiqueta).toBe("Tono de la marca");
+  });
+
+  it("no toma como etiqueta una frase con punto antes de los dos puntos", () => {
+    const texto = 'El negocio todavía no vende. El dueño dijo: "aun no, voy a empezar".';
+    expect(etiquetaDeVineta(texto)).toEqual({ etiqueta: null, valor: texto });
+  });
+
+  it("no toma etiquetas largas, horas ni textos sin dos puntos", () => {
+    const larga = "Propuesta de valor frente a las empresas grandes de software: el dueño no sabe.";
+    expect(etiquetaDeVineta(larga).etiqueta).toBeNull();
+    expect(etiquetaDeVineta("10: la hora de la reunión").etiqueta).toBeNull();
+    expect(etiquetaDeVineta("Recibe 0 mensajes al mes.").etiqueta).toBeNull();
+  });
+
+  it("muestra la primera letra en mayúscula sin cambiar el resto", () => {
+    expect(mayuscula("se le elegirá por explicar")).toBe("Se le elegirá por explicar");
+    expect(mayuscula("")).toBe("");
+  });
+});
+
+describe("partirUltimaPalabra (voz y tono)", () => {
+  it("separa la última palabra con su puntuación y conserva el espacio anterior", () => {
+    expect(partirUltimaPalabra("El dueño no pidió humor.")).toEqual({ inicio: "El dueño no pidió ", ultima: "humor." });
+    expect(partirUltimaPalabra('sonar "experto pero cercano".  ')).toEqual({ inicio: 'sonar "experto pero ', ultima: 'cercano".' });
+  });
+
+  it("con una sola palabra o texto vacío, todo va en la última", () => {
+    expect(partirUltimaPalabra("experto")).toEqual({ inicio: "", ultima: "experto" });
+    expect(partirUltimaPalabra("")).toEqual({ inicio: "", ultima: "" });
+  });
+
+  it("no pega una palabra de más de 24 caracteres, para que se pueda cortar", () => {
+    const texto = "Más en https://ejemplo.com/una-ruta-muy-larga";
+    expect(partirUltimaPalabra(texto)).toEqual({ inicio: texto, ultima: "" });
   });
 });
