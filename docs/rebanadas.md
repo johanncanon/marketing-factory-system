@@ -117,7 +117,7 @@ Es una entrevista más corta y profunda: 18 preguntas, historias del pasado y un
 
 | # | Rebanada | Reglas | Depende de | Estado |
 | --- | --- | --- | --- | --- |
-| V2-0 | Fase 0: reglas, guiones, catálogo y tabla de sectores v2, sin código | RE-01 a RE-61 | — | En revisión: falta terminar el ensayo de preguntas (desde la pregunta 6) antes de la V2-1 |
+| V2-0 | Fase 0: reglas, guiones, catálogo y tabla de sectores v2, sin código | RE-01 a RE-61 | — | Simulaciones terminadas (6 fases); falta reescribir guiones, catálogo, reglas y los prompts V2-2 y V2-3 desde `docs/v2/ensayos/aprendizajes.md` |
 | V2-1 | Versión en `Proyecto` (migración), selector y etiqueta, catálogo y guiones v2 en `src/config/` y resolver único. Todo el código usa el catálogo de la versión, incluida la ficha. Prompt en `docs/v2/prompts/rebanada-V2-1.md` | RE-01 a RE-05, RE-10 a RE-12, RE-31, RE-50 a RE-52, RE-60 | V2-0 | Por construir |
 | V2-2 | Preguntas fijas y botones sin IA, selector de sector, el código elige el siguiente tema para lanzar las preguntas fijas, sin «No sé» en la v2 y dictado por voz. Prompt en `docs/v2/prompts/rebanada-V2-2.md` | RE-22 a RE-25, RE-27, RE-28 | V2-1 | Por construir |
 | V2-3 | El código pone las claves de cada pregunta de la IA, entrevistador v2 con esquema fijo, extractor v2 y su evaluación. Prompt en `docs/v2/prompts/rebanada-V2-3.md` | RE-20 a RE-22, RE-25, RE-26, RE-28, RE-30, RE-32 | V2-2 | Por construir |
