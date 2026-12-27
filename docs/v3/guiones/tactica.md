@@ -38,12 +38,12 @@ En este orden. La agenda empieza por lo que Estrategia dejó como obstáculo, si
 ### O2 · Red principal, red de apoyo y lo que puede producir
 
 - **Claves:** `tactica.redPrincipal`, `tactica.redSecundaria` y `tactica.formatosPuede`
-- **Respuesta suficiente:** la red principal con su función, la red de apoyo si la hay, con la suya (por ejemplo, la difusión entre conocidos), y los formatos que puede hacer, con sus límites («videos cortos de pronto, pero sin salir yo»).
-- **Ancla:** la tarjeta del sector (o del sector parecido), con lo que el dueño hace hoy y la nota de Colombia como contraste (RE-55, C-23).
+- **Respuesta suficiente:** la red principal con su función, la red de apoyo si la hay, con la suya (por ejemplo, la difusión entre conocidos), y los formatos que puede hacer, con sus límites («videos cortos de pronto, pero sin salir yo»). Con «Las dos», la red principal y la de apoyo van por tipo de cliente, y se guardan con su condición: «Instagram para personas; LinkedIn para empresas» (RE-55, decidido por el usuario).
+- **Ancla:** la tarjeta del sector (o del sector parecido), con lo que el dueño hace hoy y la nota de Colombia como contraste (RE-55, C-23). Con un sector nuevo (RE-73) no hay tarjeta: el ancla es dónde le llegan hoy los contactos.
 - **Pregunta de ejemplo:** «Viendo esto, ¿en qué red se va a enfocar primero, y qué se siente capaz de hacer: fotos, videos cortos o textos?» (C-23)
 - **Rescate:** «¿En cuál de esas redes están hoy las personas que más la recomiendan?» (adaptado de C-23)
 - **«No sé» probable:** es una decisión pendiente: «¿las dos?».
-- **Ayuda:** un criterio: la recomendación con red principal y red secundaria, la función de cada una y de dónde sale cada punto («Según su sector», «Según su caso») (RE-55, C-23). La entrevista no fija la fórmula de las publicaciones.
+- **Ayuda:** un criterio: la recomendación con red principal y red secundaria, la función de cada una y de dónde sale cada punto («Según su sector», «Según su caso») (RE-55, C-23). La entrevista no fija la fórmula de las publicaciones. Con «Las dos», una recomendación por tipo de cliente (decidido por el usuario). Con un sector nuevo, la recomendación sale solo del caso («Según su caso») (Supuesto, RE-73).
 
 Hasta la V3-6 no hay tarjeta. Mientras tanto, O2 se pregunta sin tarjeta, anclado en dónde le llegan hoy los contactos.
 
@@ -88,7 +88,7 @@ La variante con clientes no se probó en simulación (sección 12 de aprendizaje
 | `tactica.precio` | cantidad | moneda local por unidad de cobro | Sí | DECISION | Ficha (V3-7); observación de la meta en la devolución (RE-33); piezas de oferta |
 | `tactica.modeloCobro` | texto | — | Sí | DECISION | Ficha (V3-7); piezas |
 | `tactica.extraOferta` | texto | — | No | DECISION | Ficha y piezas (V3-7) |
-| `tactica.redPrincipal` | texto | — | Sí | DECISION | Calendario (canal principal, V3-8); ficha y embudo (V3-7) |
+| `tactica.redPrincipal` | texto | — | Sí | DECISION | Calendario (canal principal, V3-8; Pendiente: cómo lo lee con una red por tipo de cliente, RE-55); ficha y embudo (V3-7) |
 | `tactica.redSecundaria` | texto | — | No | DECISION | Calendario (V3-8); ficha (V3-7) |
 | `tactica.formatosPuede` | lista | — | Sí | HECHO | Calendario y piezas: formatos permitidos |
 | `tactica.pasoSiguiente` | texto | — | Sí | DECISION | Piezas: lo que pide el texto al final de cada publicación (V3-8); embudo (V3-7) |

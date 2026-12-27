@@ -484,9 +484,9 @@ Pendiente: sumar estos nombres al glosario de CLAUDE.md. Se hace en el paso 7 de
 
 ### RE-46 · Las respuestas quedan con las palabras del dueño
 
-- **Regla:** la pantalla ofrece dictado, para que la respuesta llegue tal como la dijo el dueño. El consultor no la resume al escribirla.
+- **Regla:** la respuesta se dicta, para que llegue tal como la dijo el dueño. El consultor no la resume al escribirla. Se usa el dictado del sistema operativo, sin código de dictado en la app: la caja lo recibe como cualquier texto, y la pantalla recuerda el atajo (decidido por el usuario: el dictado del navegador puede mandar el audio de un cliente a un servicio externo).
 - **Porqué:** si el consultor escribe un resumen, la cita deja de ser del dueño y la voz de la marca se pierde.
-- **Quién la hace cumplir:** Código (el dictado en la caja de respuesta; la prueba de 30 segundos de la rebanada lo comprueba en pantalla).
+- **Quién la hace cumplir:** Código (el recordatorio del atajo en la caja de respuesta; la prueba de 30 segundos de la rebanada comprueba que el texto dictado llega a la caja).
 - **Estado:** Supuesto
 - **Rebanada:** V3-2
 
@@ -536,7 +536,7 @@ Pendiente: sumar estos nombres al glosario de CLAUDE.md. Se hace en el paso 7 de
 
 ### RE-52 · Los criterios por sector son curados, con su fuente y sus límites
 
-- **Regla:** cada sector de la tabla trae sus criterios (por ejemplo, la conversión en servicios para el hogar) con su fuente, su país y lo que mide. Se usan solo para decisiones con números (metas, precios y frecuencia), como criterio y nunca como meta, y nunca para hechos del negocio. Un negocio de sector «Otro» usa los criterios de su sector parecido. Esa elección, hecha al inicio, reemplaza a la búsqueda que hicieron las simulaciones (RE-51).
+- **Regla:** cada sector de la tabla trae sus criterios (por ejemplo, la conversión en servicios para el hogar) con su fuente, su país y lo que mide. Se usan solo para decisiones con números (metas, precios y frecuencia), como criterio y nunca como meta, y nunca para hechos del negocio. Un negocio de sector «Otro» usa los criterios de su sector parecido, salvo con «Ninguno se parece» (RE-73). Esa elección, hecha al inicio, reemplaza a la búsqueda que hicieron las simulaciones (RE-51).
 - **Porqué:** convertido en criterio, el dato de conversión ayudó a decidir la meta. Como meta, habría reemplazado la decisión del dueño.
 - **Quién la hace cumplir:** Configuración (`docs/v3/sectores.md`, transcrito a `src/config/`) y Prompt (C-14).
 - **Estado:** Supuesto
@@ -563,8 +563,10 @@ Pendiente: sumar estos nombres al glosario de CLAUDE.md. Se hace en el paso 7 de
 ### RE-55 · La tarjeta del sector y la recomendación de redes
 
 - **Regla:**
-  - En Táctica se muestra la tarjeta del sector del negocio (o del sector parecido, si eligió «Otro», y lo dice).
+  - En Táctica se muestra la tarjeta del sector del negocio (o del sector parecido, si eligió «Otro», y lo dice). La tarjeta nombra el sector con su nombre corto en pantalla, como «Negocios del hogar» (decidido por el usuario; los nombres están en `docs/v3/sectores.md`).
   - La recomendación dice red principal y red secundaria, con la función de cada una (descubrir, confiar, decidir, recomendar o difundir entre conocidos) y de dónde sale cada punto («Según su sector», «Según su caso»).
+  - Con «Las dos», hay una recomendación por tipo de cliente: un bloque para personas y otro para empresas, cada uno con su red principal y su secundaria (decidido por el usuario). La decisión del dueño se guarda con su condición en `tactica.redPrincipal` y `tactica.redSecundaria` («Instagram para personas; LinkedIn para empresas», RE-33). Pendiente para la V3-8: cómo lee el calendario una red principal por tipo de cliente.
+  - Un sector nuevo (RE-73) no tiene tarjeta. Su recomendación, si la hay, sale solo del caso («Según su caso») (Supuesto).
   - La nota de Colombia se muestra como contraste.
   - El ejemplo de publicación se marca como una fórmula entre varias (RN-67): la entrevista no fija la fórmula.
   - Si la IA adapta un dato de la tabla al negocio («visita técnica» por «reunión»), lo marca como criterio del consultor.
@@ -574,6 +576,24 @@ Pendiente: sumar estos nombres al glosario de CLAUDE.md. Se hace en el paso 7 de
 - **Quién la hace cumplir:** Configuración (la tabla de sectores) y Prompt (C-04, C-23).
 - **Estado:** Supuesto
 - **Rebanada:** V3-6
+
+### RE-73 · Si ningún sector se parece, el sector nuevo se nombra con las palabras del dueño
+
+- **Regla:**
+  - B4 suma el botón «Ninguno se parece» (`NINGUNO`) (decidido por el usuario).
+  - Con ese botón, el primer turno de Situación propone el nombre del sector en su primer «Queda», como chip deducido, a partir de lo que el dueño escribió en la caja de «Otro»: «Su sector: organización de espacios (si no es así, dígalo)». Como todo «Queda», el dueño lo niega o lo corrige tocando el chip (RE-19, RE-63); si no lo corrige, queda confirmado (Supuesto).
+  - El nombre sale de las palabras del dueño y es el nombre común de su actividad. La IA no inventa una categoría, ni una fila de la tabla con datos inventados (decidido por el usuario).
+  - El extractor guarda el nombre en `situacion.sectorNuevo`, con la caja de «Otro» como cita: por eso el nombre usa palabras que el dueño escribió (`citaValida`, RE-23). Si el dueño corrige el chip, manda la corrección (RE-63) (Supuesto).
+  - Con «Otro», la caja de B3 es obligatoria para continuar, porque de ahí sale el nombre (Supuesto).
+  - Mientras el sector no tenga fila en la tabla:
+    - no hay suposición del sector: O4 de Situación se pregunta abierto, anclado en el último cliente;
+    - no hay tarjeta: O2 de Táctica se pregunta anclado en dónde le llegan hoy los contactos, y la recomendación, si la hay, sale solo del caso («Según su caso») (Supuesto);
+    - no hay criterios: la IA dice que no hay referencia (RE-53).
+  - El sector entra a la tabla de `docs/v3/sectores.md` solo con evidencia curada, con su fuente (RE-52).
+- **Porqué:** decisión del usuario. Obligar a elegir un sector que no se parece daría una tarjeta y unos criterios que no son del negocio. En C-07, la dueña nombró su actividad con sus palabras («organización de espacios»), aunque eligió un sector parecido.
+- **Quién la hace cumplir:** Configuración (el botón en el guion de Situación, B4), Prompt (Pendiente: un caso nuevo de `casos.md` para el chip del sector nuevo, que exige RE-69; ninguna simulación eligió «Ninguno se parece») y Código (prueba: con `NINGUNO`, la tarjeta y la suposición del sector no se arman).
+- **Estado:** Supuesto
+- **Rebanada:** V3-2 (el botón), V3-3 (el chip del turno) y V3-6 (sin tarjeta)
 
 ## K. Control según la etapa del negocio
 

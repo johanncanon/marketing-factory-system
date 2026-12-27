@@ -31,14 +31,31 @@ Van juntas, en la primera pantalla de la fase, antes de la primera pregunta de l
 
 - **USTED:** «¿En qué sector está su negocio?»
 - **TU:** «¿En qué sector está tu negocio?»
-- **Botones:** los sectores de `docs/v3/sectores.md`, más «Otro» (`OTRO`), que abre la caja para que diga qué hace.
-- Pendiente: la lista exacta de sectores. Se fija en el paso 4 de la V3-0, junto con `sectores.md`.
+- **Botones:** los 15 sectores de `docs/v3/sectores.md` (sección 1), más «Otro» (`OTRO`), que abre la caja para que diga qué hace. Con «Otro», esa caja es obligatoria, porque de ahí sale el nombre de un sector nuevo (Supuesto, RE-73):
+  1. «Servicios técnicos para empresas y software» (`SERVICIOS_TECNICOS_SOFTWARE`)
+  2. «Bienes raíces» (`BIENES_RAICES`)
+  3. «Restaurantes y comida» (`RESTAURANTES_COMIDA`)
+  4. «Belleza, salones y spa» (`BELLEZA_SPA`)
+  5. «Gimnasios y fitness» (`GIMNASIOS_FITNESS`)
+  6. «Salud (clínicas, odontología)» (`SALUD`)
+  7. «Educación (academias, cursos)» (`EDUCACION`)
+  8. «Servicios legales» (`SERVICIOS_LEGALES`)
+  9. «Finanzas, contabilidad y seguros» (`FINANZAS_SEGUROS`)
+  10. «Construcción, remodelación y hogar» (`CONSTRUCCION_HOGAR`)
+  11. «Turismo y hoteles» (`TURISMO_HOTELES`)
+  12. «Tiendas, moda y comercio en línea» (`TIENDAS_MODA`)
+  13. «Automotriz» (`AUTOMOTRIZ`)
+  14. «Mascotas» (`MASCOTAS`)
+  15. «ONG y fundaciones» (`ONG_FUNDACIONES`)
+  16. «Otro» (`OTRO`)
+- Los valores en el código son Supuesto.
 
 ### B4 · `situacion.sectorParecido` (solo si eligió «Otro»)
 
 - **USTED:** «De la lista, ¿a cuál se parece más lo que usted hace?»
 - **TU:** «De la lista, ¿a cuál se parece más lo que tú haces?»
-- **Botones:** los mismos sectores de B3, sin «Otro».
+- **Botones:** los mismos sectores de B3, sin «Otro», más «Ninguno se parece» (`NINGUNO`) (decidido por el usuario, RE-73).
+- Con «Ninguno se parece», el primer «Queda» de la fase propone el nombre del sector con las palabras del dueño, y no hay tarjeta, suposición ni criterios del sector (RE-73).
 
 ## 3. Agenda de objetivos
 
@@ -53,6 +70,7 @@ En este orden. Cada objetivo trae su contrato (RE-07).
 - **Rescate:** «De todo lo que hace, ¿qué es lo que más le piden?» (adaptado de C-01)
 - **«No sé» probable:** poco probable. Si aparece, suele ser sobre un servicio que todavía no ha hecho («lo de los trasteos también puede ser… no sé»).
 - **Ayuda:** no se persigue esa duda. Se sigue con lo claro, que es el caso real (C-07).
+- **Con «Ninguno se parece» en B4:** el primer «Queda» de la fase trae el nombre del sector como chip deducido, con las palabras del dueño: «Su sector: organización de espacios (si no es así, dígalo)» (RE-73, adaptado de C-07).
 
 ### O2 · Cuándo lo buscan y qué les cuesta el problema
 
@@ -78,7 +96,7 @@ En este orden. Cada objetivo trae su contrato (RE-07).
 
 - **Claves:** `situacion.comoLoEncuentran` y `situacion.comoCompran`
 - **Respuesta suficiente:** por dónde lo descubren y lo que les funciona para animarse (van juntos: salieron en la misma respuesta), y por dónde se cierra la venta. Vale la corrección del dueño a la suposición del sector.
-- **Ancla:** la suposición del sector, planteada para que el dueño la niegue, con los botones «Así mismo», «Parecido, pero…» y «Es distinto» (RE-64). Para «Otro», se usa el sector parecido.
+- **Ancla:** la suposición del sector, planteada para que el dueño la niegue, con los botones «Así mismo», «Parecido, pero…» y «Es distinto» (RE-64). Para «Otro», se usa el sector parecido. Con «Ninguno se parece», no hay suposición: O4 se pregunta abierto, anclado en el último cliente (RE-73).
 - **Entrada de ejemplo:** «En empresas de servicios técnicos como la suya, los clientes suelen buscar al proveedor en Google antes de pedir la cotización, y se cierra en una visita técnica o por WhatsApp.» (C-04)
 - **Pregunta de ejemplo:** «¿Con ustedes es así?» (C-04)
 - **Rescate:** «Si fuera a dejar entrar a su casa a alguien que no conoce, ¿cómo lo verificaría antes?» (C-10)
@@ -130,7 +148,8 @@ La variante con clientes que venden a personas no se probó en simulación (secc
 | `situacion.tieneClientes` | opcion | `AUN_NO`, `POCOS_IRREGULARES`, `ESTABLES`, `PRODUCTO_NUEVO` | Sí | HECHO | Fija (RE-03). Código: parámetros del plan (`src/dominio/plan.ts`), condiciones del catálogo y variante de Control (RE-56). Ficha y embudo |
 | `situacion.vendeA` | opcion | `PERSONAS`, `EMPRESAS`, `LAS_DOS` | Sí | HECHO | Tarjeta del sector (V3-6), ficha y buyer personas (V3-7) |
 | `situacion.sector` | opcion | Los sectores de `docs/v3/sectores.md`, más `OTRO` | Sí | HECHO | Tarjeta del sector y suposición de O4 (V3-6), ficha (V3-7) |
-| `situacion.sectorParecido` | opcion | Los sectores de `docs/v3/sectores.md` | Solo si el sector es `OTRO` | HECHO | Tarjeta del sector y suposición de O4 (V3-6) |
+| `situacion.sectorParecido` | opcion | Los sectores de `docs/v3/sectores.md`, más `NINGUNO` | Solo si el sector es `OTRO` | HECHO | Tarjeta del sector y suposición de O4 (V3-6) |
+| `situacion.sectorNuevo` | texto | — | Solo si el sector parecido es `NINGUNO` | HECHO | El nombre del sector nuevo, para curar su evidencia antes de sumarlo a la tabla (RE-73); ficha (V3-7) |
 | `situacion.productos` | lista | — | Sí | HECHO | Fija (RE-03). Código: paquete del redactor (`src/dominio/piezas.ts`). Ficha y piezas |
 | `situacion.productoEstrella` | texto | — | No | HECHO | Fija (RE-03). Código: paquete del redactor (`src/dominio/piezas.ts`). Ficha y piezas |
 | `situacion.clientes` | texto | — | Sí | HECHO | Ficha y buyer personas (V3-7); nota de trabajo de Estrategia |
