@@ -102,7 +102,7 @@ ENTRA
      sin tarjeta hasta la V3-6, como dicen sus guiones.
    - En esta rebanada, el movimiento «ayudar» publica la ayuda en la
      pantalla del dueño como cualquier pregunta: llevarla al panel
-     es de la V3-5 (Supuesto: el reparto entre la V3-3 y la V3-5).
+     es de la V3-5 (decidido por el usuario).
 4. Cómo se pregunta (RE-09, RE-10, RE-12 a RE-17, RE-20, RE-24,
    RE-26, RE-29, RE-30, RE-37, RE-49, RE-53): lo pide el prompt y lo
    miden los casos.

@@ -97,15 +97,15 @@ CÓMO LO COMPRUEBO (30 segundos)
 - Un proyecto normal no muestra «Copiar hasta aquí».
 - npm run verificar verde.
 
+DECIDIDO POR EL USUARIO (27 de diciembre de 2026)
+- La entrevista de un proyecto v3, mientras no exista el turno de la
+  V3-3, muestra el aviso «La entrevista v3 sigue en construcción».
+- La copia del punto de guardado empieza con gasto cero: su tope de
+  1 USD es solo para los turnos nuevos.
+- Un proyecto v1 se puede marcar como de prueba. El punto de
+  guardado se prueba aquí con uno v1.
+
 PENDIENTE (pregúntame antes de construirlo)
-- Qué ve el consultor al abrir la entrevista de un proyecto v3 antes
-  de que existan los botones (V3-2) y el turno (V3-3).
-- Si la copia del punto de guardado arrastra el gasto del proyecto
-  original o empieza en cero (RE-66 solo dice que no crea filas en
-  LlamadaIa).
-- Si un proyecto v1 se puede marcar como de prueba. RE-67 no lo
-  limita por versión; si se puede, el punto de guardado se prueba
-  aquí con uno v1, porque la entrevista v3 todavía no tiene turnos.
 - La agenda de Control con clientes (control.md, sección 4): queda
   vacía hasta que la V3-3 la pruebe; el catálogo trae la clave
   propuesta control.queMideHoy.

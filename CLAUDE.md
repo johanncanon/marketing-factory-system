@@ -13,9 +13,16 @@ Documentos de referencia. Léelos cuando la tarea lo pida; no copies su contenid
 - `docs/rebanadas.md`: requerimientos técnicos (RT-xx), plan de construcción y estado de cada rebanada.
 - `docs/arquitectura.md`: estructura de carpetas, contrato de cada capa, mapa del dominio y trampas conocidas. Léelo antes de crear archivos nuevos.
 - `docs/v1/guiones/`: guion y catálogo de cada fase de la entrevista v1; son la fuente de los archivos de `src/config/`.
-- `docs/v2/`: entrevista v2, en construcción. Contiene `reglas-entrevista.md` (reglas RE-xx), `guiones/` (guion y catálogo de cada fase), `sectores.md` (tabla de sectores y ruta de canales) y `entrevista-v2.md` (la idea original).
+- `docs/v3/`: entrevista v3, en construcción. Contiene:
+  - `reglas-entrevista.md`: reglas RE-xx;
+  - `guiones/`: guion y catálogo de cada fase, fuente de los archivos v3 de `src/config/`;
+  - `sectores.md`: tabla de sectores, tarjeta, recomendación de redes y criterios;
+  - `pantalla.md`: boceto de cada estado de la pantalla;
+  - `prompts/`: prompt de cada rebanada V3-x;
+  - `ensayos/`: aprendizajes de las simulaciones y casos C-xx, que sirven de evals;
+  - `fuentes/`: evidencia por sector, con sus fuentes.
 
-**Si los documentos se contradicen:** manda `docs/reglas-de-negocio.md` en lo de negocio, salvo en la entrevista de los proyectos v2, donde mandan las RE-xx de `docs/v2/reglas-entrevista.md`. Este archivo manda en lo técnico. `docs/archivo/` es historial: no lo leas ni lo cites.
+**Si los documentos se contradicen:** manda `docs/reglas-de-negocio.md` en lo de negocio, salvo en la entrevista de los proyectos v3, donde mandan las RE-xx de `docs/v3/reglas-entrevista.md`. Este archivo manda en lo técnico. `docs/archivo/` es historial: no lo leas ni lo cites.
 
 ## Forma de trabajo (método Karpathy: pasos pequeños, el humano manda, verificar rápido)
 
@@ -186,3 +193,15 @@ Glosario obligatorio. Usa siempre estos nombres:
 | Chequeo de una pieza | `ChequeoPieza` |
 | Consumo de IA | `LlamadaIa` |
 | Tope de gasto | `tope` |
+| Frase de la fase (v3) | `fraseFase` (en `GuionFase`) |
+| Agenda de objetivos de una fase (v3) | `agenda` (en `GuionFase`) |
+| Objetivo de la agenda (v3) | `ObjetivoAgenda` |
+| Contrato de un objetivo (v3) | campos de `ObjetivoAgenda` |
+| Movimiento del entrevistador (v3) | `Movimiento` |
+| Línea con lo confirmado o deducido (v3) | `queda` |
+| Línea con las palabras del dueño (v3) | `retoma` |
+| Devolución de una fase (v3) | `PropositoRefinado` |
+| Nota de trabajo (v3) | `notaTrabajo` |
+| Punto de guardado (v3) | `puntoGuardado` |
+
+Los nombres marcados (v3) son la propuesta de `docs/v3/reglas-entrevista.md` y siguen como Supuesto: si al construir una rebanada V3-x uno no encaja, se pregunta antes de cambiarlo.

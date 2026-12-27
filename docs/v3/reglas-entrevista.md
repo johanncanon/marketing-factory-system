@@ -32,7 +32,7 @@
 | Nota de trabajo | Las devoluciones confirmadas de las fases anteriores, que recibe la fase siguiente | `notaTrabajo` |
 | Punto de guardado | La copia de un proyecto de prueba hasta un turno elegido, sin IA | `puntoGuardado` |
 
-Pendiente: sumar estos nombres al glosario de CLAUDE.md. Se hace en el paso 7 de la V3-0, que es el que toca CLAUDE.md.
+Estos nombres están también en el glosario de CLAUDE.md.
 
 ## A. Versión y contrato con la Fase 2
 

@@ -86,9 +86,12 @@ CÓMO LO COMPRUEBO (30 segundos)
 - Cambio el trato a TU en otro proyecto: los textos cambian.
 - npm run verificar verde.
 
+DECIDIDO POR EL USUARIO (27 de diciembre de 2026)
+- Después de la primera pantalla de botones, y mientras no exista el
+  turno de la V3-3, se guarda lo respondido y se muestra el aviso
+  «La entrevista v3 sigue en construcción».
+
 PENDIENTE (pregúntame antes de construirlo)
-- Qué pasa después de la primera pantalla de botones mientras no
-  exista el turno de la V3-3.
 - Los valores en el código de los sectores son Supuesto
   (sectores.md, sección 1): confírmalos conmigo en el plan.
 
