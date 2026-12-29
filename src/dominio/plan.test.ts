@@ -8,6 +8,8 @@ import {
   parametrosPlan,
   puedeAprobarCapa,
   puedeAprobarTramo,
+  problemaBloqueFicha,
+  puedeEditarFicha,
   puedeGenerarCapa,
   semanasDeMeses,
 } from "./plan";
@@ -38,6 +40,51 @@ describe("puedeGenerarCapa", () => {
         estados: { FICHA: "APROBADA", PERSONAS: "APROBADA", EMBUDO: "DESACTUALIZADA" },
       }),
     ).toBe(true);
+  });
+});
+
+describe("puedeEditarFicha", () => {
+  it("RN-44: la ficha en borrador se edita a mano", () => {
+    expect(puedeEditarFicha("BORRADOR")).toBe(true);
+  });
+
+  it("RN-44: sin ficha generada no hay nada que editar", () => {
+    expect(puedeEditarFicha(null)).toBe(false);
+  });
+
+  it("RN-44: la ficha aprobada o desactualizada no se edita: se regenera", () => {
+    expect(puedeEditarFicha("APROBADA")).toBe(false);
+    expect(puedeEditarFicha("DESACTUALIZADA")).toBe(false);
+  });
+});
+
+describe("problemaBloqueFicha", () => {
+  const dolores = (n: number) => Array.from({ length: n }, (_, i) => `Dolor ${i + 1}`);
+
+  it("RN-64: los dolores editados van de 4 a 8", () => {
+    expect(problemaBloqueFicha("dolores", dolores(4))).toBeNull();
+    expect(problemaBloqueFicha("dolores", dolores(8))).toBeNull();
+  });
+
+  it("RN-64: con 3 o con 9 dolores no se guarda", () => {
+    expect(problemaBloqueFicha("dolores", dolores(3))).toContain("entre 4 y 8");
+    expect(problemaBloqueFicha("dolores", dolores(9))).toContain("entre 4 y 8");
+  });
+
+  it("RN-42: pilares, canales y formatos no quedan vacíos; supuestos y pendientes sí pueden", () => {
+    expect(problemaBloqueFicha("pilares", [])).toContain("al menos uno");
+    expect(problemaBloqueFicha("canales", [])).toContain("al menos uno");
+    expect(problemaBloqueFicha("supuestos", [])).toBeNull();
+    expect(problemaBloqueFicha("situacion", ["Una viñeta"])).toBeNull();
+  });
+
+  it("RN-44: pilares y canales rechazan marcas que no se entienden; las bien puestas pasan", () => {
+    expect(problemaBloqueFicha("pilares", ["**Café**"])).toContain("marca que no se entiende");
+    expect(problemaBloqueFicha("canales", ["*Instagram"])).toContain("marca que no se entiende");
+    expect(problemaBloqueFicha("pilares", ["*Café:* de origen", "_Procesos_"])).toBeNull();
+    expect(problemaBloqueFicha("situacion", ["**Markdown** en una viñeta"])).toBeNull();
+    expect(problemaBloqueFicha("canales", ["Instagram @grupo_migdal", "contacto_migdal@gmail.com"])).toBeNull();
+    expect(problemaBloqueFicha("canales", ["LinkedIn _"])).toContain("marca que no se entiende");
   });
 });
 

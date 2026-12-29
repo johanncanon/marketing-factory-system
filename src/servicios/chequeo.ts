@@ -14,6 +14,7 @@ import { problemasTipo, puedeRedactar, validarLote, type EstadoPieza } from "@/s
 import { esquemaChequeo } from "@/src/ia/esquemas/plan-chequeo";
 import { esquemaEmbudo, type Embudo } from "@/src/ia/esquemas/plan-embudo";
 import type { FilaCalendario, FilaIndexada } from "@/src/ia/esquemas/plan-esqueleto";
+import { sinFormatoEnListas } from "@/src/dominio/formato";
 import { esquemaFicha, type Ficha } from "@/src/ia/esquemas/plan-ficha";
 import { esquemaPersonas, type Personas } from "@/src/ia/esquemas/plan-personas";
 import { esquemaMuestra, esquemaPieza, type Muestra, type Pieza } from "@/src/ia/esquemas/plan-pieza";
@@ -242,7 +243,7 @@ export async function revisarMes(
 
   const contexto: Contexto = {
     proyectoId,
-    ficha: aprobada("FICHA", guardados, esquemaFicha),
+    ficha: sinFormatoEnListas(aprobada("FICHA", guardados, esquemaFicha)),
     personas: aprobada("PERSONAS", guardados, esquemaPersonas),
     embudo: aprobada("EMBUDO", guardados, esquemaEmbudo),
     filas: new Map(filasDelCalendario(tramos, true).map((f) => [f.indice, f])),

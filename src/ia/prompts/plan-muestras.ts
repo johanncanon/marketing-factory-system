@@ -31,7 +31,7 @@ import {
 // intención y su fórmula; la fórmula ordena la pieza y la voz se aplica a lo
 // que lee o escucha el público. Sube `version` cada vez que cambie el texto.
 export const id = "plan.muestras";
-export const version = "6";
+export const version = "7";
 
 // RN-55: regla de voz exclusiva de la muestra, que recibe la voz y tono de
 // marca completa.

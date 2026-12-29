@@ -12,6 +12,7 @@ import {
   lineaExplicacion,
   type LineaGuia,
 } from "@/src/config/intencion";
+import { sinFormato } from "@/src/dominio/formato";
 import { camposPieza, gruposPieza, type CampoPieza } from "@/src/dominio/piezas";
 import type { EtapaRace } from "@/src/dominio/tipos";
 import type { EtapaEmbudo } from "@/src/ia/esquemas/plan-embudo";
@@ -205,15 +206,17 @@ function bloques(libro: ExcelJS.Workbook, nombre: string, items: { titulo: strin
 
 export function hojaFicha(libro: ExcelJS.Workbook, ficha: Ficha, propositos: PropositoExcel[]): void {
   const secciones = (Object.keys(titulosSeccion) as (keyof Ficha["secciones"])[]).map(
-    (k): [string, string] => [titulosSeccion[k], lineas(ficha.secciones[k])],
+    // RN-44: las viñetas van sin las marcas de *negrita* y _cursiva_.
+    (k): [string, string] => [titulosSeccion[k], lineas(ficha.secciones[k].map(sinFormato))],
   );
   bloques(libro, "Ficha", [
     { titulo: "Ficha del proyecto", campos: secciones },
     {
       titulo: "Listas",
       campos: [
-        ["Pilares", lineas(ficha.pilares)],
-        ["Canales", lineas(ficha.canales)],
+        // RN-44: pilares y canales sin las marcas de formato.
+        ["Pilares", lineas(ficha.pilares.map(sinFormato))],
+        ["Canales", lineas(ficha.canales.map(sinFormato))],
         ["Formatos", lineas(ficha.formatos)],
         // RN-64: los dolores de los clientes.
         ["Dolores", lineas(ficha.dolores)],
@@ -222,8 +225,8 @@ export function hojaFicha(libro: ExcelJS.Workbook, ficha: Ficha, propositos: Pro
     {
       titulo: "Supuestos y pendientes",
       campos: [
-        ["Supuestos", lineas(ficha.supuestos)],
-        ["Pendientes", lineas(ficha.pendientes)],
+        ["Supuestos", lineas(ficha.supuestos.map(sinFormato))],
+        ["Pendientes", lineas(ficha.pendientes.map(sinFormato))],
       ],
     },
     { titulo: "Propósitos refinados", campos: propositos.map((p): [string, string] => [p.fase, p.texto]) },

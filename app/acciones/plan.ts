@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { capasPlan } from "@/src/dominio/plan";
 import { esquemaEtapaRace } from "@/src/dominio/tipos";
-import { aprobarCapa, aprobarTramo, editarQueSeBusca } from "@/src/servicios/plan";
+import { aprobarCapa, aprobarTramo, bloquesFicha, editarFicha, editarQueSeBusca } from "@/src/servicios/plan";
 
 export type ResultadoAccion = { ok: true } | { ok: false; error: string };
 
@@ -62,6 +62,29 @@ export async function editarQueSeBuscaAccion(entrada: {
   if (!datos.success) return { ok: false, error: "Ninguna parte puede quedar vacía." };
   try {
     await editarQueSeBusca(datos.data.proyectoId, datos.data.etapa, datos.data.partes);
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) };
+  }
+  revalidatePath(`/proyectos/${datos.data.proyectoId}/plan`);
+  return { ok: true };
+}
+
+const esquemaEditarFicha = z.object({
+  proyectoId: z.uuid(),
+  bloque: z.enum(bloquesFicha),
+  lineas: z.array(z.string().max(2000)).max(60),
+});
+
+// RN-44 (excepción): edita a mano un bloque de la ficha en borrador.
+export async function editarFichaAccion(entrada: {
+  proyectoId: string;
+  bloque: string;
+  lineas: string[];
+}): Promise<ResultadoAccion> {
+  const datos = esquemaEditarFicha.safeParse(entrada);
+  if (!datos.success) return { ok: false, error: "El texto no se pudo leer: revisa que no sea demasiado largo." };
+  try {
+    await editarFicha(datos.data.proyectoId, datos.data.bloque, datos.data.lineas);
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : String(error) };
   }

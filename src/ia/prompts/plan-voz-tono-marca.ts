@@ -18,7 +18,7 @@ import {
 // plan.muestras escribe las piezas que la ejemplifican. Sube `version` cada
 // vez que cambie el texto.
 export const id = "plan.vozTonoMarca";
-export const version = "1";
+export const version = "2";
 
 const instrucciones = `Eres un estratega de marca senior. Escribes la voz y tono de marca de un pequeño negocio: el documento que dice cómo habla la marca. Con él, un redactor escribirá todas las piezas de su calendario.
 

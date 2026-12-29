@@ -26,7 +26,7 @@ import {
 // referencia de tono y de largo, no de estructura; el tono sigue siendo el de
 // la entrevista. Sube `version` cada vez que cambie el texto.
 export const id = "plan.reescritura";
-export const version = "4";
+export const version = "5";
 
 const instrucciones = `Eres un redactor publicitario senior. Corriges una pieza del calendario de contenidos de un pequeño negocio que no pasó la revisión del editor.
 

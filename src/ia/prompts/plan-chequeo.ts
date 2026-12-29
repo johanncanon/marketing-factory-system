@@ -21,7 +21,7 @@ import {
 // un grupo, no "cualquier persona". Sube `version` cada vez que cambie el
 // texto.
 export const id = "plan.chequeo";
-export const version = "3";
+export const version = "4";
 
 const instrucciones = `Eres el editor de contenidos de un pequeño negocio. Revisas una pieza ya redactada antes de que se publique. No la reescribes: solo dices si cumple.
 

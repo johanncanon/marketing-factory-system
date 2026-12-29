@@ -31,7 +31,8 @@ function Vista(p: {
   capa: CapaVista["capa"];
   proyectoId: string;
   avisos: CapaVista["avisos"];
-  // RN-44 (excepción): "qué se busca" se edita mientras el embudo es borrador.
+  // RN-44 (excepciones): "qué se busca" del embudo y los bloques de la ficha
+  // se editan mientras su capa es borrador.
   puedeEditar: boolean;
   contenido: unknown;
   fechaInicio: string | null;
@@ -41,7 +42,12 @@ function Vista(p: {
   if (!p.contenido) return null;
   switch (p.capa) {
     case "FICHA":
-      return <VistaFicha ficha={p.contenido as Parcial<Ficha>} />;
+      return (
+        <VistaFicha
+          ficha={p.contenido as Parcial<Ficha>}
+          edicion={p.puedeEditar && !p.enVivo ? { proyectoId: p.proyectoId } : null}
+        />
+      );
     case "PERSONAS":
       return <VistaPersonas personas={p.contenido as Parcial<Personas>} />;
     case "EMBUDO":

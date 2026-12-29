@@ -5,6 +5,7 @@ import { guardarPiezas, listarPiezas } from "@/src/bd/piezas";
 import { listarTramos } from "@/src/bd/tramos";
 import { normalizar } from "@/src/dominio/embudo";
 import { filasPorRedactar, problemasTipo, puedeRedactar, validarLote } from "@/src/dominio/piezas";
+import { sinFormatoEnListas } from "@/src/dominio/formato";
 import { esquemaFicha } from "@/src/ia/esquemas/plan-ficha";
 import { esquemaPersonas } from "@/src/ia/esquemas/plan-personas";
 import { esquemaLote, esquemaMuestra, esquemaPieza, type Lote } from "@/src/ia/esquemas/plan-pieza";
@@ -83,7 +84,7 @@ export async function redactarMes(proyectoId: string, mes: number): Promise<Gene
     // El paquete se repite en cada mes: vale la pena el caché.
     marcarCache: true,
     ...promptPiezas.armarPrompt({
-      ficha: aprobada("FICHA", guardados, esquemaFicha),
+      ficha: sinFormatoEnListas(aprobada("FICHA", guardados, esquemaFicha)),
       personas: aprobada("PERSONAS", guardados, esquemaPersonas),
       datosMarca,
       muestra: muestra.piezas.map(({ fila, ...pieza }) => {

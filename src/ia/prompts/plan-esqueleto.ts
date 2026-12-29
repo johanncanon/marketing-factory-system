@@ -41,7 +41,7 @@ import {
 // máximo; la escena y el objetivo son el brief del redactor. Sube `version`
 // cada vez que cambie el texto.
 export const id = "plan.esqueleto";
-export const version = "9";
+export const version = "10";
 
 const lista = (valores: readonly string[]) => valores.join(" o ");
 

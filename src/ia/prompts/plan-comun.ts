@@ -1,6 +1,7 @@
 import "server-only";
 import { etapasRace } from "@/src/config/etapas-race";
 import { formulas, intenciones } from "@/src/config/intencion";
+import { partesPilar, sinFormato, type PartesPilar } from "@/src/dominio/formato";
 import type { EtapaRace, Formula, Intencion } from "@/src/dominio/tipos";
 import type { QueSeBusca } from "../esquemas/plan-embudo";
 import type { Ficha } from "../esquemas/plan-ficha";
@@ -47,21 +48,31 @@ export function pedido(tarea: string, r: Regeneracion): string {
   );
 }
 
-// RN-42: así llega la ficha aprobada a las capas 2 a 4.
-export function fichaComoTexto(f: Ficha): string {
+// RN-42: así llega la ficha aprobada a las capas 2 a 4. RN-44: las viñetas,
+// los pilares y los canales llegan sin las marcas de *negrita* y _cursiva_,
+// para que no se copien (los servicios ya limpian pilares y canales; aquí se
+// repite por seguridad). Los dolores van tal cual. De cada pilar llega solo
+// su nombre, que se copia exacto; su descripción va aparte, como contexto.
+export function fichaComoTexto(f: Ficha & { detallePilares?: PartesPilar[] }): string {
   const seccion = (titulo: string, vinetas: string[]) =>
     `${titulo}:\n${vinetas.length ? vinetas.map((v) => `- ${v}`).join("\n") : "- (nada)"}`;
+  const limpias = (vinetas: string[]) => vinetas.map(sinFormato);
+  const pilares = f.detallePilares ?? f.pilares.map(partesPilar);
+  const conDescripcion = pilares.filter((p) => p.descripcion);
   return [
-    seccion("Situación", f.secciones.situacion),
-    seccion("Objetivos", f.secciones.objetivos),
-    seccion("Estrategia", f.secciones.estrategia),
-    seccion("Táctica", f.secciones.tactica),
-    seccion("Acción", f.secciones.accion),
-    seccion("Control", f.secciones.control),
-    seccion("Supuestos", f.supuestos),
-    seccion("Pendientes", f.pendientes),
-    seccion("Pilares", f.pilares),
-    seccion("Canales", f.canales),
+    seccion("Situación", limpias(f.secciones.situacion)),
+    seccion("Objetivos", limpias(f.secciones.objetivos)),
+    seccion("Estrategia", limpias(f.secciones.estrategia)),
+    seccion("Táctica", limpias(f.secciones.tactica)),
+    seccion("Acción", limpias(f.secciones.accion)),
+    seccion("Control", limpias(f.secciones.control)),
+    seccion("Supuestos", limpias(f.supuestos)),
+    seccion("Pendientes", limpias(f.pendientes)),
+    seccion("Pilares", pilares.map((p) => p.nombre)),
+    ...(conDescripcion.length
+      ? [seccion("Qué abarca cada pilar", conDescripcion.map((p) => `«${p.nombre}»: ${p.descripcion}`))]
+      : []),
+    seccion("Canales", limpias(f.canales)),
     seccion("Formatos", f.formatos),
     // RN-64: los dolores de los clientes, base de las buyer personas.
     seccion("Dolores de los clientes", f.dolores),

@@ -1,3 +1,4 @@
+import { sinFormato } from "./formato";
 import { esquemaValorCantidad, type EstadoDato, type ValorDato } from "./tipos";
 
 // Reglas de las capas de la Fase 2 (rebanada 4) como funciones puras.
@@ -42,6 +43,58 @@ export function puedeAprobarCapa(p: { capa: CapaEntregable; estados: EstadosCapa
   if (p.estados[p.capa] !== "BORRADOR") return false;
   const anterior = capaAnterior(p.capa);
   return anterior === null || p.estados[anterior] === "APROBADA";
+}
+
+// RN-44 (excepción): la ficha se edita a mano solo mientras está en
+// borrador. Aprobada o desactualizada, se regenera.
+export function puedeEditarFicha(estado: EstadoEntregable | null): boolean {
+  return estado === "BORRADOR";
+}
+
+// RN-44 (excepción): los bloques de la ficha que se editan a mano.
+export const bloquesFicha = [
+  "situacion",
+  "objetivos",
+  "estrategia",
+  "tactica",
+  "accion",
+  "control",
+  "dolores",
+  "supuestos",
+  "pendientes",
+  "pilares",
+  "canales",
+  "formatos",
+] as const;
+export type BloqueFicha = (typeof bloquesFicha)[number];
+
+// RN-42: las listas de la ficha que no pueden quedar vacías.
+const listasObligatorias: Partial<Record<BloqueFicha, string>> = {
+  pilares: "Los pilares",
+  canales: "Los canales",
+  formatos: "Los formatos",
+};
+
+// RN-44 y RN-64: lo que impide guardar un bloque editado de la ficha (ya sin
+// líneas vacías). Los dolores van de 4 a 8; pilares, canales y formatos
+// tienen al menos uno; pilares y canales no llevan marcas que no se
+// entiendan. Devuelve el motivo, o null si se puede guardar.
+export function problemaBloqueFicha(bloque: BloqueFicha, lineas: string[]): string | null {
+  if (bloque === "dolores" && (lineas.length < 4 || lineas.length > 8)) {
+    return `Los dolores deben ser entre 4 y 8; hay ${lineas.length}.`;
+  }
+  const lista = listasObligatorias[bloque];
+  if (lista && lineas.length === 0) return `${lista} necesitan al menos uno.`;
+  // RN-44: en pilares y canales, una marca que no se entiende (**texto**, un
+  // asterisco sin cerrar) se rechaza: la IA podría quitarla al copiar y la
+  // comparación con la ficha fallaría.
+  if (bloque === "pilares" || bloque === "canales") {
+    // Solo cuenta una marca suelta en el borde de una palabra o doble: el
+    // guion bajo dentro de una palabra (@grupo_migdal, un correo) es texto.
+    const rara = lineas.find((l) => /(^|\s)[*_]|[*_](\s|$)|\*\*|__/.test(sinFormato(l)));
+    if (rara) return `Usa *negrita* o _cursiva_; en "${rara}" hay una marca que no se entiende.`;
+  }
+  return null;
 }
 
 // RN-41, RN-43 y RN-66: el calendario se genera por tramos. Su estado sale de

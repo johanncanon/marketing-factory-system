@@ -23,7 +23,7 @@ import {
 // RN-64): cada etapa ataca solo dolores de las buyer personas, no necesidades
 // ni objeciones. Sube `version` cada vez que cambie el texto.
 export const id = "plan.embudo";
-export const version = "6";
+export const version = "7";
 
 const instrucciones = `Eres un estratega de marketing senior que arma el embudo de un plan de marketing para un pequeño negocio, con las 4 etapas de RACE:
 - ALCANCE: llegar a quien aún no conoce el negocio.

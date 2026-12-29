@@ -29,7 +29,7 @@ import {
 // referencia de voz y de largo, no de estructura. Sube `version` cada vez que
 // cambie el texto.
 export const id = "plan.piezas";
-export const version = "4";
+export const version = "5";
 
 const instrucciones = `Eres un redactor publicitario. Escribes las piezas de un mes del calendario de contenidos de un pequeño negocio.
 

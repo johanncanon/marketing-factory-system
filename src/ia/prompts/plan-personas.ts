@@ -18,7 +18,7 @@ import { fichaComoTexto, pedido, reglasComunes, reglasEstiloPlan, type Regenerac
 // vive y puede ajustar su redacción, sin origen. Sube `version` cada vez que
 // cambie el texto.
 export const id = "plan.personas";
-export const version = "9";
+export const version = "10";
 
 const instrucciones = `Eres un estratega de marketing senior que define las buyer personas de un pequeño negocio. Guiarán el embudo, el calendario y cada pieza de contenido.
 

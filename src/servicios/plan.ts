@@ -46,6 +46,7 @@ import {
   type AvisoQueSeBusca,
 } from "@/src/dominio/embudo";
 import { datosVigentes } from "@/src/dominio/entrevista";
+import { sinFormatoEnListas } from "@/src/dominio/formato";
 import { leerFechaInicio } from "@/src/dominio/excel";
 import { piezasPorRevisar } from "@/src/dominio/chequeo";
 import { entrevistaCompleta, fasesSostac } from "@/src/dominio/fases";
@@ -70,7 +71,11 @@ import {
   parametrosPlan,
   puedeAprobarCapa,
   puedeAprobarTramo,
+  problemaBloqueFicha,
+  puedeEditarFicha,
   puedeGenerarCapa,
+  bloquesFicha,
+  type BloqueFicha,
   type CapaEntregable,
   type EstadoEntregable,
   type EstadosCapas,
@@ -505,7 +510,11 @@ export async function estadoPlan(proyectoId: string): Promise<EstadoPlan> {
         estado: calendario ? (estados.ESQUELETO ?? null) : guardado ? estadoDe(guardado) : null,
         contenido,
         avisos: embudo ? avisosQueSeBusca(embudo.etapas) : [],
-        puedeEditar: embudo !== null && puedeEditarQueSeBusca(guardado ? estadoDe(guardado) : null),
+        // RN-44 (excepciones): en borrador se editan "qué se busca" del embudo y
+        // los bloques de la ficha.
+        puedeEditar:
+          (embudo !== null && puedeEditarQueSeBusca(guardado ? estadoDe(guardado) : null)) ||
+          (capa === "FICHA" && contenido !== null && puedeEditarFicha(guardado ? estadoDe(guardado) : null)),
         instruccion: guardado?.instruccion ?? null,
         puedeGenerar:
           faltan.length === 0 && puedeGenerarCapa({ capa, entrevistaCompleta: completa, estados }),
@@ -570,7 +579,8 @@ function llamadaEmbudo(
   parametros: ParametrosPlan,
   regeneracion: Regeneracion,
 ): Llamada {
-  const ficha = aprobada("FICHA", guardados, esquemaFicha);
+  // RN-44: los pilares y los canales llegan sin marcas de formato.
+  const ficha = sinFormatoEnListas(aprobada("FICHA", guardados, esquemaFicha));
   const personas = aprobada("PERSONAS", guardados, esquemaPersonas);
   const semanasPlan = requerido(parametros.semanasPlan);
   const tieneClientes = requerido(parametros.tieneClientes);
@@ -606,7 +616,8 @@ function llamadaTramo(p: {
   temasUsados: string[];
   regeneracion: Regeneracion;
 }): Llamada {
-  const ficha = aprobada("FICHA", p.guardados, esquemaFicha);
+  // RN-44: los pilares y los canales llegan sin marcas de formato.
+  const ficha = sinFormatoEnListas(aprobada("FICHA", p.guardados, esquemaFicha));
   const personas = aprobada("PERSONAS", p.guardados, esquemaPersonas);
   const embudo = aprobada("EMBUDO", p.guardados, esquemaEmbudo);
   const tieneClientes = requerido(p.parametros.tieneClientes);
@@ -761,7 +772,8 @@ async function ejecutarMuestra(
   vigentes: Record<string, DatoGuardado>,
   regeneracion: Regeneracion,
 ): Promise<Ejecucion> {
-  const ficha = aprobada("FICHA", guardados, esquemaFicha);
+  // RN-44: los pilares y los canales llegan sin marcas de formato.
+  const ficha = sinFormatoEnListas(aprobada("FICHA", guardados, esquemaFicha));
   const personas = aprobada("PERSONAS", guardados, esquemaPersonas);
   // RN-49 y RN-66: las combinaciones salen de los tramos aprobados.
   const filas = filasDelCalendario(tramos, true);
@@ -864,7 +876,7 @@ async function prepararLlamada(
         versionPrompt: `${promptPersonas.id}@${promptPersonas.version}`,
         esquema: esquemaPersonas,
         prompt: promptPersonas.armarPrompt({
-          ficha: aprobada("FICHA", guardados, esquemaFicha),
+          ficha: sinFormatoEnListas(aprobada("FICHA", guardados, esquemaFicha)),
           regeneracion,
         }),
         // RN-64: la relación con la ficha la cuida el prompt y la valida el
@@ -1129,6 +1141,31 @@ export async function editarQueSeBusca(
   if (!embudo.data.etapas.some((e) => e.etapa === etapa)) throw new Error(`El embudo no tiene la etapa ${etapa}.`);
   const etapas = embudo.data.etapas.map((e) => (e.etapa === etapa ? { ...e, queSeBusca: limpias.data } : e));
   await actualizarContenido(proyectoId, "EMBUDO", { etapas });
+}
+
+export { bloquesFicha };
+export type { BloqueFicha };
+
+// RN-44 (excepción): edita a mano un bloque de la ficha en borrador. Cada
+// línea es una viñeta o una etiqueta; las vacías se descartan. La ficha
+// entera se valida con su esquema antes de guardar (RN-64: de 4 a 8 dolores).
+// Editar no cambia su estado.
+export async function editarFicha(proyectoId: string, bloque: BloqueFicha, lineas: string[]): Promise<void> {
+  const guardado = (await listarEntregables(proyectoId)).find((g) => g.capa === "FICHA");
+  if (!puedeEditarFicha(guardado ? estadoDe(guardado) : null)) {
+    throw new Error("Solo se edita la ficha mientras está en borrador.");
+  }
+  const ficha = esquemaFicha.parse(guardado?.contenido);
+  const limpias = lineas.map((l) => l.trim()).filter((l) => l.length > 0);
+  const problema = problemaBloqueFicha(bloque, limpias);
+  if (problema) throw new Error(problema);
+  const editada =
+    bloque in ficha.secciones
+      ? { ...ficha, secciones: { ...ficha.secciones, [bloque]: limpias } }
+      : { ...ficha, [bloque]: limpias };
+  const valida = esquemaFicha.safeParse(editada);
+  if (!valida.success) throw new Error("La ficha editada no es válida: revisa el bloque.");
+  await actualizarContenido(proyectoId, "FICHA", valida.data);
 }
 
 // --- Aprobar ------------------------------------------------------------------

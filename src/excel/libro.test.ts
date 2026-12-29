@@ -113,6 +113,29 @@ describe("armarLibro", () => {
     expect(textos).toContain("Entender el negocio");
   });
 
+  it("RN-44: la hoja Ficha trae viñetas, pilares y canales sin marcas; los dolores, tal cual", async () => {
+    const conFormato = {
+      ...datos,
+      ficha: {
+        ...datos.ficha,
+        secciones: { ...datos.ficha.secciones, estrategia: ["El tono es *cercano* y _claro_"] },
+        pendientes: ["*Presupuesto* del mes"],
+        pilares: ["*Procesos* claros"],
+        canales: ["_LinkedIn_"],
+        dolores: ["Un *dolor* exacto", ...datos.ficha.dolores.slice(1)],
+      },
+    };
+    const libro = await releer(await armarLibro(conFormato, ["FICHA"]));
+    const textos = libro.getWorksheet("Ficha")!.getSheetValues().flat().map(String);
+    expect(textos).toContain("El tono es cercano y claro");
+    expect(textos).toContain("Presupuesto del mes");
+    expect(textos).toContain("Procesos claros");
+    expect(textos).toContain("LinkedIn");
+    // Los dolores no llevan formato: van tal cual.
+    expect(textos.some((x) => x.startsWith("Un *dolor* exacto"))).toBe(true);
+    expect(textos.some((x) => x.includes("*cercano*") || x.includes("_claro_") || x.includes("*Procesos*"))).toBe(false);
+  });
+
   it("RN-64: la ficha, las buyer personas y el embudo traen los dolores", async () => {
     const libro = await releer(await armarLibro(datos, ["FICHA", "PERSONAS", "EMBUDO"]));
     const textos = (nombre: string) => libro.getWorksheet(nombre)!.getSheetValues().flat().map(String);
